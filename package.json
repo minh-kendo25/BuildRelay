@@ -63,17 +63,17 @@
       "iconTextSize": 13,
       "window": {
         "width": 640,
-        "height": 360
+        "height": 446
       },
       "contents": [
         {
           "x": 148,
-          "y": 182,
+          "y": 148,
           "type": "file"
         },
         {
           "x": 492,
-          "y": 182,
+          "y": 148,
           "type": "link",
           "path": "/Applications"
         }

@@ -5,8 +5,7 @@
   <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.0</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
-    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-arm64.dmg"><img alt="Tải macOS Apple Silicon" src="https://img.shields.io/badge/↓%20Mac-Apple%20Silicon%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-x64.dmg"><img alt="Tải macOS Intel" src="https://img.shields.io/badge/↓%20Mac-Intel%20DMG-60687c?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+    <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
     <a href="https://buildrelay-oceandev.firebaseapp.com/mobile/"><img alt="Mở trên điện thoại" src="https://img.shields.io/badge/Điện%20thoại-Mở%20web-785fe4?style=for-the-badge"></a>
   </p>
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
@@ -41,11 +40,32 @@
 
 </details>
 
+<a name="cai-mac"></a>
+
+## Cài BuildRelay trên Mac
+
+1. **Cài ứng dụng.** Mở tệp `.dmg` trong **Tải về**, kéo **BuildRelay** vào **Applications (Ứng dụng)** rồi mở **Finder → Ứng dụng → BuildRelay**. Nếu đang cập nhật, hãy thoát bản cũ trước khi thay thế.
+2. **Nếu Apple báo không thể xác minh BuildRelay**, chọn **Xong** để giữ lại ứng dụng. Bản Mac dùng chữ ký ad hoc và chưa được Apple công chứng. Chỉ tiếp tục nếu bạn tin tưởng nguồn tải và tệp cài đặt.
+3. **Cho phép mở lần đầu.** Vào **menu Apple → Cài đặt hệ thống → Quyền riêng tư & Bảo mật**. Cuộn xuống **Bảo mật**, bấm **Vẫn mở** bên cạnh BuildRelay rồi xác nhận **Mở**. Xác thực nếu máy yêu cầu.
+
+Nếu chưa thấy **Vẫn mở**, hãy thử mở lại BuildRelay từ **Ứng dụng** rồi quay lại mục **Bảo mật**. Nút này chỉ hiện trong khoảng một giờ sau lần thử mở. [Hướng dẫn của Apple](https://support.apple.com/vi-vn/guide/mac-help/mh40616/mac)
+
+**Chọn bản tải cho macOS 13 trở lên.** Vào **menu Apple → Giới thiệu về máy Mac này** để xem máy dùng chip nào.
+
+| Máy của bạn | Tải từ GitHub Releases |
+| --- | --- |
+| Chip Apple dòng M | [Tải cho Apple Silicon (.dmg)](https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-arm64.dmg) |
+| Bộ xử lý Intel | [Tải cho Intel (.dmg)](https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-x64.dmg) |
+
+**[Xem video cài đặt và mở BuildRelay lần đầu (MP4)](docs/cai-mac.mp4?raw=true)**
+
+[![Minh họa cách kéo BuildRelay vào Ứng dụng, bấm Xong và tìm Vẫn mở trong Quyền riêng tư & Bảo mật](docs/cai-mac.gif)](docs/cai-mac.mp4?raw=true)
+
 ## Bắt đầu trên hai máy
 
 1. **Cài ứng dụng**
    - **Windows** · Đóng BuildRelay, mở tệp `.exe` và chọn thư mục cài đặt.
-   - **Mac từ macOS 13** · Vào **menu Apple → Giới thiệu về máy Mac này**. Chọn bản **Apple Silicon** nếu máy dùng chip M, hoặc **Intel** nếu máy dùng bộ xử lý Intel. Mở tệp `.dmg` trong **Tải về**, kéo **BuildRelay** vào **Applications (Ứng dụng)** rồi mở app từ đó. Nếu đã cài bản cũ, thoát app trước khi thay thế.
+   - **Mac** · [Chọn bản tải và xem cách mở lần đầu](#cai-mac).
 2. **Đăng nhập Google** trên hai máy bằng cùng tài khoản. Giữ BuildRelay mở trong lúc chọn tài khoản. Dự án đã tạo trên máy sẽ tự đồng bộ khi đăng nhập lần đầu. Nếu đã đăng nhập từ bản cũ, chỉ cần mở bản mới. Khi thấy **Đã đồng bộ**, bạn có thể xem dự án trên máy còn lại.
 3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. Khi ghi build, BuildRelay đọc tên nhánh từ thư mục đã chọn.
 4. **Ghi build** để lưu phiên bản, số build và kết quả. Thêm việc hoặc ghi chú để máy kia biết bước tiếp theo. Dùng `Ctrl K` hoặc `⌘ K` để tìm.
@@ -56,7 +76,7 @@
 - Công việc, ghi chú, bản build và phiên AI đi cùng dự án. Đăng xuất để xem lại bản cục bộ trên máy gốc. Bản này không tự nhận thay đổi từ Google.
 - Nếu bạn sửa cả hai bản, BuildRelay giữ nguyên dữ liệu trên Google và báo **Có khác biệt**. Bản đã xóa trên Google không được nhập lại. Khi kết nối gặp lỗi, vào **Cài đặt → Thử đồng bộ lại**.
 
-> **Bản thử nghiệm** · Bộ cài Windows chưa ký số. Hai bản Mac được đóng gói và kiểm tra trên Windows, chưa chạy thử trên macOS. Ứng dụng dùng chữ ký ad hoc, chưa có Developer ID và chưa được Apple công chứng. Nếu macOS chặn ứng dụng, hãy đọc [hướng dẫn của Apple](https://support.apple.com/en-us/102445). Chỉ mở khi bạn tin tưởng nguồn tải.
+> **Bản thử nghiệm** · Bộ cài Windows chưa ký số. [Hướng dẫn mở bản Mac lần đầu](#cai-mac).
 >
 > Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
 
