@@ -10,20 +10,20 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-![Bảng tổng quan BuildRelay với hai bản build Android và iOS, công việc và hoạt động gần đây](docs/preview.png)
+![Màn hình bắt đầu với đăng nhập Google, tạo dự án trên máy hoặc kết nối máy chủ riêng](docs/preview.png)
 
 ## Bắt đầu trên hai máy
 
-1. **Cài ứng dụng.** Windows dùng bộ cài EXE. Trên Mac, giải nén ZIP và kéo BuildRelay.app vào Applications. Chọn Apple Silicon cho chip M hoặc Intel cho máy dùng bộ xử lý Intel.
-2. **Đăng nhập Google** trên cả hai máy bằng cùng tài khoản rồi tạo dự án một lần. Bạn cũng có thể dùng chế độ cục bộ hoặc kết nối máy chủ riêng.
+1. **Cài ứng dụng.** Trên Windows, đóng bản đang chạy, mở file EXE, chọn thư mục cài đặt và làm theo hướng dẫn. Trên Mac, giải nén ZIP và kéo BuildRelay.app vào Applications. Chọn Apple Silicon cho chip M hoặc Intel cho máy dùng bộ xử lý Intel.
+2. **Đăng nhập Google** trên cả hai máy bằng cùng tài khoản rồi tạo dự án một lần. Trình duyệt chuyển đến Google trong cùng tab. Giữ BuildRelay mở trong lúc chọn tài khoản. Nếu phiên hết hạn, chọn **Mở lại trình duyệt** trong app. Bạn cũng có thể dùng chế độ cục bộ hoặc kết nối máy chủ riêng.
 3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. BuildRelay chỉ đọc tên nhánh khi bạn mở biểu mẫu ghi build.
 4. **Ghi build** để lưu phiên bản, số build và kết quả. Thêm việc hoặc ghi chú để máy kia biết bước tiếp theo. Dùng `Ctrl K` hoặc `⌘ K` để tìm.
 
-> Bản 0.2.0 dành cho thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
+> Bản 0.3.0 dành cho thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
 
 ## Dán prompt vào AI
 
-Mở dự án thật, vào **Kết nối AI**, chọn trợ lý, chọn Android, iOS hoặc Chung rồi bấm **Sao chép prompt**. Dán vào cuộc trò chuyện của đúng dự án trên cùng máy. Sao chép lại khi mở phiên mới.
+Mở dự án, vào **Kết nối AI**, chọn trợ lý, chọn Android, iOS hoặc Chung rồi bấm **Sao chép prompt**. Dán vào cuộc trò chuyện của đúng dự án trên cùng máy. Sao chép lại khi mở phiên mới.
 
 | Trợ lý | Prompt cung cấp |
 | --- | --- |
@@ -61,6 +61,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Đóng gói bằng `npm run win` trên Windows hoặc `npm run mac` trên macOS. File xuất ở `release/v0.2.0/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Đóng gói bằng `npm run win` trên Windows hoặc `npm run mac` trên macOS. File xuất ở `release/v0.3.0/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

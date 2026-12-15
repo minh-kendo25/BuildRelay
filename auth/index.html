@@ -1,36 +1,17 @@
 <!doctype html>
-<html lang="vi">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><meta name="referrer" content="no-referrer" />
-  <title>BuildRelay · Đăng nhập</title
-  ><style>
-    body {
-      background: #101217;
-      color: white;
-      font: 16px system-ui;
-      display: grid;
-      place-items: center;
-      height: 95vh;
-      text-align: center;
-    }
-    button {
-      font: inherit;
-      border: none;
-      padding: 14px 25px;
-      border-radius: 10px;
-      cursor: pointer;
-    }
-    p {
-      color: #abb1c5;
-    }
-  </style>
-  <main>
-    <img src="icon.png" width="70" />
-    <h1>BuildRelay</h1>
-    <p>Mở từ ứng dụng BuildRelay để đăng nhập.</p>
-    <button hidden>Tiếp tục với Google</button>
-  </main>
-  <script src="login.js"></script>
-</html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Đăng nhập · BuildRelay</title>
+<link rel="icon" href="/icon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 10%,#1c2346,transparent 65%),#0e1016;color:#f6f7fd;display:grid;place-items:center;font:15px/1.55 system-ui}
+main{width:min(92%,426px);padding:44px 30px;text-align:center;background:#181b25;border:1px solid #303547;border-radius:22px;box-shadow:0 25px 70px #0004}
+h1{margin:10px 0 4px;letter-spacing:-1px}p{color:#bbc2d4;margin:0 auto 22px;max-width:310px}
+button{cursor:pointer;font:600 15px system-ui;background:#fff;border:none;color:#222838;padding:14px 30px;border-radius:10px}
+button:disabled{opacity:.6}
+</style></head>
+<body><main><img width="68" src="/icon.png" alt=""><h1>BuildRelay</h1>
+<p role="status">Mở BuildRelay trên máy rồi chọn Đăng nhập Google.</p>
+<button hidden>Tiếp tục với Google</button></main>
+<script src="/login.js?v=030"></script></body></html>

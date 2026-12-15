@@ -1,7 +1,7 @@
 {
   "name": "buildrelay",
   "productName": "BuildRelay",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Android and iOS project handoff for desktop",
   "author": "The Ocean Dev",
   "main": "main.cjs",
@@ -25,7 +25,7 @@
       "firebase-config.json"
     ],
     "directories": {
-      "output": "release/v0.2.0"
+      "output": "release/v0.3.0"
     },
     "win": {
       "icon": "build/icon.png",
@@ -37,6 +37,19 @@
       "artifactName": "BuildRelay-macOS-${arch}.zip",
       "identity": null,
       "category": "public.app-category.developer-tools"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "installerSidebar": "build/installerSidebar.bmp",
+      "installerLanguages": [
+        "vi_VN"
+      ],
+      "language": "1066",
+      "include": "installer/setup.nsh",
+      "createDesktopShortcut": true,
+      "runAfterFinish": true
     }
   },
   "devDependencies": {

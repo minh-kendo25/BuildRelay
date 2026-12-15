@@ -294,13 +294,7 @@ h1 {
   width: 27px;
   height: 27px;
 }
-.demo {
-  font-size: 11px;
-  background: #252831;
-  padding: 5px 8px;
-  border-radius: 6px;
-  color: #b5baca;
-}
+
 .outline,
 .primary,
 .square {
@@ -545,16 +539,52 @@ pre {
   background: #193932;
   color: #53d8b1;
 }
-.empty,
-.welcome {
+
+.empty {
   margin: 48px auto;
   color: #acb7d1;
 }
 .welcome {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  margin-top: 15vh;
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+  width: min(100%, 510px);
+  margin: clamp(16px, 10vh, 108px) auto 0;
+  padding: 44px 24px 25px;
+  box-shadow: 0 24px 90px #0002;
+  background:
+    radial-gradient(ellipse 115% 74% at 50% 0, #222d56, transparent),
+    var(--panel);
+}
+.welcome h1 {
+  font-size: 24px;
+  max-width: 100%;
+  margin: 22px auto 0;
+}
+.welcome p {
+  font-size: 14px;
+  margin: 10px auto 28px;
+}
+.welcome .stack {
+  max-width: 304px;
+  margin: auto;
+  gap: 11px;
+}
+.welcome button {
+  padding: 13px;
+  font-size: 14px;
+}
+.introart .wave {
+  width: 106%;
+  height: 145px;
+  top: 8px;
+  right: -3%;
+  color: #839eff;
+  opacity: 0.34;
+  mask-image: linear-gradient(90deg, #000, transparent 48%, #000);
+}
+.introart img {
+  filter: drop-shadow(0 8px 20px #151c42);
 }
 dialog {
   width: 460px;

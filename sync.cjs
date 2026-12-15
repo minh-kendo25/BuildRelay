@@ -1,9 +1,15 @@
 const http = require('node:http')
 const { randomBytes } = require('node:crypto')
+let cancelPrevious
 module.exports = function signIn(shell, config) {
+  cancelPrevious?.()
   return new Promise((resolve, reject) => {
     const state = randomBytes(32).toString('hex')
+    let settled = false
     const end = (error, token) => {
+      if (settled) return
+      settled = true
+      cancelPrevious = undefined
       clearTimeout(timer)
       server.close()
       if (error) reject(error)
@@ -11,6 +17,7 @@ module.exports = function signIn(shell, config) {
     }
     const server = http.createServer(async (req, res) => {
       if (
+        settled ||
         req.headers.host !== '127.0.0.1:' + server.address().port ||
         req.url !== '/' + state
       ) {
@@ -48,13 +55,14 @@ module.exports = function signIn(shell, config) {
       } else res.writeHead(403).end()
     })
     const timer = setTimeout(() => end(Error('Timeout')), 180000)
+    cancelPrevious = () => end(Error('Superseded'))
     server.on('error', end)
     server.listen(0, '127.0.0.1', () => {
       shell
         .openExternal(
           'https://' +
-            config.projectId +
-            '.web.app/#' +
+            config.authDomain +
+            '/#' +
             server.address().port +
             '/' +
             state,

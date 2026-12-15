@@ -1,4 +1,24 @@
 {
- "hosting":{"public":"dist/hosting","ignore":["**/.*"]},
- "firestore":{"database":"(default)","location":"asia-southeast1","rules":"firestore.rules"}
+  "hosting": {
+    "public": "dist/hosting",
+    "ignore": [
+      "**/.*"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          }
+        ]
+      }
+    ]
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "asia-southeast1",
+    "rules": "firestore.rules"
+  }
 }

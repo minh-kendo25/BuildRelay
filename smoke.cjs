@@ -20,9 +20,18 @@ module.exports = async (win, app) => {
       (await win.webContents.capturePage()).toPNG(),
     )
   await screenshot('preview')
-  assert.equal(await run('document.querySelectorAll(".card").length'), 2)
+  assert.equal(await run('document.querySelectorAll(".card").length'), 0)
+  assert.equal(
+    await run('document.querySelectorAll(".projects button").length'),
+    0,
+  )
+  assert.equal(
+    await run('document.querySelectorAll(".welcome [data-act=login]").length'),
+    1,
+  )
   await click('new:project')
-  await submit('Demo')
+  await submit('BuildRelay')
+  assert.equal(await run('document.querySelectorAll(".card").length'), 2)
   await click('new:task')
   await submit('Check')
   await click('build:Android')
@@ -53,14 +62,25 @@ module.exports = async (win, app) => {
   fs.writeFileSync('work/config.json', JSON.stringify(config))
   await click('cancel')
   const path = require('node:path')
-  const {randomUUID} = require('node:crypto')
+  const { randomUUID } = require('node:crypto')
   const inbox = path.join(path.dirname(config.args[1]), 'relay-inbox')
-  fs.mkdirSync(inbox, {recursive:true})
-  for (const agent of ['Codex','Claude Code']) {
+  fs.mkdirSync(inbox, { recursive: true })
+  for (const agent of ['Codex', 'Claude Code']) {
     const eventId = randomUUID()
-    const event = {type:'session',id:randomUUID(),eventId,agent,project:config.shared[0],
-      state:'working',name:'Kiểm tra đăng nhập',files:['src/login.js'],reported:Date.now(),platform:'Android',os:'win32'}
-    fs.writeFileSync(path.join(inbox,eventId+'.json'),JSON.stringify(event))
+    const event = {
+      type: 'session',
+      id: randomUUID(),
+      eventId,
+      agent,
+      project: config.shared[0],
+      state: 'working',
+      name: 'Kiểm tra đăng nhập',
+      files: ['src/login.js'],
+      reported: Date.now(),
+      platform: 'Android',
+      os: 'win32',
+    }
+    fs.writeFileSync(path.join(inbox, eventId + '.json'), JSON.stringify(event))
   }
   await click('monitor')
   await wait(4700)

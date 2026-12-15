@@ -23,7 +23,6 @@ import {
   Ellipsis,
   Link2,
   Box,
-  Orbit,
   Search,
   Circle,
   CircleCheck,
@@ -68,7 +67,6 @@ const icons = {
   Ellipsis,
   Link2,
   Box,
-  Orbit,
   Search,
   Circle,
   CircleCheck,
@@ -125,41 +123,9 @@ let page = 'home',
   project,
   list = [],
   projects = [],
-  demo = false,
   busy = false,
   timer
-let selected = localStorage.selected,
-  showDemo = env.mode === 'local' && !env.local.length
-const sample = [
-  { type: 'project', id: 'demo', name: 'Orbit Mobile' },
-  ...[
-    ['build', 'Android', '2.4.0', 12, 'Thành công', '128', 'main'],
-    ['task', 'iOS', 'Hoàn thiện màn hình đăng nhập', 28, 'Đang làm'],
-    [
-      'note',
-      'Chung',
-      'API thanh toán đã sẵn sàng',
-      45,
-      '',
-      'Dùng môi trường staging để kiểm tra luồng thanh toán.',
-    ],
-    ['build', 'iOS', '2.3.8', 75, 'Thành công', '96', 'release/2.3'],
-    ['task', 'Android', 'Sửa lỗi đồng bộ thông báo', 126, 'Cần làm'],
-    ['task', 'Chung', 'Kiểm tra luồng thanh toán', 179, 'Cần làm'],
-    ['task', 'Android', 'Cập nhật màn hình hồ sơ', 241, 'Hoàn tất'],
-    ['task', 'iOS', 'Tối ưu thời gian khởi động', 360, 'Hoàn tất'],
-  ].map(([type, platform, name, age, state, detail, branch], i) => ({
-    type,
-    platform,
-    name,
-    time: Date.now() - age * 60000,
-    state,
-    detail,
-    branch,
-    id: 's' + i,
-    project: 'demo',
-  })),
-]
+let selected = localStorage.selected
 const time = (t) => {
   const minutes = Math.floor((Date.now() - t) / 60000)
   if (minutes < 1) return 'Vừa xong'
@@ -173,7 +139,7 @@ function msg(text) {
   $('output').className = 'visible'
   timer = setTimeout(() => ($('output').className = ''), 3800)
 }
-const mark = () => `<b class="projectIcon">${icon(demo ? 'Orbit' : 'Box')}</b>`
+const mark = () => `<b class="projectIcon">${icon('Box')}</b>`
 const key = (p) => JSON.stringify([db.scope, project.id, p])
 const tag = (p) =>
   `<span class="tag ${p === 'Android' ? 'green' : p === 'iOS' ? 'blue' : 'purple'}">${esc(p)}</span>`
@@ -237,9 +203,22 @@ function activity() {
   }</div></section>`
 }
 const empty = (t) => btn('new:' + t, 'Plus', 'Thêm ' + names[t], 'empty')
+
+function welcome() {
+  const local = env.mode === 'local'
+  return `<section class="welcome">
+  <div class="introart"><img src="../dist/icon.png" width="68" alt="">${wave()}</div>
+  <h1>${local ? 'Chào bạn đến với BuildRelay' : 'Tạo dự án đầu tiên'}</h1>
+  <p>${local ? 'Đăng nhập để đồng bộ dự án giữa Windows và Mac.' : 'Chọn thư mục Android và iOS riêng trên từng máy.'}</p>
+  <div class="stack">${local ? btn('login', 'Cloud', 'Đăng nhập bằng Google', 'primary') : ''}
+   ${btn('new:project', 'Plus', local ? 'Tạo dự án trên máy' : 'Tạo dự án', local ? 'outline' : 'primary')}
+   ${local ? btn('host', 'Server', 'Kết nối máy chủ riêng') : btn('settings', 'Settings2', 'Cài đặt tài khoản')}
+  </div>
+ </section>`
+}
+
 function draw() {
-  demo = showDemo && !db.rows.length
-  const all = demo ? sample : db.rows
+  const all = db.rows
   projects = all.filter((i) => i.type === 'project')
   project = projects.find((i) => i.id === selected) || projects[0]
   list = all.filter(
@@ -253,7 +232,7 @@ function draw() {
     )
     .join('')}</nav>
   <div class="caption flex">Dự án ${btn('new:project', 'Plus', '', 'end', 'Tạo dự án')}</div>
-  <nav class="projects">${projects.map((i) => btn('go:' + i.id, demo ? 'Orbit' : 'Box', i.name, i.id === project?.id ? 'current' : '')).join('')}</nav>
+  <nav class="projects">${projects.map((i) => btn('go:' + i.id, 'Box', i.name, i.id === project?.id ? 'current' : '')).join('')}</nav>
   <nav>${btn('monitor', 'Activity', 'Phiên AI')}${btn('mcp', 'Plug', 'Kết nối AI', env.shared.includes(project?.id) ? 'connected' : '')}${btn('settings', 'Settings2', 'Cài đặt')}</nav>
   <button class="account" data-act="settings"><b>${icon(env.mode === 'local' ? 'Monitor' : 'Cloud')}</b><div><span>${esc(db.account || (env.mode === 'local' ? 'Cục bộ' : 'Máy chủ riêng'))}</span><small>${env.mode === 'local' ? 'Đăng nhập Google' : 'Quản lý kết nối'}</small></div>${icon('ChevronsUpDown')}</button>`
   $('header').innerHTML =
@@ -274,9 +253,9 @@ function draw() {
               .join('') || empty(page)
           }</section>`
   $('main').innerHTML = project
-    ? `<div class="title flex">${mark()}<h1>${esc(title)}</h1>${demo ? '<label class="demo">Dữ liệu mẫu</label>' : btn('edit:' + project.id, 'Pencil', '', '', 'Sửa dự án')}
-  ${demo ? btn('login', 'Cloud', 'Đăng nhập Google', 'end outline') : btn('new:note', 'NotebookPen', 'Ghi chú', 'end outline')}${btn('new:' + (demo ? 'project' : page === 'home' ? 'task' : page), 'Plus', demo ? 'Tạo dự án' : 'Thêm ' + names[page === 'home' ? 'task' : page], 'primary')}</div>${content}`
-    : `<div class="welcome"><img src="../dist/icon.png" width="65"><h1>BuildRelay</h1><p>${db.status.startsWith('Đ') && db.status !== 'Đã đồng bộ' ? 'Đang kết nối…' : 'Bắt đầu với dự án của bạn'}</p>${btn('new:project', 'Plus', 'Tạo dự án', 'primary')}${btn('settings', 'Cloud', 'Kết nối')}</div>`
+    ? `<div class="title flex">${mark()}<h1>${esc(title)}</h1>${btn('edit:' + project.id, 'Pencil', '', '', 'Sửa dự án')}
+  ${btn('new:note', 'NotebookPen', 'Ghi chú', 'end outline')}${btn('new:' + (page === 'home' ? 'task' : page), 'Plus', 'Thêm ' + names[page === 'home' ? 'task' : page], 'primary')}</div>${content}`
+    : welcome()
   createIcons({ icons })
 }
 
@@ -310,7 +289,6 @@ const modes =
 ${env.mode === 'host' ? btn('local', 'HardDrive', 'Về dữ liệu cục bộ', 'outline') : ''}${btn('host', 'Server', 'Máy chủ riêng', 'outline')}</div>`
 function editor(type, item = {}, platform) {
   const isBuild = type === 'build'
-  if (demo && type !== 'project') return editor('project')
   const existing = item.id
   const controls =
     type === 'project'
@@ -381,7 +359,7 @@ let client = 'Codex',
   pinnedProject,
   preview
 function mcp() {
-  if (!pinnedProject || demo)
+  if (!pinnedProject)
     return modal(
       'Kết nối AI',
       '<p>Tạo dự án để lấy prompt riêng cho từng AI.</p>' +
@@ -508,14 +486,9 @@ async function act(action) {
     $('main').scrollTop = 0
   }
   if (cmd === 'search') search()
-  if (cmd === 'new' && (!project || demo)) return editor('project')
+  if (cmd === 'new' && !project) return editor('project')
   if (cmd === 'new') editor(id)
   if (cmd === 'edit' && item) {
-    if (demo)
-      return modal(
-        item.name,
-        `<p>${esc([item.platform, item.state, item.detail].filter(Boolean).join(' · '))}</p><p>Dữ liệu mẫu</p>${btn('new:project', 'Plus', 'Tạo dự án', 'primary')}`,
-      )
     editor(item.type, item)
   }
   if (cmd === 'delete' && item) {
@@ -531,7 +504,6 @@ async function act(action) {
     )
   }
   if (cmd === 'cycle' && item) {
-    if (demo) return editor('project')
     await db.save({
       ...item,
       state: states[(states.indexOf(item.state) + 1) % 3],
@@ -540,7 +512,6 @@ async function act(action) {
   if (cmd === 'activity')
     modal('Hoạt động', list.map(row).join('') || '<p>Chưa có hoạt động</p>')
   if (['platform', 'folder', 'choose', 'build'].includes(cmd)) {
-    if (demo) return editor('project')
     const k = key(id),
       folder = env.folders[k]
     if (cmd === 'build')
@@ -568,11 +539,16 @@ async function act(action) {
     modal(
       'Cài đặt',
       `<p>${esc(db.account || (env.mode === 'host' ? env.host : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>${modes()}
-    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi tài khoản có vùng dữ liệu riêng. Dự án cục bộ ở trên máy. Đăng nhập cùng tài khoản trên hai máy rồi tạo dự án cloud. Mã nguồn và đường dẫn thư mục chỉ lưu tại máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}<small>BuildRelay 0.2.0 · The Ocean Dev</small>`,
+    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi tài khoản có vùng dữ liệu riêng. Dự án cục bộ ở trên máy. Đăng nhập cùng tài khoản trên hai máy rồi tạo dự án cloud. Mã nguồn và đường dẫn thư mục chỉ lưu tại máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}<small>BuildRelay 0.3.0 · The Ocean Dev</small>`,
     )
   if (cmd === 'login') {
-    modal('Đăng nhập Google', '<p>Tiếp tục trên trình duyệt…</p>')
+    modal(
+      'Đăng nhập Google',
+      '<p>Chọn tài khoản trong trình duyệt rồi quay lại BuildRelay.</p>' +
+        btn('login', 'RefreshCw', 'Mở lại trình duyệt', 'outline'),
+    )
     db.google().catch((e) => {
+      if (e.message.includes('Superseded')) return
       if (dialog.open) dialog.close()
       msg(e.code || 'Phiên đăng nhập hết hạn. Vui lòng thử lại.')
     })
