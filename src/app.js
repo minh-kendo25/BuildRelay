@@ -1,4 +1,4 @@
-import { clients, connection, promptFor } from './prompts'
+import { clients, connection, promptFor, cliFor } from './prompts'
 import * as db from './store'
 import {
   createIcons,
@@ -374,6 +374,7 @@ function mcp() {
   const { id, name } = pinnedProject
   const enabled = env.shared.includes(id)
   const web = client === 'ChatGPT'
+  const writable = env.writable.includes(id)
   preview = promptFor(env, pinnedProject, client, target, db.rows)
   modal(
     'Kết nối AI',
@@ -381,9 +382,11 @@ function mcp() {
    <div class="flex">${mark()}<strong>${esc(name)}</strong>
    ${web ? '' : btn('toggle', enabled ? 'Unplug' : 'Plug', enabled ? 'Tắt chia sẻ' : 'Bật chia sẻ', 'end outline')}</div>
    <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
-   <small>${web ? 'Prompt kèm dữ liệu tóm tắt tại thời điểm sao chép.' : enabled ? 'MCP đọc dự án này và nhận trạng thái phiên.' : 'Bật chia sẻ để AI có thể đọc dự án này.'}</small>
+   <small>${web ? 'Prompt kèm dữ liệu tóm tắt tại thời điểm sao chép.' : writable ? 'AI có thể ghi build, công việc và ghi chú trong dự án này.' : enabled ? 'AI được đọc dự án và báo trạng thái phiên.' : 'Bật chia sẻ để AI có thể đọc dự án này.'}</small>
+   ${!web && enabled ? btn('writes', writable ? 'Unplug' : 'Pencil', writable ? 'Tắt quyền ghi của AI' : 'Cho phép AI ghi', 'outline') : ''}
    ${btn('prompt', 'Copy', web || enabled ? 'Sao chép prompt' : 'Bật chia sẻ và sao chép prompt', 'primary')}
    <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>
+   ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
    ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
    <small>Dán vào chat của ${client}. Sao chép lại cho mỗi phiên mới.</small>`,
   )
@@ -392,6 +395,7 @@ async function toggleProject() {
   const id = pinnedProject.id
   env.shared = await relay.mcp(id, !env.shared.includes(id))
   env.mcp = Boolean(env.shared.length)
+  env.writable = env.writable.filter((key) => env.shared.includes(key))
   await db.share()
   draw()
 }
@@ -649,6 +653,16 @@ async function act(action) {
     pinnedProject = project
     mcp()
   }
+  if (cmd === 'writes') {
+    const id = pinnedProject.id
+    env.writable = await relay.allowWrites(id, !env.writable.includes(id))
+    await db.share()
+    mcp()
+  }
+  if (cmd === 'cli') {
+    await relay.copy(cliFor(env, pinnedProject.id))
+    $('.error').textContent = 'Đã sao chép lệnh CLI'
+  }
   if (cmd === 'toggle') {
     await toggleProject()
     mcp()
@@ -699,9 +713,8 @@ await db.start(() => {
   if (dialog.open && $('#sessions')) monitor()
 })
 setInterval(() => {
-  if (!busy && env.mcp)
-    db.importSessions().catch(() => msg('Đang chờ đồng bộ phiên AI'))
-}, 3500)
+  if (!busy && env.mcp) db.importInbox().catch(() => msg('Đang chờ đồng bộ AI'))
+}, 1100)
 setInterval(() => {
   if (!dialog.open) draw()
 }, 60000)

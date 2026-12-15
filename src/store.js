@@ -1,3 +1,4 @@
+import { prepare } from './actions.mjs'
 import { initializeApp } from 'firebase/app'
 import { projectOf, decode, planLocal, copyLocal } from './migration.mjs'
 import {
@@ -174,12 +175,68 @@ export function save(input) {
   writes = request.catch(() => {})
   return request
 }
+function executeCommand(event) {
+  const request = writes.then(async () => {
+    if (
+      !env.shared.includes(event.project) ||
+      !env.writable.includes(event.project) ||
+      Date.now() - event.reported >= 20000 ||
+      pendingProjects.has(event.project)
+    )
+      throw Error('Project not ready, expired or read only')
+    const { item, existing } = prepare(
+      rows,
+      event.project,
+      event.action,
+      event.input,
+      event.eventId,
+    )
+    const saved = existing || (await commit(item))
+    // Firestore acknowledges the transaction before the listener necessarily
+    // sees it. The next command must compare against the committed revision.
+    if (!existing && env.mode === 'cloud') {
+      const deadline = Date.now() + 6000
+      while (
+        !items.some(
+          (row) => row.id === saved.id && row.revision >= saved.revision,
+        )
+      ) {
+        if (Date.now() >= deadline)
+          throw Error(
+            'Write committed. Refresh project_status before sending any more changes.',
+          )
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+    }
+    await share()
+    return {
+      saved: true,
+      unchanged: !!existing,
+      projectId: event.project,
+      id: saved.id,
+      type: saved.type,
+      revision: saved.revision,
+    }
+  })
+  writes = request.catch(() => {})
+  return request
+}
 let importing = false
-export async function importSessions() {
-  if (importing || !rows.length || pendingProjects.size) return
+export async function importInbox() {
+  if (importing || !rows.length) return
   importing = true
   try {
     for (const event of await relay.sessions()) {
+      if (event.type === 'command') {
+        const result = await executeCommand(event).catch((error) => ({
+          error: error.message.includes('409')
+            ? 'Conflict. Read project_status again.'
+            : error.code || error.message,
+        }))
+        await relay.ack(event.eventId, result)
+        continue
+      }
+      if (pendingProjects.has(event.project)) continue
       const old = items.find((r) => r.id === event.id)
       const permitted =
         env.shared.includes(event.project) &&
@@ -234,4 +291,5 @@ async function commit(input) {
     await relay.local(next)
     update(next)
   }
+  return item
 }

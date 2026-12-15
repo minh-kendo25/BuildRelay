@@ -1,0 +1,112 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { validate } from './actions.mjs'
+
+export function scoped(snapshot, pinned) {
+  if (!snapshot || !fs.existsSync(snapshot))
+    throw Error('Open BuildRelay and enable sharing for this project.')
+  const {
+    items,
+    roots = [],
+    source,
+    syncedAt,
+    grants = {},
+  } = JSON.parse(fs.readFileSync(snapshot, 'utf8'))
+  const projects = items.filter((i) => i.type === 'project')
+  const matched = new Set(
+    roots
+      .filter((r) => {
+        const relative = path.relative(r.folder, process.cwd())
+        return !relative.startsWith('..') && !path.isAbsolute(relative)
+      })
+      .map((r) => r.id),
+  )
+  const project = pinned
+    ? projects.find((p) => p.id === pinned)
+    : matched.size === 1
+      ? projects.find((p) => matched.has(p.id))
+      : projects.length === 1 && !roots.length
+        ? projects[0]
+        : undefined
+  if (!project)
+    throw Error(
+      'Select the matching project in BuildRelay, enable sharing and use its project ID.',
+    )
+  const id = project.id
+  return {
+    source,
+    syncedAt,
+    id,
+    grant: grants[id],
+    items: items.filter((i) => i.id === id || i.project === id),
+  }
+}
+
+export function status(items, id, { projectId, platform, limit = 10 }) {
+  if (projectId !== id) throw Error('Project mismatch')
+  const rows = items.filter(
+    (i) =>
+      i.project === id &&
+      (!platform || i.platform === platform || i.platform === 'Chung'),
+  )
+  const recent = (type) => rows.filter((i) => i.type === type).slice(0, limit)
+  return {
+    latest: ['Android', 'iOS']
+      .map((p) => rows.find((i) => i.platform === p && i.type === 'build'))
+      .filter(Boolean),
+    tasks: recent('task'),
+    sessions: recent('session'),
+    notes: recent('note'),
+    builds: recent('build'),
+  }
+}
+
+export function enqueue(snapshot, entry) {
+  const inbox = path.join(path.dirname(snapshot), 'relay-inbox')
+  fs.mkdirSync(inbox, { recursive: true, mode: 0o700 })
+  const file = path.join(inbox, entry.eventId)
+  fs.writeFileSync(file + '.tmp', JSON.stringify(entry), {
+    flag: 'wx',
+    mode: 0o600,
+  })
+  fs.renameSync(file + '.tmp', file + '.json')
+  return file
+}
+
+export async function write(snapshot, pinned, action, input) {
+  const args = validate(action, input)
+  const { id, grant } = scoped(snapshot, pinned)
+  if (args.projectId !== id) throw Error('Project mismatch')
+  if (!grant)
+    throw Error(
+      'Read only. Enable “Cho phép AI ghi” in Kết nối AI for this project.',
+    )
+  const eventId = randomUUID()
+  const file = enqueue(snapshot, {
+    type: 'command',
+    eventId,
+    project: id,
+    grant,
+    action,
+    input: args,
+    reported: Date.now(),
+  })
+  const deadline = Date.now() + 20000
+  try {
+    while (Date.now() < deadline) {
+      await sleep(150)
+      if (!fs.existsSync(file + '.reply')) continue
+      const result = JSON.parse(fs.readFileSync(file + '.reply', 'utf8'))
+      if (!result.saved) throw Error(result.error || 'Write rejected')
+      return result
+    }
+    throw Error(
+      'Save unconfirmed. Open BuildRelay and check project_status before retrying.',
+    )
+  } finally {
+    fs.rmSync(file + '.json', { force: true })
+    fs.rmSync(file + '.reply', { force: true })
+  }
+}

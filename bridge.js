@@ -1,61 +1,60 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import fs from 'node:fs'
-import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { actions } from './src/actions.mjs'
+import { scoped, status, enqueue, write } from './src/relay-client.mjs'
+import { version } from './package.json'
 const [, , snapshot, pinned] = process.argv
-function resolveProject(items, roots) {
-  const projects = items.filter((i) => i.type === 'project')
-  if (pinned) return projects.find((p) => p.id === pinned)
-  const matched = new Set(
-    roots
-      .filter((r) => {
-        const relative = path.relative(r.folder, process.cwd())
-        return !relative.startsWith('..') && !path.isAbsolute(relative)
-      })
-      .map((r) => r.id),
-  )
-  if (matched.size === 1) return projects.find((p) => matched.has(p.id))
-  if (projects.length === 1 && roots.length === 0) return projects[0]
+const server = new McpServer({ name: 'buildrelay', version })
+const result = (value) => ({
+  content: [{ type: 'text', text: JSON.stringify(value) }],
+})
+function failure(error) {
+  return {
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: error.code
+          ? 'BuildRelay unavailable. Check the desktop app and project sharing.'
+          : error.message,
+      },
+    ],
+  }
 }
-const server = new McpServer({ name: 'buildrelay', version: '0.2.0' })
 function read(query) {
   try {
-    const {
-      items,
-      syncedAt,
+    const { source, syncedAt, id, items, grant } = scoped(snapshot, pinned)
+    return result({
       source,
-      roots = [],
-    } = JSON.parse(fs.readFileSync(snapshot, 'utf8'))
-    const current = resolveProject(items, roots)
-    if (!current) throw Error('Unbound project')
-    const scoped = items.filter(
-      (i) => i.id === current.id || i.project === current.id,
-    )
-    return {
-      content: [
-        {
-          type: 'text',
-          text: JSON.stringify({
-            source,
-            syncedAt,
-            result: query(scoped, current.id),
-          }),
-        },
-      ],
-    }
-  } catch {
-    return {
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: 'Select the matching project in BuildRelay, enable sharing and copy its scoped MCP configuration.',
-        },
-      ],
-    }
+      syncedAt,
+      writable: !!grant,
+      result: query(items, id),
+    })
+  } catch (error) {
+    return failure(error)
   }
+}
+for (const [action, config] of Object.entries(actions)) {
+  server.registerTool(
+    action,
+    {
+      ...config,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (args) => {
+      try {
+        return result(await write(snapshot, pinned, action, args))
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  )
 }
 const annotations = {
   readOnlyHint: true,
@@ -83,26 +82,7 @@ server.registerTool(
       limit: z.number().int().min(1).max(50).default(10),
     },
   },
-  async ({ projectId, platform, limit }) =>
-    read((items, currentId) => {
-      if (projectId !== currentId) throw Error('Project mismatch')
-      const rows = items.filter(
-        (i) =>
-          i.project === projectId &&
-          (!platform || i.platform === platform || i.platform === 'Chung'),
-      )
-      const recent = (type) =>
-        rows.filter((i) => i.type === type).slice(0, limit)
-      return {
-        latest: ['Android', 'iOS']
-          .map((p) => rows.find((i) => i.platform === p && i.type === 'build'))
-          .filter(Boolean),
-        tasks: recent('task'),
-        sessions: recent('session'),
-        notes: recent('note'),
-        builds: recent('build'),
-      }
-    }),
+  async (args) => read((items, id) => status(items, id, args)),
 )
 
 server.registerTool(
@@ -138,9 +118,6 @@ server.registerTool(
     read((items, id) => {
       if (projectId !== id) throw Error('Project mismatch')
       const eventId = randomUUID()
-      const inbox = path.join(path.dirname(snapshot), 'relay-inbox')
-      fs.mkdirSync(inbox, { recursive: true, mode: 0o700 })
-      const file = path.join(inbox, eventId)
       const entry = {
         id: sessionId,
         type: 'session',
@@ -154,8 +131,7 @@ server.registerTool(
         reported: Date.now(),
         os: process.platform,
       }
-      fs.writeFileSync(file + '.tmp', JSON.stringify(entry), { mode: 0o600 })
-      fs.renameSync(file + '.tmp', file + '.json')
+      enqueue(snapshot, entry)
       return { queued: true, sessionId }
     }),
 )

@@ -17,6 +17,7 @@ const methods = [
   'fetchHost',
   'publish',
   'mcp',
+  'allowWrites',
   'sessions',
   'ack',
   'switchMode',

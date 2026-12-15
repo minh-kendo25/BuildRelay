@@ -32,6 +32,7 @@ async function build() {
     })
   bundle('auth/login.js', 'hosting/login.js')
   bundle('bridge.js', 'bridge.cjs', 'node')
+  bundle('cli.js', 'cli.cjs', 'node')
   if (!process.argv.includes('--auth'))
     esbuild.buildSync({
       entryPoints: ['src/app.js'],

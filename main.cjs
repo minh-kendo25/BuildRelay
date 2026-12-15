@@ -93,6 +93,14 @@ if (!Array.isArray(settings.shared)) {
   settings.mcp = false
   forget()
 }
+settings.grants ??= {}
+function finishCommand(id, result) {
+  const file = path.join(inbox, id)
+  if (!fs.existsSync(file + '.json')) return
+  fs.writeFileSync(file + '.tmp', JSON.stringify(result), { mode: 0o600 })
+  fs.renameSync(file + '.tmp', file + '.reply')
+  fs.rmSync(file + '.json', { force: true })
+}
 const handlers = {
   init() {
     return {
@@ -105,7 +113,9 @@ const handlers = {
       host: settings.host,
       mcp: settings.mcp,
       shared: settings.shared,
+      writable: Object.keys(settings.grants),
       command: process.execPath,
+      dev: app.isPackaged ? null : app.getAppPath(),
       args: [path.join(__dirname, 'dist', 'bridge.cjs'), snapshot],
     }
   },
@@ -120,6 +130,7 @@ const handlers = {
     forget()
     settings.mcp = false
     settings.shared = []
+    settings.grants = {}
     settings.mode = mode
     save('settings', settings)
     // Only the main process reloads the trusted application after a mode change.
@@ -208,9 +219,18 @@ const handlers = {
     forget()
     settings.shared = settings.shared.filter((x) => x !== id)
     if (enabled) settings.shared.push(id)
+    else delete settings.grants[id]
     settings.mcp = !!settings.shared.length
     save('settings', settings)
     return settings.shared
+  },
+  allowWrites(id, enabled) {
+    if (!settings.shared.includes(id) || !validId(id)) throw Error('Not shared')
+    forget()
+    if (enabled) settings.grants[id] = crypto.randomUUID()
+    else delete settings.grants[id]
+    save('settings', settings)
+    return Object.keys(settings.grants)
   },
   publish(payload) {
     if (!settings.mcp) return
@@ -224,6 +244,7 @@ const handlers = {
       ids.has(row.type === 'project' ? row.id : row.project),
     )
     save('shared', {
+      grants: settings.grants,
       items,
       roots,
       source: payload.source,
@@ -234,9 +255,35 @@ const handlers = {
     if (!settings.mcp || !fs.existsSync(inbox)) return []
     const pending = []
     for (const file of fs.readdirSync(inbox)) {
+      if (/^[a-f0-9-]{36}\.reply$/.test(file)) {
+        const reply = path.join(inbox, file)
+        try {
+          if (Date.now() - fs.statSync(reply).mtimeMs > 60000)
+            fs.rmSync(reply, { force: true })
+        } catch {}
+        continue
+      }
       if (!/^[a-f0-9-]{36}\.json$/.test(file)) continue
       try {
         const event = JSON.parse(fs.readFileSync(path.join(inbox, file)))
+        if (file !== event.eventId + '.json') continue
+        if (event.type === 'command') {
+          const age = Date.now() - event.reported
+          if (
+            !settings.shared.includes(event.project) ||
+            !event.grant ||
+            settings.grants[event.project] !== event.grant ||
+            !(age >= 0 && age < 20000)
+          ) {
+            finishCommand(event.eventId, {
+              error: 'Write permission revoked or request expired',
+            })
+          } else {
+            const { eventId, project, action, input, type, reported } = event
+            pending.push({ eventId, project, action, input, type, reported })
+          }
+          continue
+        }
         if (
           settings.shared.includes(event.project) &&
           validId(event.id) &&
@@ -249,7 +296,8 @@ const handlers = {
     }
     return pending.sort((a, b) => a.reported - b.reported)
   },
-  ack(id) {
+  ack(id, result) {
+    if (validId(id) && result) return finishCommand(id, result)
     if (validId(id)) fs.rmSync(path.join(inbox, id + '.json'), { force: true })
   },
   async host(url, token) {
@@ -297,7 +345,21 @@ async function request(url, token, item, etag) {
   if (!item && !Array.isArray(result)) throw Error('Sai máy chủ')
   return { result, etag: response.headers.get('etag') }
 }
-if (!app.requestSingleInstanceLock()) app.quit()
+const cliIndex = app.isPackaged ? 1 : 2
+if (process.argv[cliIndex] === '--cli') {
+  // Handle CLI calls before the single-instance lock. Never focus the GUI.
+  const print = (value, code) => {
+    const line = typeof value === 'string' ? value : JSON.stringify(value)
+    const stream = code ? process.stderr : process.stdout
+    stream.write(line + '\n', () => app.exit(code))
+  }
+  require('./dist/cli.cjs')
+    .run(snapshot, process.argv.slice(cliIndex + 1))
+    .then(
+      (result) => print(result, 0),
+      (error) => print({ error: error.message }, 1),
+    )
+} else if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => {
     win?.restore()

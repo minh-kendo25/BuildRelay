@@ -230,6 +230,7 @@ module.exports = async (win, app) => {
   await click('mcp')
   await click('toggle')
   assert.ok(fs.existsSync(config.args[1]))
+  await require('./tests/commands.cjs')({ config, click, run })
   console.log(
     'Update prompt, Google callback, persisted session, logout and local project verified',
   )
