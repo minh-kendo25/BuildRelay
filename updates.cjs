@@ -44,6 +44,15 @@ async function privateRelease() {
   return JSON.parse(stdout)
 }
 
+function selectAsset(assets, platform, arch) {
+  const candidates =
+    platform === 'darwin'
+      ? ['dmg', 'zip'].map((ext) => 'BuildRelay-macOS-' + arch + '.' + ext)
+      : ['BuildRelay-Windows-x64.exe']
+  return candidates.find((name) =>
+    assets?.some((asset) => asset.name === name && asset.state === 'uploaded'),
+  )
+}
 async function check(current) {
   let release
   try {
@@ -66,13 +75,8 @@ async function check(current) {
     if (release.draft || release.prerelease || !pattern.test(tag))
       return { error: 'release' }
     if (!newer(tag, current)) return { current }
-    const filename =
-      process.platform === 'darwin'
-        ? 'BuildRelay-macOS-' + process.arch + '.zip'
-        : 'BuildRelay-Windows-x64.exe'
-    const ready = release.assets?.some(
-      (asset) => asset.name === filename && asset.state === 'uploaded',
-    )
+    const filename = selectAsset(release.assets, process.platform, process.arch)
+    const ready = Boolean(filename)
     const url =
       'https://github.com/' +
       repo +
@@ -83,4 +87,4 @@ async function check(current) {
     return { error: 'network' }
   }
 }
-module.exports = { check, newer }
+module.exports = { check, newer, selectAsset }

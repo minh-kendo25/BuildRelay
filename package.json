@@ -1,7 +1,7 @@
 {
   "name": "buildrelay",
   "productName": "BuildRelay",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Android and iOS project handoff for desktop",
   "author": "The Ocean Dev",
   "main": "main.cjs",
@@ -10,8 +10,8 @@
     "start": "npm run bundle && electron .",
     "win": "npm run bundle && node installer/compile.cjs && electron-builder --win nsis --x64",
     "smoke": "npm run bundle && electron . --smoke",
-    "test": "node --test tests/migration.test.mjs",
-    "mac": "npm run bundle && electron-builder --mac zip --arm64 --x64",
+    "test": "node --test tests/migration.test.mjs tests/updates.test.cjs",
+    "mac": "npm run bundle && electron-builder --mac dmg --arm64 --x64",
     "server": "node server.cjs"
   },
   "build": {
@@ -27,7 +27,7 @@
       "firebase-config.json"
     ],
     "directories": {
-      "output": "release/v0.6.1"
+      "output": "release/v0.6.2"
     },
     "win": {
       "icon": "build/icon.png",
@@ -36,9 +36,10 @@
     },
     "mac": {
       "icon": "build/icon.png",
-      "artifactName": "BuildRelay-macOS-${arch}.zip",
-      "identity": null,
-      "category": "public.app-category.developer-tools"
+      "artifactName": "BuildRelay-macOS-${arch}.${ext}",
+      "identity": "-",
+      "category": "public.app-category.developer-tools",
+      "hardenedRuntime": false
     },
     "nsis": {
       "oneClick": false,
@@ -52,6 +53,30 @@
       "include": "installer/setup.nsh",
       "createDesktopShortcut": true,
       "runAfterFinish": true
+    },
+    "dmg": {
+      "title": "BuildRelay",
+      "artifactName": "BuildRelay-macOS-${arch}.${ext}",
+      "background": "build/mac-background.png",
+      "iconSize": 96,
+      "iconTextSize": 13,
+      "window": {
+        "width": 640,
+        "height": 360
+      },
+      "contents": [
+        {
+          "x": 148,
+          "y": 182,
+          "type": "file"
+        },
+        {
+          "x": 492,
+          "y": 182,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     }
   },
   "devDependencies": {

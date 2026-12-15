@@ -2,11 +2,11 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.6.1</a></strong> · 15/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.6.2</a></strong> · 15/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
-    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-arm64.zip"><img alt="Tải macOS Apple Silicon" src="https://img.shields.io/badge/↓%20Mac-Apple%20Silicon-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-x64.zip"><img alt="Tải macOS Intel" src="https://img.shields.io/badge/↓%20Mac-Intel-60687c?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-arm64.dmg"><img alt="Tải macOS Apple Silicon" src="https://img.shields.io/badge/↓%20Mac-Apple%20Silicon%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-x64.dmg"><img alt="Tải macOS Intel" src="https://img.shields.io/badge/↓%20Mac-Intel%20DMG-60687c?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
   </p>
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
@@ -15,7 +15,9 @@
 
 ## Bắt đầu trên hai máy
 
-1. **Cài ứng dụng.** Trên Windows, đóng bản đang chạy, mở file EXE, chọn thư mục cài đặt và làm theo hướng dẫn. Trên Mac, giải nén ZIP và kéo BuildRelay.app vào Applications. Chọn Apple Silicon cho chip M hoặc Intel cho máy dùng bộ xử lý Intel.
+1. **Cài ứng dụng**
+   - **Windows** · Đóng BuildRelay, mở tệp `.exe` và chọn thư mục cài đặt.
+   - **Mac từ macOS 13** · Vào **menu Apple → Giới thiệu về máy Mac này**. Chọn bản **Apple Silicon** nếu máy dùng chip M, hoặc **Intel** nếu máy dùng bộ xử lý Intel. Mở tệp `.dmg` trong **Tải về**, kéo **BuildRelay** vào **Applications (Ứng dụng)** rồi mở app từ đó. Nếu đã cài bản cũ, thoát app trước khi thay thế.
 2. **Đăng nhập Google** trên hai máy bằng cùng tài khoản. Giữ BuildRelay mở trong lúc chọn tài khoản. Dự án đã tạo trên máy sẽ tự đồng bộ khi đăng nhập lần đầu. Nếu đã đăng nhập từ bản cũ, chỉ cần mở bản mới. Khi thấy **Đã đồng bộ**, bạn có thể xem dự án trên máy còn lại.
 3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. BuildRelay chỉ đọc tên nhánh khi bạn mở biểu mẫu ghi build.
 4. **Ghi build** để lưu phiên bản, số build và kết quả. Thêm việc hoặc ghi chú để máy kia biết bước tiếp theo. Dùng `Ctrl K` hoặc `⌘ K` để tìm.
@@ -26,7 +28,9 @@
 - Công việc, ghi chú, bản build và phiên AI đi cùng dự án. Đăng xuất để xem lại bản cục bộ trên máy gốc. Bản này không tự nhận thay đổi từ Google.
 - Nếu bạn sửa cả hai bản, BuildRelay giữ nguyên dữ liệu trên Google và báo **Có khác biệt**. Bản đã xóa trên Google không được nhập lại. Khi kết nối gặp lỗi, vào **Cài đặt → Thử đồng bộ lại**.
 
-> Bản thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
+> **Bản thử nghiệm** · Bộ cài Windows chưa ký số. Hai bản Mac được đóng gói và kiểm tra trên Windows, chưa chạy thử trên macOS. Ứng dụng dùng chữ ký ad hoc, chưa có Developer ID và chưa được Apple công chứng. Nếu macOS chặn ứng dụng, hãy đọc [hướng dẫn của Apple](https://support.apple.com/en-us/102445). Chỉ mở khi bạn tin tưởng nguồn tải.
+>
+> Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
 
 ## Cập nhật ứng dụng
 
@@ -105,6 +109,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.6.1/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.6.2/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

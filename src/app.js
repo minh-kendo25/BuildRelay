@@ -514,7 +514,7 @@ function showUpdate() {
   modal(
     'Có bản cập nhật mới',
     `<div class="flex"><img src="../dist/icon.png" width="46"><div><strong>BuildRelay ${esc(release.version)}</strong><small>Bản hiện tại · ${esc(env.version)}</small></div></div>
-  <p>${release.ready ? 'Mở GitHub trong trình duyệt để tải bản dành cho máy này.' : 'Mở GitHub để xem các gói cài đặt.'}</p>
+  <p>${release.ready ? (env.mac && release.url?.endsWith('.dmg') ? 'Mở tệp DMG, kéo BuildRelay vào Applications rồi mở app từ đó.' : 'Mở GitHub trong trình duyệt để tải bản dành cho máy này.') : 'Mở GitHub để xem các gói cài đặt.'}</p>
   <div class="flex">${btn('later:' + release.version, '', 'Để sau', 'end outline')}${btn('download:' + release.version, 'ArrowUpRight', release.ready ? 'Tải bản mới' : 'Xem bản mới', 'primary')}</div>`,
   )
 }

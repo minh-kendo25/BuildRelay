@@ -8,6 +8,7 @@ async function build() {
     '<svg width="1024" height="1024" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#61afff"/><stop offset="1" stop-color="#4541ed"/></linearGradient></defs><rect x="12" y="12" width="1000" height="1000" rx="255" fill="url(#g)"/><path fill="white" d="M177 277h355l119 119-119 119H177l119-119zm315 238h355L728 634l119 119H492L373 634z"/></svg>'
   await sharp(Buffer.from(logo)).png().toFile('build/icon.png')
   await require('./installer/sidebar.cjs')()
+  await require('./installer/mac-background.cjs')()
   await sharp('build/icon.png').resize(192).png().toFile('dist/icon.png')
   fs.copyFileSync('dist/icon.png', 'dist/hosting/icon.png')
   fs.copyFileSync('auth/index.html', 'dist/hosting/index.html')
