@@ -42,6 +42,52 @@ const forget = () => fs.rmSync(snapshot, { force: true })
 
 const inbox = path.join(app.getPath('userData'), 'relay-inbox')
 const validId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)
+// Persist the owner before the renderer can send any local item to Firestore.
+// Never infer identity from a project name, repository or platform.
+function linkProjects(uid) {
+  if (typeof uid !== 'string' || !uid || uid.length > 128)
+    throw Error('Invalid account')
+  const local = read('local', [])
+  const owners = { ...settings.localOwners }
+  const folders = { ...settings.folders }
+  const ids = new Set()
+  const preview = []
+  let changed = false
+  for (const project of local) {
+    const { id } = project
+    if (project.type !== 'project' || project.deleted || !validId(id)) continue
+    if (!owners[id]) {
+      owners[id] = { uid }
+      changed = true
+    }
+    if (owners[id].uid !== uid) continue
+    ids.add(id)
+    if (!owners[id].confirmed) preview.push(id)
+    for (const platform of ['Android', 'iOS']) {
+      const from = JSON.stringify(['local', id, platform])
+      const to = JSON.stringify([uid, id, platform])
+      if (folders[from] && !folders[to]) {
+        folders[to] = folders[from]
+        changed = true
+      }
+    }
+  }
+  if (changed) {
+    save('settings', { ...settings, localOwners: owners, folders })
+    settings.localOwners = owners
+    settings.folders = folders
+  }
+  return {
+    folders,
+    preview,
+    local: local.filter(
+      (item) =>
+        !item.deleted &&
+        validId(item.id) &&
+        ids.has(item.type === 'project' ? item.id : item.project),
+    ),
+  }
+}
 if (!Array.isArray(settings.shared)) {
   settings.shared = []
   settings.mcp = false
@@ -55,7 +101,7 @@ const handlers = {
       config,
       mac: process.platform === 'darwin',
       folders: settings.folders,
-      local: read('local', []),
+      local: settings.mode === 'local' ? read('local', []) : [],
       host: settings.host,
       mcp: settings.mcp,
       shared: settings.shared,
@@ -64,10 +110,12 @@ const handlers = {
     }
   },
   local(items) {
+    if (settings.mode !== 'local') throw Error('Invalid mode')
     save('local', items)
   },
-  switchMode(mode, id) {
+  switchMode(mode, id, uid) {
     if (mode === 'cloud' && (!id || loginId !== id)) throw Error('Cancelled')
+    if (mode === 'cloud') linkProjects(uid)
     if (mode !== 'cloud') finishLogin(loginId, false)
     forget()
     settings.mcp = false
@@ -124,8 +172,21 @@ const handlers = {
   cancelLogin(id) {
     finishLogin(id, false)
   },
-  cloudReady() {
-    if (settings.mode === 'cloud') finishLogin(loginId, true)
+  cloudReady(uid) {
+    if (settings.mode !== 'cloud') throw Error('Invalid mode')
+    finishLogin(loginId, true)
+    // Also handles upgrades with an already signed-in Google account.
+    return linkProjects(uid)
+  },
+  confirmLocal(uid, ids) {
+    if (settings.mode !== 'cloud') return
+    const owners = { ...settings.localOwners }
+    for (const id of ids) {
+      if (validId(id) && owners[id]?.uid === uid)
+        owners[id] = { uid, confirmed: true }
+    }
+    save('settings', { ...settings, localOwners: owners })
+    settings.localOwners = owners
   },
   async checkUpdates() {
     if (!checking)

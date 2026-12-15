@@ -205,6 +205,12 @@ function activity() {
 const empty = (t) => btn('new:' + t, 'Plus', 'Thêm ' + names[t], 'empty')
 
 function welcome() {
+  if (db.waiting)
+    return `<section class="welcome">
+  <img src="../dist/icon.png" width="58" alt="">
+  <h1>${db.syncProblem ? 'Chưa tải được dự án' : 'Đang tải dự án…'}</h1>
+  <p>${esc(db.syncProblem || db.status)}</p>
+  <div class="stack">${btn('retrySync', 'RefreshCw', 'Thử lại', 'outline')}${btn('settings', 'Settings2', 'Cài đặt tài khoản')}</div></section>`
   const local = env.mode === 'local'
   return `<section class="welcome">
   <div class="introart"><img src="../dist/icon.png" width="68" alt="">${wave()}</div>
@@ -476,7 +482,7 @@ function beginLogin() {
   loginAttempt = id
   modal(
     'Đăng nhập Google',
-    `<p id="loginStep">Chọn tài khoản trong trình duyệt rồi quay lại BuildRelay.</p>
+    `<p id="loginStep">Chọn tài khoản trong trình duyệt. Dự án chưa liên kết sẽ tự đồng bộ vào tài khoản này.</p>
     ${btn('login', 'RefreshCw', 'Mở lại trình duyệt', 'outline')}`,
   )
   db.google(id, () => {
@@ -610,9 +616,13 @@ async function act(action) {
   if (cmd === 'settings')
     modal(
       'Cài đặt',
-      `<p>${esc(db.account || (env.mode === 'host' ? env.host : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>${modes()}
-    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi tài khoản có vùng dữ liệu riêng. Dự án cục bộ ở trên máy. Đăng nhập cùng tài khoản trên hai máy rồi tạo dự án cloud. Mã nguồn và đường dẫn thư mục chỉ lưu tại máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
+      `<p>${esc(db.account || (env.mode === 'host' ? env.host : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>
+    ${db.syncProblem ? `<p>${esc(db.syncProblem)}</p>` : ''}
+    ${env.mode === 'cloud' && db.status !== 'Đã đồng bộ' ? btn('retrySync', 'RefreshCw', 'Thử đồng bộ lại', 'outline') : ''}
+    ${modes()}
+    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi dự án trên máy tự đồng bộ vào tài khoản Google đầu tiên. Đổi tài khoản sẽ không chuyển dự án đã liên kết. Đăng xuất để xem bản cục bộ. Mã nguồn và thư mục Android, iOS vẫn ở riêng trên từng máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
     )
+  if (cmd === 'retrySync') return location.reload()
   if (cmd === 'login') beginLogin()
   if (cmd === 'checkUpdates') checkUpdates(true)
   if (cmd === 'later') {

@@ -9,6 +9,7 @@ const methods = [
   'login',
   'cancelLogin',
   'cloudReady',
+  'confirmLocal',
   'checkUpdates',
   'openUpdate',
   'copy',

@@ -67,6 +67,22 @@ module.exports = async (win, app) => {
   await click('cancel')
   const path = require('node:path')
   const { randomUUID } = require('node:crypto')
+  const { dialog } = require('electron')
+  const picker = dialog.showOpenDialog
+  const folderKey = (owner, platform) =>
+    JSON.stringify([owner, config.shared[0], platform])
+  try {
+    for (const platform of ['Android', 'iOS']) {
+      dialog.showOpenDialog = async () => ({
+        filePaths: [path.resolve('work', platform)],
+      })
+      await run(
+        'relay.folder(' + JSON.stringify(folderKey('local', platform)) + ')',
+      )
+    }
+  } finally {
+    dialog.showOpenDialog = picker
+  }
   const inbox = path.join(path.dirname(config.args[1]), 'relay-inbox')
   fs.mkdirSync(inbox, { recursive: true })
   for (const agent of ['Codex', 'Claude Code']) {
@@ -155,6 +171,8 @@ module.exports = async (win, app) => {
   )
   await click('later:1.2.4')
   console.log('Testing login')
+  const originalLocal = await run('relay.init().then(env => env.local)')
+  assert.equal(originalLocal.filter((row) => row.type === 'session').length, 2)
   await click('settings')
   await click('login')
   assert.ok(confirmation)
@@ -169,13 +187,45 @@ module.exports = async (win, app) => {
   )
   assert.equal(
     await run('document.querySelectorAll(".projects button").length'),
+    1,
+  )
+  assert.match(await run('document.body.innerText'), /Check/)
+  assert.match(await run('document.body.innerText'), /1\.2\.3/)
+  assert.doesNotMatch(
+    await run('document.querySelector(".sync").innerText'),
+    /Đã đồng bộ/,
+  )
+  assert.equal(await run('relay.init().then(env => env.mcp)'), false)
+  const folders = await run('relay.init().then(env => env.folders)')
+  for (const platform of ['Android', 'iOS']) {
+    assert.equal(
+      folders[folderKey('testuser', platform)],
+      path.resolve('work', platform),
+    )
+  }
+  assert.equal(
+    await run(
+      'relay.cloudReady("anotherUser").then(data => data.local.length)',
+    ),
     0,
+  )
+  await click('settings')
+  await click('retrySync')
+  await wait(1500)
+  assert.match(await run('document.body.innerText'), /Check/)
+  assert.match(
+    await run('document.querySelector(".account").innerText'),
+    /test@example.invalid/,
   )
   await click('settings')
   await click('local')
   await wait(1400)
   assert.match(await run('document.body.innerText'), /Check/)
   assert.equal(await run('window.relay.init().then(env=>env.mode)'), 'local')
+  assert.deepEqual(
+    await run('relay.init().then(env => env.local)'),
+    originalLocal,
+  )
   assert.equal(fs.existsSync(config.args[1]), false)
   await click('mcp')
   await click('toggle')

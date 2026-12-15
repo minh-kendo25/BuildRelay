@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app'
+import { projectOf, decode, planLocal, copyLocal } from './migration.mjs'
 import {
   initializeAuth,
   indexedDBLocalPersistence,
@@ -20,6 +21,8 @@ const db = getFirestore(app)
 export let rows = [],
   status = 'Đang kết nối',
   account = '',
+  waiting = env.mode === 'cloud',
+  syncProblem = '',
   scope = env.mode
 let items = [],
   group,
@@ -30,8 +33,12 @@ let items = [],
 export async function google(id, received) {
   const token = await relay.login(id)
   received()
-  await signInWithCredential(auth, GoogleAuthProvider.credential(token))
-  await relay.switchMode('cloud', id)
+  const { user } = await signInWithCredential(
+    auth,
+    GoogleAuthProvider.credential(token),
+  )
+  await writes
+  await relay.switchMode('cloud', id, user.uid)
 }
 export async function local() {
   if (env.mode === 'cloud') await signOut(auth)
@@ -46,7 +53,7 @@ export function share() {
       items: rows,
     })
 }
-function update(list) {
+function update(list, message) {
   items = list
   const projects = new Set(
     list.filter((i) => i.type === 'project' && !i.deleted).map((i) => i.id),
@@ -56,7 +63,7 @@ function update(list) {
       (i) => !i.deleted && (projects.has(i.id) || projects.has(i.project)),
     )
     .sort((a, b) => b.time - a.time)
-  status = env.mode === 'local' ? 'Trên máy này' : 'Đã đồng bộ'
+  status = message || (env.mode === 'local' ? 'Trên máy này' : 'Đã đồng bộ')
   share()
   render()
 }
@@ -77,6 +84,15 @@ async function poll() {
     }, 7000)
   }
 }
+let transferring = false
+let pendingProjects = new Set()
+function failed(error) {
+  status = 'Chưa đồng bộ'
+  syncProblem =
+    'Chưa thể đồng bộ. Dữ liệu trên máy vẫn được giữ.' +
+    (error.code ? ' (' + error.code + ')' : '')
+  render()
+}
 export async function start(fn) {
   render = fn
   if (env.mode === 'local') return update(env.local)
@@ -91,30 +107,64 @@ export async function start(fn) {
   account = email
   scope = uid
   group = collection(db, 'users', uid, 'items')
-  render()
-  await relay.cloudReady()
+  let linked
+  try {
+    linked = await relay.cloudReady(uid)
+  } catch (error) {
+    failed(error)
+    return
+  }
+  env.folders = linked.folders
+  const preview = new Set(linked.preview)
+  pendingProjects = preview
+  update(
+    linked.local.filter((row) => preview.has(projectOf(row))),
+    'Chờ đồng bộ',
+  )
   onSnapshot(
     group,
     { includeMetadataChanges: true },
     (snapshot) => {
       if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
-        status = 'Chờ đồng bộ'
+        if (!syncProblem) status = 'Chờ đồng bộ'
         render()
         return
       }
-      const data = []
-      for (const entry of snapshot.docs) {
-        try {
-          const { payload, revision } = entry.data()
-          data.push({ ...JSON.parse(payload), id: entry.id, revision })
-        } catch {}
+      let plan
+      try {
+        plan = planLocal(linked.local, snapshot.docs.map(decode))
+      } catch (error) {
+        failed(error)
+        return
       }
-      update(data)
+      waiting = false
+      const { visible, batches, conflict } = plan
+      pendingProjects = new Set(batches.keys())
+      syncProblem = conflict
+        ? 'Cả hai bản đều đã thay đổi. Đang hiển thị bản Google. Đăng xuất để xem bản trên máy.'
+        : ''
+      update(
+        visible,
+        batches.size
+          ? 'Đang đồng bộ'
+          : conflict
+            ? 'Có khác biệt'
+            : 'Đã đồng bộ',
+      )
+      // Only a server snapshot (never the local write echo) confirms import.
+      if (!batches.size && preview.size) {
+        relay.confirmLocal(uid, [...preview]).catch(failed)
+        preview.clear()
+      }
+      if (!batches.size || transferring) return
+      transferring = true
+      copyLocal(group, batches)
+        .catch(failed)
+        .finally(() => {
+          transferring = false
+        })
     },
-    (error) => {
-      status = 'Lỗi ' + error.code
-      render()
-    },
+    failed,
   )
 }
 
@@ -126,7 +176,7 @@ export function save(input) {
 }
 let importing = false
 export async function importSessions() {
-  if (importing || !rows.length) return
+  if (importing || !rows.length || pendingProjects.size) return
   importing = true
   try {
     for (const event of await relay.sessions()) {
@@ -158,6 +208,11 @@ async function commit(input) {
   }
   if (env.mode === 'cloud') {
     if (!group) throw Error('Chưa kết nối')
+    if (pendingProjects.has(projectOf(item))) {
+      throw Object.assign(Error(), {
+        code: 'Hãy chờ dự án đồng bộ xong rồi lưu lại.',
+      })
+    }
     const ref = doc(group, item.id)
     await runTransaction(db, async (tx) => {
       const old = await tx.get(ref)
