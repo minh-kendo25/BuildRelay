@@ -11,9 +11,11 @@ module.exports = async function exercise({ config, click, run }) {
   const client = new Client({ name: 'Test', version: '1.0.0' })
   await client.connect(
     new StdioClientTransport({
-      command: config.command,
+      command: config.mcpCommand || config.command,
       args: [...config.args, projectId],
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      env: config.mcpCommand
+        ? process.env
+        : { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     }),
   )
   const call = (name, input) =>

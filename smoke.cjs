@@ -63,6 +63,16 @@ module.exports = async (win, app) => {
   assert.doesNotMatch(prompts[4], /shared.json/)
   const config = await run('window.relay.init()')
   assert.equal(config.mcp, true)
+  if (config.mcpCommand) {
+    assert.ok(prompts[0].includes(JSON.stringify(config.mcpCommand)))
+    assert.doesNotMatch(prompts[0], /ELECTRON_RUN_AS_NODE/)
+    assert.equal(
+      fs
+        .readFileSync(config.args[0])
+        .equals(fs.readFileSync('dist/bridge.cjs')),
+      true,
+    )
+  } else assert.match(prompts[0], /ELECTRON_RUN_AS_NODE/)
   fs.writeFileSync('work/config.json', JSON.stringify(config))
   await click('cancel')
   const path = require('node:path')

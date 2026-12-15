@@ -1,14 +1,14 @@
 {
   "name": "buildrelay",
   "productName": "BuildRelay",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Android and iOS project handoff for desktop",
   "author": "The Ocean Dev",
   "main": "main.cjs",
   "scripts": {
     "bundle": "node bundle.cjs",
     "start": "npm run bundle && electron .",
-    "win": "npm run bundle && electron-builder --win nsis --x64",
+    "win": "npm run bundle && node installer/compile.cjs && electron-builder --win nsis --x64",
     "smoke": "npm run bundle && electron . --smoke",
     "test": "node --test tests/migration.test.mjs",
     "mac": "npm run bundle && electron-builder --mac zip --arm64 --x64",
@@ -27,7 +27,7 @@
       "firebase-config.json"
     ],
     "directories": {
-      "output": "release/v0.6.0"
+      "output": "release/v0.6.1"
     },
     "win": {
       "icon": "build/icon.png",

@@ -101,6 +101,36 @@ function finishCommand(id, result) {
   fs.renameSync(file + '.tmp', file + '.reply')
   fs.rmSync(file + '.json', { force: true })
 }
+// A long-running MCP server must not keep the desktop executable or app.asar
+// locked. Prefer a machine-installed Node. Retain Electron for machines without it.
+let mcpCommand
+let bridge = path.join(__dirname, 'dist', 'bridge.cjs')
+async function prepareBridge() {
+  if (process.platform !== 'win32' || !process.env.ProgramFiles) return
+  const node = path.join(process.env.ProgramFiles, 'nodejs', 'node.exe')
+  if (!fs.existsSync(node)) return
+  try {
+    const { stdout } = await promisify(execFile)(node, ['--version'], {
+      windowsHide: true,
+      timeout: 2000,
+      env: { SystemRoot: process.env.SystemRoot },
+    })
+    const major = /^v(\d+)\./.exec(stdout)
+    if (!major || Number(major[1]) < 20) return
+    const target = path.join(app.getPath('userData'), 'mcp', 'bridge.cjs')
+    const code = fs.readFileSync(bridge)
+    if (!fs.existsSync(target) || !fs.readFileSync(target).equals(code)) {
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      const temp = target + '.' + crypto.randomUUID() + '.tmp'
+      fs.writeFileSync(temp, code, { flag: 'wx', mode: 0o600 })
+      fs.renameSync(temp, target)
+    }
+    bridge = target
+    mcpCommand = node
+  } catch {
+    // Managed machines can disallow launching Node. Use the built-in runtime.
+  }
+}
 const handlers = {
   init() {
     return {
@@ -115,8 +145,9 @@ const handlers = {
       shared: settings.shared,
       writable: Object.keys(settings.grants),
       command: process.execPath,
+      mcpCommand,
       dev: app.isPackaged ? null : app.getAppPath(),
-      args: [path.join(__dirname, 'dist', 'bridge.cjs'), snapshot],
+      args: [bridge, snapshot],
     }
   },
   local(items) {
@@ -366,6 +397,7 @@ else {
     win?.focus()
   })
   app.whenReady().then(async () => {
+    await prepareBridge()
     for (const [name, fn] of Object.entries(handlers))
       ipcMain.handle(name, (_, ...args) => fn(...args))
     const mac = process.platform === 'darwin'

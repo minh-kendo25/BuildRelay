@@ -7,14 +7,14 @@ export const clients = [
 ]
 export function connection(env, id, client) {
   const alias = 'buildrelay_' + id.replaceAll('-', '')
-  const command = env.command
+  const command = env.mcpCommand || env.command
   const args = [...env.args, id]
-  const config = { command, args, env: { ELECTRON_RUN_AS_NODE: '1' } }
+  const config = { command, args }
+  if (!env.mcpCommand) config.env = { ELECTRON_RUN_AS_NODE: '1' }
   if (client === 'Codex') {
     return `[mcp_servers.${alias}]
 command = ${JSON.stringify(command)}
-args = ${JSON.stringify(args)}
-env = { ELECTRON_RUN_AS_NODE = "1" }`
+args = ${JSON.stringify(args)}${env.mcpCommand ? '' : '\nenv = { ELECTRON_RUN_AS_NODE = "1" }'}`
   }
   return JSON.stringify({ mcpServers: { [alias]: config } }, null, 2)
 }
@@ -80,7 +80,7 @@ export function promptFor(env, project, client, platform, rows) {
   const alias = 'buildrelay_' + id.replaceAll('-', '')
   return (
     intro +
-    `Dùng đúng server ${alias}. Nếu thiếu, hãy thiết lập trên máy này theo cấu hình bên dưới, giữ các mục khác. ${setup[client]} Nếu cần khởi động lại MCP, dùng CLI ở bước 4. Nếu sai dự án, dừng và báo tôi.
+    `Dùng đúng server ${alias}. Nếu thiếu hoặc còn trỏ tới phiên bản cũ, hãy cập nhật riêng mục này theo cấu hình bên dưới, giữ nguyên các dự án khác. ${setup[client]} Nếu cần khởi động lại MCP, dùng CLI ở bước 4. Nếu sai dự án, dừng và báo tôi.
 1. Gọi list_projects, kiểm tra ID khớp. Gọi project_status với projectId="${id}"${platform === 'Chung' ? '' : ', platform="' + platform + '"'}. Kiểm tra syncedAt.
 2. Dùng session_update với projectId trên, agent="${client}", sessionId="${crypto.randomUUID()}", platform="${platform}", state="working", task là mô tả ngắn và files là các đường dẫn tương đối liên quan. Giữ cùng sessionId trong cuộc trò chuyện này. Cập nhật khi đổi việc và mỗi 5 phút nếu có hỗ trợ. Khi chờ tôi dùng waiting, khi hoàn tất dùng done. Chỉ báo trạng thái và tên file, giữ kín nội dung code và thông tin đăng nhập.
 3. Khi tôi yêu cầu cập nhật BuildRelay, ưu tiên dùng MCP. ${env.writable.includes(id) ? 'Dùng record_build (platform, version, buildNumber dạng chuỗi, status success|building|failed, branch, log), create_task (platform, title, details, status todo|doing|done), update_task (taskId, revision, status) hoặc add_note (platform, title, details). Luôn gửi projectId chính xác. Chỉ ghi kết quả đã kiểm chứng. Chỉ xác nhận khi saved=true. Nếu lỗi hoặc mất phản hồi, đọc lại project_status trước khi thử lại.' : 'Dự án hiện chỉ cho đọc và báo trạng thái. Nếu cần ghi, nhắc tôi bật Cho phép AI ghi trong Kết nối AI.'}
