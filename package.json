@@ -1,0 +1,53 @@
+{
+  "name": "buildrelay",
+  "productName": "BuildRelay",
+  "version": "0.2.0",
+  "description": "Android and iOS project handoff for desktop",
+  "author": "The Ocean Dev",
+  "main": "main.cjs",
+  "scripts": {
+    "bundle": "node bundle.cjs",
+    "start": "npm run bundle && electron .",
+    "win": "npm run bundle && electron-builder --win nsis --x64",
+    "smoke": "npm run bundle && electron . --smoke",
+    "mac": "npm run bundle && electron-builder --mac zip --arm64 --x64",
+    "server": "node server.cjs"
+  },
+  "build": {
+    "appId": "com.theoceandev.buildrelay",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "sync.cjs",
+      "!dist/hosting/**/*",
+      "ui/**/*",
+      "dist/**/*",
+      "firebase-config.json"
+    ],
+    "directories": {
+      "output": "release/v0.2.0"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "artifactName": "BuildRelay-Windows-x64.exe",
+      "signExecutable": false
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "artifactName": "BuildRelay-macOS-${arch}.zip",
+      "identity": null,
+      "category": "public.app-category.developer-tools"
+    }
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "electron": "45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1",
+    "lucide": "^1.92.0",
+    "sharp": "^0.35.6"
+  }
+}

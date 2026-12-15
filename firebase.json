@@ -1,0 +1,4 @@
+{
+ "hosting":{"public":"dist/hosting","ignore":["**/.*"]},
+ "firestore":{"database":"(default)","location":"asia-southeast1","rules":"firestore.rules"}
+}

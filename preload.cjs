@@ -1,0 +1,27 @@
+const { contextBridge, ipcRenderer } = require('electron')
+const methods = [
+  'init',
+  'local',
+  'folder',
+  'openFolder',
+  'branch',
+  'window',
+  'login',
+  'copy',
+  'host',
+  'fetchHost',
+  'publish',
+  'mcp',
+  'sessions',
+  'ack',
+  'switchMode',
+]
+contextBridge.exposeInMainWorld(
+  'relay',
+  Object.fromEntries(
+    methods.map((method) => [
+      method,
+      (...args) => ipcRenderer.invoke(method, ...args),
+    ]),
+  ),
+)

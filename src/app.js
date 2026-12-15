@@ -1,0 +1,650 @@
+import { clients, connection, promptFor } from './prompts'
+import * as db from './store'
+import {
+  createIcons,
+  LayoutGrid,
+  ListChecks,
+  Layers3,
+  NotebookPen,
+  Plus,
+  Check,
+  ChevronRight,
+  ChevronsUpDown,
+  ChevronDown,
+  ArrowUpRight,
+  Settings2,
+  Minus,
+  Square,
+  X,
+  Cloud,
+  HardDrive,
+  GitBranch,
+  FolderOpen,
+  Ellipsis,
+  Link2,
+  Box,
+  Orbit,
+  Search,
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  Clock3,
+  Copy,
+  Plug,
+  ArrowRight,
+  Trash2,
+  Pencil,
+  Info,
+  Server,
+  TriangleAlert,
+  CloudCheck,
+  Activity,
+  Monitor,
+  Command,
+  SlidersHorizontal,
+  Unplug,
+  CheckCheck,
+  RefreshCw,
+} from 'lucide'
+const icons = {
+  LayoutGrid,
+  ListChecks,
+  Layers3,
+  NotebookPen,
+  Plus,
+  Check,
+  ChevronRight,
+  ChevronsUpDown,
+  ChevronDown,
+  ArrowUpRight,
+  Settings2,
+  Minus,
+  Square,
+  X,
+  Cloud,
+  HardDrive,
+  GitBranch,
+  FolderOpen,
+  Ellipsis,
+  Link2,
+  Box,
+  Orbit,
+  Search,
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  Clock3,
+  Copy,
+  Plug,
+  ArrowRight,
+  Trash2,
+  Pencil,
+  Info,
+  Server,
+  TriangleAlert,
+  CloudCheck,
+  Activity,
+  Monitor,
+  Command,
+  SlidersHorizontal,
+  Unplug,
+  CheckCheck,
+  RefreshCw,
+}
+const $ = (s) => document.querySelector(s)
+const dialog = $('dialog')
+const env = db.env
+const esc = (value) =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
+  )
+const icon = (name) => `<i data-lucide="${name}"></i>`
+const btn = (action, ico, text = '', cls = '', title = '') =>
+  `<button type="button" data-act="${esc(action)}" class="${cls}" title="${esc(title || text)}">${ico ? icon(ico) : ''}${esc(text)}</button>`
+const nav = {
+  home: ['LayoutGrid', 'Tổng quan'],
+  task: ['ListChecks', 'Công việc'],
+  build: ['Layers3', 'Lịch sử build'],
+  note: ['NotebookPen', 'Ghi chú'],
+}
+const names = {
+  task: 'công việc',
+  note: 'ghi chú',
+  build: 'bản build',
+  project: 'dự án',
+}
+const platforms = ['Android', 'iOS']
+const states = ['Cần làm', 'Đang làm', 'Hoàn tất']
+const builds = ['Thành công', 'Đang build', 'Thất bại']
+let page = 'home',
+  filter = 'Tất cả',
+  project,
+  list = [],
+  projects = [],
+  demo = false,
+  busy = false,
+  timer
+let selected = localStorage.selected,
+  showDemo = env.mode === 'local' && !env.local.length
+const sample = [
+  { type: 'project', id: 'demo', name: 'Orbit Mobile' },
+  ...[
+    ['build', 'Android', '2.4.0', 12, 'Thành công', '128', 'main'],
+    ['task', 'iOS', 'Hoàn thiện màn hình đăng nhập', 28, 'Đang làm'],
+    [
+      'note',
+      'Chung',
+      'API thanh toán đã sẵn sàng',
+      45,
+      '',
+      'Dùng môi trường staging để kiểm tra luồng thanh toán.',
+    ],
+    ['build', 'iOS', '2.3.8', 75, 'Thành công', '96', 'release/2.3'],
+    ['task', 'Android', 'Sửa lỗi đồng bộ thông báo', 126, 'Cần làm'],
+    ['task', 'Chung', 'Kiểm tra luồng thanh toán', 179, 'Cần làm'],
+    ['task', 'Android', 'Cập nhật màn hình hồ sơ', 241, 'Hoàn tất'],
+    ['task', 'iOS', 'Tối ưu thời gian khởi động', 360, 'Hoàn tất'],
+  ].map(([type, platform, name, age, state, detail, branch], i) => ({
+    type,
+    platform,
+    name,
+    time: Date.now() - age * 60000,
+    state,
+    detail,
+    branch,
+    id: 's' + i,
+    project: 'demo',
+  })),
+]
+const time = (t) => {
+  const minutes = Math.floor((Date.now() - t) / 60000)
+  if (minutes < 1) return 'Vừa xong'
+  if (minutes < 60) return minutes + ' phút trước'
+  if (minutes < 1440) return Math.floor(minutes / 60) + ' giờ trước'
+  return new Date(t).toLocaleDateString('vi')
+}
+function msg(text) {
+  clearTimeout(timer)
+  $('output').textContent = text
+  $('output').className = 'visible'
+  timer = setTimeout(() => ($('output').className = ''), 3800)
+}
+const mark = () => `<b class="projectIcon">${icon(demo ? 'Orbit' : 'Box')}</b>`
+const key = (p) => JSON.stringify([db.scope, project.id, p])
+const tag = (p) =>
+  `<span class="tag ${p === 'Android' ? 'green' : p === 'iOS' ? 'blue' : 'purple'}">${esc(p)}</span>`
+function logo(p) {
+  const shape =
+    p === 'Android'
+      ? '<path d="M3 16a9 9 0 0 1 18 0z"/><path stroke="currentColor" stroke-width="1.3" stroke-linecap="round" d="m5 4 3 5m11-5-3 5"/><circle cx="8" cy="12" r="1" fill="#11342c"/><circle cx="16" cy="12" r="1" fill="#11342c"/>'
+      : '<path d="M17.2 12.6c0-2 1.7-3.1 1.8-3.2-1-1.5-2.5-1.8-3.1-1.8-1.4-.2-2.7.8-3.5.8s-1.9-.8-3.1-.8c-1.6 0-3.1.9-4 2.3-1.7 2.9-.5 7.3 1.2 9.6.8 1.1 1.6 2.4 2.9 2.3 1.1 0 1.6-.7 3.1-.7s1.9.7 3.2.7c1.3-.1 2.2-1.3 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-4.1M15.9 5.9c.7-.9 1.2-2.1 1.1-3.3-1.1 0-2.4.7-3.2 1.6-.7.8-1.3 2.1-1.1 3.2 1.2.1 2.4-.6 3.2-1.5"/>'
+  return `<svg viewBox="0 0 24 24" fill="currentColor">${shape}</svg>`
+}
+function wave(p) {
+  const lines = Array.from({ length: 34 }, (_, n) => {
+    const t = n * 2.3
+    return `<path d="M0 ${108 - t * 0.5} C85 ${50 + t * 1.45} 126 ${154 - t * 1.9} 196 ${72 - t * 0.52} S280 ${18 + t * 1.45} 368 ${25 + t * 0.72}"/>`
+  }).join('')
+  return `<svg class="wave" viewBox="0 0 355 145" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".8">${lines}</svg>`
+}
+function card(p) {
+  const build = list.find((i) => i.platform === p && i.type === 'build')
+  const folder = env.folders[key(p)]
+  const branch = build?.branch
+  return `<article class="card ${p === 'Android' ? 'android' : 'ios'}">${wave(p)}
+  <div class="flex"><div class="os">${logo(p)}</div><h2>${p}</h2>
+  ${build ? `<span class="pill s${builds.indexOf(build.state)}">● &nbsp;${esc(build.state)}</span>` : ''}
+  ${btn('platform:' + p, 'Ellipsis', '', 'end', 'Tùy chọn ' + p)}</div>
+  <button class="version" data-act="${build ? 'edit:' + build.id : 'build:' + p}">${build ? 'v' + esc(build.name) + ' <small>#' + esc(build.detail) + '</small>' : 'Ghi bản build đầu tiên'}</button>
+  <div class="meta flex">${icon('GitBranch')}<code>${esc(branch || 'Chưa có nhánh')}</code>${build ? ' · ' + time(build.time) : ''}</div>
+  <footer>${btn('folder:' + p, 'FolderOpen', folder ? 'Mở thư mục' : 'Chọn thư mục', '', folder || 'Chọn thư mục trên máy')}
+  ${btn('build:' + p, 'Plus', 'Ghi build', 'end')}</footer></article>`
+}
+function row(i) {
+  const task = i.type === 'task',
+    build = i.type === 'build'
+  const index = states.indexOf(i.state)
+  const typeIcon = task
+    ? ['Circle', 'CircleDashed', 'CircleCheck'][index]
+    : nav[i.type]?.[0]
+  return `<div class="row ${task ? 'task state' + index : ''}">
+    ${btn((task ? 'cycle:' : 'edit:') + i.id, typeIcon, '', 'indicator', i.state || 'Xem')}
+    <button class="item" data-act="edit:${esc(i.id)}"><span>${esc(build ? 'v' + i.name + ' #' + i.detail : i.name)}</span>
+    ${!task ? `<small>${esc(build ? i.state + ' · ' + (i.branch || '') : i.detail)} · ${time(i.time)}</small>` : ''}</button>
+    ${tag(i.platform)}${btn('edit:' + i.id, 'ChevronRight', '', '', 'Chi tiết')}</div>`
+}
+function tasks() {
+  const all = list.filter((i) => i.type === 'task')
+  const rows = all.filter((i) => filter === 'Tất cả' || filter === i.platform)
+  return `<section class="tasks"><div class="boxhead flex"><h2>Công việc</h2><small>${all.filter((i) => i.state === states[2]).length}/${all.length}</small>
+  <select id="filter" class="end">${options(['Tất cả', ...platforms, 'Chung'], filter)}</select>${btn('new:task', 'Plus', '', 'square', 'Thêm công việc')}</div>
+  ${rows.map(row).join('') || empty('task')}</section>`
+}
+function activity() {
+  return `<section><div class="boxhead flex"><h2>Gần đây</h2>${btn('activity', 'ArrowUpRight', '', 'end', 'Xem hoạt động')}</div>
+  <div class="timeline">${
+    list
+      .slice(0, 4)
+      .map(
+        (i) =>
+          `<button data-act="edit:${esc(i.id)}"><b class="dot ${esc(i.type)}">${icon(nav[i.type]?.[0])}</b><div><span>${esc(i.type === 'build' ? i.platform + ' v' + i.name + ' · ' + i.state : i.name)}</span><small>${time(i.time)}</small></div></button>`,
+      )
+      .join('') || '<p>Chưa có hoạt động</p>'
+  }</div></section>`
+}
+const empty = (t) => btn('new:' + t, 'Plus', 'Thêm ' + names[t], 'empty')
+function draw() {
+  demo = showDemo && !db.rows.length
+  const all = demo ? sample : db.rows
+  projects = all.filter((i) => i.type === 'project')
+  project = projects.find((i) => i.id === selected) || projects[0]
+  list = all.filter(
+    (i) => i.project === project?.id && nav[i.type] && i.type !== 'home',
+  )
+  $('aside').innerHTML =
+    `<div class="brand"><img src="../dist/icon.png">BuildRelay</div>
+  <nav>${Object.entries(nav)
+    .map(([k, [ico, label]]) =>
+      btn('nav:' + k, ico, label, k === page ? 'active' : ''),
+    )
+    .join('')}</nav>
+  <div class="caption flex">Dự án ${btn('new:project', 'Plus', '', 'end', 'Tạo dự án')}</div>
+  <nav class="projects">${projects.map((i) => btn('go:' + i.id, demo ? 'Orbit' : 'Box', i.name, i.id === project?.id ? 'current' : '')).join('')}</nav>
+  <nav>${btn('monitor', 'Activity', 'Phiên AI')}${btn('mcp', 'Plug', 'Kết nối AI', env.shared.includes(project?.id) ? 'connected' : '')}${btn('settings', 'Settings2', 'Cài đặt')}</nav>
+  <button class="account" data-act="settings"><b>${icon(env.mode === 'local' ? 'Monitor' : 'Cloud')}</b><div><span>${esc(db.account || (env.mode === 'local' ? 'Cục bộ' : 'Máy chủ riêng'))}</span><small>${env.mode === 'local' ? 'Đăng nhập Google' : 'Quản lý kết nối'}</small></div>${icon('ChevronsUpDown')}</button>`
+  $('header').innerHTML =
+    `${icon(nav[page][0])} ${nav[page][1]} ${project ? icon('ChevronRight') + '<strong>' + esc(project.name) + '</strong>' : ''}
+  ${btn('search', 'Search', '', 'end', 'Tìm kiếm (Ctrl/⌘ K)')}${btn('settings', env.mode === 'local' ? 'HardDrive' : 'Cloud', db.status, 'sync')}
+  ${env.mac ? '' : btn('min', 'Minus') + btn('max', 'Square') + btn('close', 'X')}`
+  const title = page === 'home' ? project?.name : nav[page][1]
+  const content = !project
+    ? ''
+    : page === 'home'
+      ? `<div class="cards">${platforms.map(card).join('')}</div><div class="lower">${tasks()}${activity()}</div>`
+      : page === 'task'
+        ? tasks()
+        : `<section>${
+            list
+              .filter((i) => i.type === page)
+              .map(row)
+              .join('') || empty(page)
+          }</section>`
+  $('main').innerHTML = project
+    ? `<div class="title flex">${mark()}<h1>${esc(title)}</h1>${demo ? '<label class="demo">Dữ liệu mẫu</label>' : btn('edit:' + project.id, 'Pencil', '', '', 'Sửa dự án')}
+  ${demo ? btn('login', 'Cloud', 'Đăng nhập Google', 'end outline') : btn('new:note', 'NotebookPen', 'Ghi chú', 'end outline')}${btn('new:' + (demo ? 'project' : page === 'home' ? 'task' : page), 'Plus', demo ? 'Tạo dự án' : 'Thêm ' + names[page === 'home' ? 'task' : page], 'primary')}</div>${content}`
+    : `<div class="welcome"><img src="../dist/icon.png" width="65"><h1>BuildRelay</h1><p>${db.status.startsWith('Đ') && db.status !== 'Đã đồng bộ' ? 'Đang kết nối…' : 'Bắt đầu với dự án của bạn'}</p>${btn('new:project', 'Plus', 'Tạo dự án', 'primary')}${btn('settings', 'Cloud', 'Kết nối')}</div>`
+  createIcons({ icons })
+}
+
+function modal(title, body, submit = '', onSave, extra = '') {
+  dialog.innerHTML = `<form><div class="flex"><h2>${esc(title)}</h2>${btn('cancel', 'X', '', 'end', 'Đóng')}</div>${body}
+  ${submit ? `<div class="flex actions">${extra}${btn('cancel', '', 'Hủy', 'end outline')}<button class="primary">${submit}</button></div>` : ''}<div class="error"></div></form>`
+  createIcons({ icons })
+  if (!dialog.open) dialog.showModal()
+  $('form').onsubmit = (e) => {
+    e.preventDefault()
+    if (onSave) run(() => onSave(Object.fromEntries(new FormData(e.target))))
+  }
+}
+const options = (values, value) =>
+  values
+    .map((v) => `<option ${value === v ? 'selected' : ''}>${esc(v)}</option>`)
+    .join('')
+const select = (label, id, values, value) =>
+  `<label>${label}<select name="${id}">${options(values, value)}</select></label>`
+const field = (
+  label,
+  id,
+  value = '',
+  required = true,
+  max = 120,
+  type = 'text',
+) =>
+  `<label>${label}<input type="${type}" name="${id}" maxlength="${max}" value="${esc(value)}" ${required ? 'required' : ''}></label>`
+const modes =
+  () => `<div class="stack">${env.mode !== 'cloud' ? btn('login', 'Cloud', 'Đăng nhập bằng Google', 'primary') : btn('local', 'Unplug', 'Đăng xuất Google', 'outline')}
+${env.mode === 'host' ? btn('local', 'HardDrive', 'Về dữ liệu cục bộ', 'outline') : ''}${btn('host', 'Server', 'Máy chủ riêng', 'outline')}</div>`
+function editor(type, item = {}, platform) {
+  const isBuild = type === 'build'
+  if (demo && type !== 'project') return editor('project')
+  const existing = item.id
+  const controls =
+    type === 'project'
+      ? ''
+      : select(
+          'Nền tảng',
+          'platform',
+          isBuild ? platforms : ['Chung', ...platforms],
+          item.platform || platform,
+        ) +
+        (type === 'note'
+          ? ''
+          : select(
+              'Trạng thái',
+              'state',
+              isBuild ? builds : states,
+              item.state,
+            ))
+  const body =
+    field(
+      isBuild ? 'Phiên bản (VD 1.0.0)' : 'Tên ' + names[type],
+      'name',
+      item.name,
+      true,
+      isBuild ? 30 : 100,
+    ) +
+    `<div class="flex">${controls}</div>` +
+    (isBuild
+      ? field('Build số', 'detail', item.detail, true, 24) +
+        field('Nhánh Git', 'branch', item.branch, false)
+      : '') +
+    (type !== 'project'
+      ? `<label>${isBuild ? 'Ghi chú / lỗi' : 'Chi tiết'}<textarea maxlength="3000" name="${isBuild ? 'log' : 'detail'}">${esc(isBuild ? item.log : item.detail)}</textarea></label>`
+      : '')
+  const parent = project?.id
+  modal(
+    (existing ? 'Sửa ' : 'Thêm ') + names[type],
+    body,
+    'Lưu',
+    async (data) => {
+      data.name = data.name.trim()
+      if (isBuild) data.name = data.name.replace(/^v(?=\d)/, '')
+      if (!data.name) throw Error('missing')
+      const id = item.id || crypto.randomUUID()
+      if (type === 'project') {
+        selected = id
+        localStorage.selected = id
+        page = 'home'
+      }
+      await db.save({
+        type,
+        ...item,
+        id,
+        ...data,
+        ...(type === 'project' ? {} : { project: parent }),
+      })
+      dialog.close()
+      draw()
+      msg('Đã lưu')
+    },
+    existing ? btn('delete:' + item.id, 'Trash2', '', 'danger', 'Xóa') : '',
+  )
+  $('input[name=name]').focus()
+}
+
+let client = 'Codex',
+  target = 'Chung',
+  pinnedProject,
+  preview
+function mcp() {
+  if (!pinnedProject || demo)
+    return modal(
+      'Kết nối AI',
+      '<p>Tạo dự án để lấy prompt riêng cho từng AI.</p>' +
+        btn('new:project', 'Plus', 'Tạo dự án', 'primary'),
+    )
+  const { id, name } = pinnedProject
+  const enabled = env.shared.includes(id)
+  const web = client === 'ChatGPT'
+  preview = promptFor(env, pinnedProject, client, target, db.rows)
+  modal(
+    'Kết nối AI',
+    `
+   <div class="flex">${mark()}<strong>${esc(name)}</strong>
+   ${web ? '' : btn('toggle', enabled ? 'Unplug' : 'Plug', enabled ? 'Tắt chia sẻ' : 'Bật chia sẻ', 'end outline')}</div>
+   <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
+   <small>${web ? 'Prompt kèm dữ liệu tóm tắt tại thời điểm sao chép.' : enabled ? 'MCP đọc dự án này và nhận trạng thái phiên.' : 'Bật chia sẻ để AI có thể đọc dự án này.'}</small>
+   ${btn('prompt', 'Copy', web || enabled ? 'Sao chép prompt' : 'Bật chia sẻ và sao chép prompt', 'primary')}
+   <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>
+   ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
+   <small>Dán vào chat của ${client}. Sao chép lại cho mỗi phiên mới.</small>`,
+  )
+}
+async function toggleProject() {
+  const id = pinnedProject.id
+  env.shared = await relay.mcp(id, !env.shared.includes(id))
+  env.mcp = Boolean(env.shared.length)
+  await db.share()
+  draw()
+}
+const recentSession = (s) => Date.now() - s.reported < 10 * 60 * 1000
+function monitor() {
+  const sessions = db.rows.filter((s) => s.type === 'session')
+  const active = sessions.filter(
+    (s) => recentSession(s) && s.state === 'working',
+  )
+  const sessionRow = (s) => {
+    const match = active.some(
+      (other) =>
+        other.id !== s.id &&
+        other.project === s.project &&
+        (other.platform === s.platform ||
+          [s.platform, other.platform].includes('Chung')) &&
+        (other.name === s.name ||
+          s.files?.some((f) => other.files?.includes(f))),
+    )
+    const status =
+      s.state === 'done'
+        ? 'Hoàn tất'
+        : !recentSession(s)
+          ? 'Mất tín hiệu'
+          : s.state === 'waiting'
+            ? 'Đang chờ'
+            : 'Đang làm'
+    const warning = active.includes(s) && match
+    return `<button class="session" data-act="go:${esc(s.project)}">
+      <b class="dot ${active.includes(s) ? 'task' : 'note'}">${icon(warning ? 'TriangleAlert' : 'Activity')}</b>
+      <div><span>${esc(s.agent)} · ${s.os === 'darwin' ? 'Mac' : 'Win'} · ${esc(s.platform)}</span>
+      <small>${esc(s.name)}</small><small>${esc(projects.find((p) => p.id === s.project)?.name)} · ${time(s.reported)}</small></div>
+      <span class="pill end ${warning ? 's2' : active.includes(s) ? '' : 's1'}">${warning ? 'Trùng việc' : status}</span></button>`
+  }
+  modal(
+    'Phiên AI · ' + active.length + ' đang làm',
+    `<div id="sessions">${sessions.map(sessionRow).join('') || '<p>Chưa có phiên nào gửi trạng thái.</p>'}</div>
+    ${btn('mcp', 'Plug', 'Kết nối AI', 'outline')}<details><summary>Cách nhận biết phiên</summary><p>AI gửi trạng thái qua MCP. Sau 10 phút im lặng, phiên đang chạy sẽ hiện mất tín hiệu. Cảnh báo dựa trên tên việc hoặc đường dẫn tương đối do hai phiên báo về.</p></details>`,
+  )
+}
+
+function search() {
+  modal(
+    'Tìm kiếm',
+    `<input id="q" placeholder="Tên dự án, công việc, ghi chú…"><div id="results"></div>`,
+  )
+  const q = $('#q')
+  q.focus()
+  q.oninput = () => {
+    $('#results').innerHTML =
+      [...projects, ...list]
+        .filter((i) =>
+          (i.name + ' ' + (i.detail || ''))
+            .toLowerCase()
+            .includes(q.value.toLowerCase()),
+        )
+        .map((i) =>
+          btn(
+            (i.type === 'project' ? 'go:' : 'edit:') + i.id,
+            i.type === 'project' ? 'Box' : nav[i.type][0],
+            i.name,
+          ),
+        )
+        .join('') || '<p>Không có kết quả</p>'
+    createIcons({ icons })
+  }
+  q.oninput()
+}
+async function run(fn) {
+  if (busy) return
+  busy = true
+  try {
+    await fn()
+  } catch (e) {
+    const message = e.message.includes('409')
+      ? 'Dữ liệu đã thay đổi. Mở lại để cập nhật.'
+      : e.code || 'Chưa thực hiện được. Kiểm tra dữ liệu và kết nối.'
+    if (dialog.open) $('.error').textContent = message
+    else msg(message)
+  } finally {
+    busy = false
+  }
+}
+async function act(action) {
+  const [cmd, id] = action.split(':')
+  const item = [...projects, ...list].find((i) => i.id === id)
+  if (['close', 'min', 'max'].includes(cmd)) return relay.window(cmd)
+  if (cmd === 'cancel') return dialog.close()
+  if (cmd === 'go' || cmd === 'nav') {
+    if (cmd === 'go') {
+      selected = id
+      localStorage.selected = id
+    }
+    page = cmd === 'go' ? 'home' : id
+    filter = 'Tất cả'
+    dialog.close()
+    draw()
+    $('main').scrollTop = 0
+  }
+  if (cmd === 'search') search()
+  if (cmd === 'new' && (!project || demo)) return editor('project')
+  if (cmd === 'new') editor(id)
+  if (cmd === 'edit' && item) {
+    if (demo)
+      return modal(
+        item.name,
+        `<p>${esc([item.platform, item.state, item.detail].filter(Boolean).join(' · '))}</p><p>Dữ liệu mẫu</p>${btn('new:project', 'Plus', 'Tạo dự án', 'primary')}`,
+      )
+    editor(item.type, item)
+  }
+  if (cmd === 'delete' && item) {
+    const original = item
+    modal(
+      'Xóa ' + names[item.type] + '?',
+      `<p>${esc(item.name)}</p>`,
+      'Xóa',
+      async () => {
+        await db.save({ ...original, deleted: true })
+        dialog.close()
+      },
+    )
+  }
+  if (cmd === 'cycle' && item) {
+    if (demo) return editor('project')
+    await db.save({
+      ...item,
+      state: states[(states.indexOf(item.state) + 1) % 3],
+    })
+  }
+  if (cmd === 'activity')
+    modal('Hoạt động', list.map(row).join('') || '<p>Chưa có hoạt động</p>')
+  if (['platform', 'folder', 'choose', 'build'].includes(cmd)) {
+    if (demo) return editor('project')
+    const k = key(id),
+      folder = env.folders[k]
+    if (cmd === 'build')
+      return editor('build', { branch: await relay.branch(k) }, id)
+    if (cmd === 'platform') {
+      const branch = await relay.branch(k)
+      return modal(
+        id,
+        `<p>${esc(folder || 'Chưa chọn thư mục')}<br>${esc(branch)}</p>${btn('choose:' + id, 'FolderOpen', 'Chọn thư mục', 'outline')}${btn('build:' + id, 'Plus', 'Ghi build', 'primary')}`,
+      )
+    }
+    if (cmd === 'folder' && folder) {
+      if (await relay.openFolder(k)) msg('Không mở được thư mục')
+    } else {
+      const chosen = await relay.folder(k)
+      if (chosen) {
+        env.folders[k] = chosen
+        await db.share()
+        dialog.close()
+        draw()
+      }
+    }
+  }
+  if (cmd === 'settings')
+    modal(
+      'Cài đặt',
+      `<p>${esc(db.account || (env.mode === 'host' ? env.host : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>${modes()}
+    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi tài khoản có vùng dữ liệu riêng. Dự án cục bộ ở trên máy. Đăng nhập cùng tài khoản trên hai máy rồi tạo dự án cloud. Mã nguồn và đường dẫn thư mục chỉ lưu tại máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}<small>BuildRelay 0.2.0 · The Ocean Dev</small>`,
+    )
+  if (cmd === 'login') {
+    modal('Đăng nhập Google', '<p>Tiếp tục trên trình duyệt…</p>')
+    db.google().catch((e) => {
+      if (dialog.open) dialog.close()
+      msg(e.code || 'Phiên đăng nhập hết hạn. Vui lòng thử lại.')
+    })
+  }
+  if (cmd === 'local') await db.local()
+  if (cmd === 'host')
+    modal(
+      'Máy chủ riêng',
+      field('URL HTTPS', 'url', env.host, true, 500, 'url') +
+        field('Token', 'token', '', true, 500, 'password'),
+      'Kết nối',
+      async (data) => {
+        await relay.host(data.url.trim(), data.token)
+        location.reload()
+      },
+    )
+  if (cmd === 'monitor') monitor()
+  if (cmd === 'mcp') {
+    pinnedProject = project
+    mcp()
+  }
+  if (cmd === 'toggle') {
+    await toggleProject()
+    mcp()
+  }
+  if (cmd === 'config' || cmd === 'prompt') {
+    if (!projects.some((p) => p.id === pinnedProject.id)) return dialog.close()
+    if (
+      cmd === 'prompt' &&
+      client !== 'ChatGPT' &&
+      !env.shared.includes(pinnedProject.id)
+    )
+      await toggleProject()
+    await relay.copy(
+      cmd === 'prompt' ? preview : connection(env, pinnedProject.id, client),
+    )
+    mcp()
+    $('.error').textContent = 'Đã sao chép · ' + client
+  }
+}
+document.addEventListener('click', (event) => {
+  const action = event.target.closest('[data-act]')?.dataset.act
+  if (action) run(() => act(action))
+})
+document.addEventListener('change', (event) => {
+  if (event.target.name === 'client') {
+    client = event.target.value
+    mcp()
+  }
+  if (event.target.name === 'target') {
+    target = event.target.value
+    mcp()
+  }
+  if (event.target.id === 'filter') {
+    filter = event.target.value
+    draw()
+  }
+})
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !dialog.open)
+    search()
+})
+document.body.classList.toggle('mac', env.mac)
+draw()
+await db.start(() => {
+  draw()
+  if (dialog.open && $('#sessions')) monitor()
+})
+setInterval(() => {
+  if (!busy && env.mcp)
+    db.importSessions().catch(() => msg('Đang chờ đồng bộ phiên AI'))
+}, 3500)
+setInterval(() => {
+  if (!dialog.open) draw()
+}, 60000)

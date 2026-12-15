@@ -1,0 +1,66 @@
+<div align="center">
+  <img src="docs/icon.png" width="85" alt="">
+  <h1>BuildRelay</h1>
+  <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
+  <p>
+    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
+    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-arm64.zip"><img alt="Tải macOS Apple Silicon" src="https://img.shields.io/badge/↓%20Mac-Apple%20Silicon-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+    <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-x64.zip"><img alt="Tải macOS Intel" src="https://img.shields.io/badge/↓%20Mac-Intel-60687c?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+  </p>
+  <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
+</div>
+
+![Bảng tổng quan BuildRelay với hai bản build Android và iOS, công việc và hoạt động gần đây](docs/preview.png)
+
+## Bắt đầu trên hai máy
+
+1. **Cài ứng dụng.** Windows dùng bộ cài EXE. Trên Mac, giải nén ZIP và kéo BuildRelay.app vào Applications. Chọn Apple Silicon cho chip M hoặc Intel cho máy dùng bộ xử lý Intel.
+2. **Đăng nhập Google** trên cả hai máy bằng cùng tài khoản rồi tạo dự án một lần. Bạn cũng có thể dùng chế độ cục bộ hoặc kết nối máy chủ riêng.
+3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. BuildRelay chỉ đọc tên nhánh khi bạn mở biểu mẫu ghi build.
+4. **Ghi build** để lưu phiên bản, số build và kết quả. Thêm việc hoặc ghi chú để máy kia biết bước tiếp theo. Dùng `Ctrl K` hoặc `⌘ K` để tìm.
+
+> Bản 0.2.0 dành cho thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
+
+## Dán prompt vào AI
+
+Mở dự án thật, vào **Kết nối AI**, chọn trợ lý, chọn Android, iOS hoặc Chung rồi bấm **Sao chép prompt**. Dán vào cuộc trò chuyện của đúng dự án trên cùng máy. Sao chép lại khi mở phiên mới.
+
+| Trợ lý | Prompt cung cấp |
+| --- | --- |
+| Codex | Cấu hình MCP dạng TOML và mã phiên riêng |
+| Claude Code | Hướng dẫn cấu hình cục bộ ở dự án hiện tại |
+| Antigravity, Claude Desktop | Cấu hình JSON để gộp vào `mcpServers` |
+| ChatGPT | Bản tóm tắt tại thời điểm sao chép với build, việc còn dở và phiên gần đây |
+
+Nếu trợ lý thiếu quyền cấu hình, mở **Cấu hình MCP thủ công** để sao chép. Sau khi thêm server, có thể cần khởi động lại trình AI. Mỗi cấu hình trỏ tới một dự án cụ thể. Bộ lọc Android/iOS trong prompt định hướng câu hỏi, quyền đọc MCP áp dụng cho cả dự án.
+
+<table>
+<tr><td width="50%"><img src="docs/ai.png" alt="Chọn trợ lý và sao chép prompt"></td><td width="50%"><img src="docs/sessions.png" alt="Hai phiên báo cùng sửa một file"></td></tr>
+<tr><td><b>Kết nối AI</b> · Xem trước prompt và bật chia sẻ riêng.</td><td><b>Phiên AI</b> · Xem trợ lý, máy, việc đang làm và cảnh báo trùng việc.</td></tr>
+</table>
+
+### Khi nhiều AI chạy đồng thời
+
+Mở BuildRelay để đồng bộ trạng thái. Các phiên chủ động gửi cập nhật qua MCP sẽ xuất hiện trong **Phiên AI**. App đánh dấu mất tín hiệu sau 10 phút im lặng. Hai phiên đang làm cùng dự án, cùng phạm vi và trùng tên việc hoặc đường dẫn file sẽ có cảnh báo.
+
+<details>
+<summary><strong>Các công cụ MCP và dữ liệu chia sẻ</strong></summary>
+
+- `list_projects` xác nhận dự án của kết nối. Cấu hình có ID cố định dùng ID đó. Kết nối cũ có thể nhận diện thư mục hiện tại nếu tìm được một dự án phù hợp.
+- `project_status` nhận `projectId`, tùy chọn `platform` và `limit` từ 1 đến 50. Kết quả gồm build, công việc, ghi chú và phiên AI. Kiểm tra `syncedAt` để biết thời điểm cập nhật.
+- `session_update` gửi mã phiên, trợ lý, nền tảng, trạng thái, việc và các đường dẫn tương đối. BuildRelay xử lý cập nhật khi đang mở. AI có thể báo `working`, `waiting` hoặc `done`.
+- Tên nhánh, ghi chú, thông tin build và trạng thái phiên đã ghi có thể đồng bộ. Mã nguồn, APK, IPA và đường dẫn thư mục gốc nằm trên máy. Cấu hình MCP trong prompt chứa đường dẫn cục bộ tới ứng dụng và tệp trạng thái. Dùng **Xem prompt** để kiểm tra trước khi gửi.
+
+</details>
+
+## Máy chủ riêng
+
+Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace chung. Đặt biến môi trường `RELAY_TOKEN` bằng chuỗi ngẫu nhiên riêng (ít nhất 32 ký tự), rồi chạy `npm run server`. Mặc định server lắng nghe tại 127.0.0.1:8787. Có thể đặt `PORT`, `RELAY_BIND` và `RELAY_DIR` (mặc định `relay-data`). Chạy một tiến trình cho mỗi thư mục dữ liệu.
+
+Đặt reverse proxy HTTPS trước server để truy cập từ máy khác. Trong **Cài đặt → Máy chủ riêng**, nhập URL gốc HTTPS và token trên hai máy. Máy cục bộ hỗ trợ http://127.0.0.1:8787. Mọi người có token đều đọc và sửa được dữ liệu workspace. App kiểm tra thay đổi mỗi 7 giây.
+
+## Phát triển
+
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Đóng gói bằng `npm run win` trên Windows hoặc `npm run mac` trên macOS. File xuất ở `release/v0.2.0/`.
+
+Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.
