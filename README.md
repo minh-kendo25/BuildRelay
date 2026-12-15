@@ -2,6 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.4.0</a></strong> · 15/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-arm64.zip"><img alt="Tải macOS Apple Silicon" src="https://img.shields.io/badge/↓%20Mac-Apple%20Silicon-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -19,7 +20,7 @@
 3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. BuildRelay chỉ đọc tên nhánh khi bạn mở biểu mẫu ghi build.
 4. **Ghi build** để lưu phiên bản, số build và kết quả. Thêm việc hoặc ghi chú để máy kia biết bước tiếp theo. Dùng `Ctrl K` hoặc `⌘ K` để tìm.
 
-> Bản 0.4.0 dành cho thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
+> Bản thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
 
 ## Cập nhật ứng dụng
 
