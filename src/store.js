@@ -27,16 +27,15 @@ let items = [],
   nextPoll,
   pending,
   render
-export async function google() {
-  const token = await relay.login()
+export async function google(id, received) {
+  const token = await relay.login(id)
+  received()
   await signInWithCredential(auth, GoogleAuthProvider.credential(token))
-  await relay.switchMode('cloud')
-  location.reload()
+  await relay.switchMode('cloud', id)
 }
 export async function local() {
   if (env.mode === 'cloud') await signOut(auth)
   await relay.switchMode('local')
-  location.reload()
 }
 export function share() {
   if (env.mcp)
@@ -92,6 +91,8 @@ export async function start(fn) {
   account = email
   scope = uid
   group = collection(db, 'users', uid, 'items')
+  render()
+  await relay.cloudReady()
   onSnapshot(
     group,
     { includeMetadataChanges: true },

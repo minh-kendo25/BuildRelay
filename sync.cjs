@@ -1,24 +1,28 @@
 const http = require('node:http')
 const { randomBytes } = require('node:crypto')
-let cancelPrevious
-module.exports = function signIn(shell, config) {
-  cancelPrevious?.()
+let pending
+
+function finish(id, success = false) {
+  if (!pending || pending.id !== id) return
+  const request = pending
+  pending = null
+  clearTimeout(request.timer)
+  request.server.close()
+  if (request.response) request.response.writeHead(success ? 200 : 409).end()
+  else request.reject(Error('Cancelled'))
+}
+
+function login(shell, config, id) {
+  if (pending) finish(pending.id)
   return new Promise((resolve, reject) => {
     const state = randomBytes(32).toString('hex')
-    let settled = false
-    const end = (error, token) => {
-      if (settled) return
-      settled = true
-      cancelPrevious = undefined
-      clearTimeout(timer)
-      server.close()
-      if (error) reject(error)
-      else resolve(token)
-    }
+    const request = { id, reject }
+    pending = request
     const server = http.createServer(async (req, res) => {
       if (
-        settled ||
-        req.headers.host !== '127.0.0.1:' + server.address().port ||
+        pending !== request ||
+        request.response ||
+        req.headers.host !== '127.0.0.1:' + server.address()?.port ||
         req.url !== '/' + state
       ) {
         res.writeHead(404).end()
@@ -28,17 +32,27 @@ module.exports = function signIn(shell, config) {
       res.setHeader('Referrer-Policy', 'no-referrer')
       if (req.method === 'GET') {
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        res.end(`<!doctype html><title>BuildRelay</title><body style="background:#101217;color:white;font:18px system-ui;text-align:center;padding:15%">BuildRelay<script>
-        const token = location.hash.slice(1)
+        res.end(`<!doctype html><title>BuildRelay</title><body style="background:#101217;color:white;font:18px system-ui;text-align:center;padding:15%"><h2>BuildRelay</h2><p>Đang chờ ứng dụng xác nhận…</p><script>
+        const token=location.hash.slice(1)
         history.replaceState(null,'',location.pathname)
-        if(token) fetch(location.pathname,{method:'POST',body:token}).then(response=>{
-          document.body.textContent=response.ok?'Quay lại BuildRelay để tiếp tục.':'Phiên đăng nhập đã hết hạn.'
-        })</script>`)
-      } else if (
-        req.method === 'POST' &&
-        req.headers.origin === 'http://' + req.headers.host
+        const statusLine=document.querySelector('p')
+        const failed=()=>{statusLine.textContent='Chưa xác nhận được phiên. Hãy thử lại trong BuildRelay.'}
+        if(!token)failed()
+        else fetch(location.pathname,{method:'POST',body:token}).then(response=>{
+          if(response.ok)statusLine.textContent='Đã đăng nhập vào BuildRelay. Bạn có thể đóng tab này.'
+          else failed()
+        }).catch(failed)</script>`)
+        return
+      }
+      if (
+        req.method !== 'POST' ||
+        req.headers.origin !== 'http://' + req.headers.host
       ) {
-        let token = ''
+        res.writeHead(403).end()
+        return
+      }
+      let token = ''
+      try {
         for await (const chunk of req) {
           token += chunk
           if (token.length > 8192) {
@@ -46,28 +60,38 @@ module.exports = function signIn(shell, config) {
             return
           }
         }
-        if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) {
-          res.writeHead(400).end()
-          return
-        }
-        res.end('ok')
-        end(null, token)
-      } else res.writeHead(403).end()
+      } catch {
+        return
+      }
+      if (
+        pending !== request ||
+        request.response ||
+        !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)
+      ) {
+        res.writeHead(400).end()
+        return
+      }
+      request.response = res
+      clearTimeout(request.timer)
+      request.timer = setTimeout(() => finish(id), 60000)
+      resolve(token)
     })
-    const timer = setTimeout(() => end(Error('Timeout')), 180000)
-    cancelPrevious = () => end(Error('Superseded'))
-    server.on('error', end)
+    request.server = server
+    request.timer = setTimeout(() => finish(id), 180000)
+    server.on('error', () => finish(id))
     server.listen(0, '127.0.0.1', () => {
-      shell
-        .openExternal(
-          'https://' +
-            config.authDomain +
-            '/#' +
-            server.address().port +
-            '/' +
-            state,
-        )
-        .catch(end)
+      if (pending === request)
+        shell
+          .openExternal(
+            'https://' +
+              config.authDomain +
+              '/#' +
+              server.address().port +
+              '/' +
+              state,
+          )
+          .catch(() => finish(id))
     })
   })
 }
+module.exports = { login, finish }

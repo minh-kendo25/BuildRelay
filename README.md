@@ -15,11 +15,17 @@
 ## Bắt đầu trên hai máy
 
 1. **Cài ứng dụng.** Trên Windows, đóng bản đang chạy, mở file EXE, chọn thư mục cài đặt và làm theo hướng dẫn. Trên Mac, giải nén ZIP và kéo BuildRelay.app vào Applications. Chọn Apple Silicon cho chip M hoặc Intel cho máy dùng bộ xử lý Intel.
-2. **Đăng nhập Google** trên cả hai máy bằng cùng tài khoản rồi tạo dự án một lần. Trình duyệt chuyển đến Google trong cùng tab. Giữ BuildRelay mở trong lúc chọn tài khoản. Nếu phiên hết hạn, chọn **Mở lại trình duyệt** trong app. Bạn cũng có thể dùng chế độ cục bộ hoặc kết nối máy chủ riêng.
+2. **Đăng nhập Google** trên cả hai máy bằng cùng tài khoản rồi tạo dự án một lần. Trình duyệt chuyển đến Google trong cùng tab. Giữ BuildRelay mở trong lúc chọn tài khoản. Nếu phiên hết hạn, chọn **Mở lại trình duyệt** trong app. App tự hiện tài khoản khi đăng nhập thành công. Đăng xuất để xem lại dự án cục bộ. Bạn cũng có thể kết nối máy chủ riêng.
 3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. BuildRelay chỉ đọc tên nhánh khi bạn mở biểu mẫu ghi build.
 4. **Ghi build** để lưu phiên bản, số build và kết quả. Thêm việc hoặc ghi chú để máy kia biết bước tiếp theo. Dùng `Ctrl K` hoặc `⌘ K` để tìm.
 
-> Bản 0.3.0 dành cho thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
+> Bản 0.4.0 dành cho thử nghiệm. Các gói cài đặt chưa ký số. Bản macOS chưa được kiểm thử trên máy Mac. Khi nâng cấp từ 0.1.0, hãy bật lại chia sẻ cho từng dự án.
+
+## Cập nhật ứng dụng
+
+BuildRelay kiểm tra GitHub Releases khi khởi động và mỗi 6 giờ trong lúc chạy. Chọn **Tải bản mới** để mở gói phù hợp với máy trong trình duyệt, hoặc **Để sau** để hoãn thông báo phiên bản đó 24 giờ. Bạn có thể kiểm tra bất cứ lúc nào trong **Cài đặt → Kiểm tra cập nhật**.
+
+Khi repo còn riêng tư, cài GitHub CLI và đăng nhập bằng `gh auth login` trên từng máy có quyền đọc repo. Trình duyệt cần đăng nhập GitHub để tải bản riêng tư. Khi repo công khai, app tự kiểm tra qua API công khai.
 
 ## Dán prompt vào AI
 
@@ -61,6 +67,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Đóng gói bằng `npm run win` trên Windows hoặc `npm run mac` trên macOS. File xuất ở `release/v0.3.0/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Đóng gói bằng `npm run win` trên Windows hoặc `npm run mac` trên macOS. File xuất ở `release/v0.4.0/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

@@ -469,6 +469,78 @@ async function run(fn) {
     busy = false
   }
 }
+
+let loginAttempt
+function beginLogin() {
+  const id = crypto.randomUUID()
+  loginAttempt = id
+  modal(
+    'Đăng nhập Google',
+    `<p id="loginStep">Chọn tài khoản trong trình duyệt rồi quay lại BuildRelay.</p>
+    ${btn('login', 'RefreshCw', 'Mở lại trình duyệt', 'outline')}`,
+  )
+  db.google(id, () => {
+    if (loginAttempt !== id) throw Error('Cancelled')
+    $('#loginStep').textContent = 'Đã nhận phản hồi. Đang xác nhận tài khoản…'
+    $('dialog [data-act=login]').disabled = true
+  }).catch(async (error) => {
+    if (loginAttempt !== id) return
+    loginAttempt = null
+    await relay.cancelLogin(id)
+    if (!dialog.open || !$('#loginStep')) return
+    $('#loginStep').textContent =
+      error.code === 'auth/network-request-failed'
+        ? 'Mất kết nối với Firebase. Kiểm tra mạng rồi thử lại.'
+        : 'Chưa xác nhận được tài khoản. Vui lòng thử lại.'
+    $('dialog [data-act=login]').disabled = false
+    if (error.code) $('.error').textContent = error.code
+  })
+}
+let reminder
+function showUpdate() {
+  if (!reminder || dialog.open) return
+  const release = reminder
+  reminder = null
+  modal(
+    'Có bản cập nhật mới',
+    `<div class="flex"><img src="../dist/icon.png" width="46"><div><strong>BuildRelay ${esc(release.version)}</strong><small>Bản hiện tại · ${esc(env.version)}</small></div></div>
+  <p>${release.ready ? 'Mở GitHub trong trình duyệt để tải bản dành cho máy này.' : 'Mở GitHub để xem các gói cài đặt.'}</p>
+  <div class="flex">${btn('later:' + release.version, '', 'Để sau', 'end outline')}${btn('download:' + release.version, 'ArrowUpRight', release.ready ? 'Tải bản mới' : 'Xem bản mới', 'primary')}</div>`,
+  )
+}
+async function checkUpdates(manual = false) {
+  const line = manual ? $('#updateStatus') : null
+  if (line) line.textContent = 'Đang kiểm tra…'
+  const result = await relay.checkUpdates()
+  if (manual && !line?.isConnected) return
+  if (result.version) {
+    if (
+      !manual &&
+      Number(localStorage.getItem('later:' + result.version)) > Date.now()
+    )
+      return
+    reminder = result
+    if (manual) dialog.close()
+    showUpdate()
+    return
+  }
+  if (line) {
+    line.textContent =
+      result.error === 'access'
+        ? 'Repo riêng cần GitHub CLI đã đăng nhập và quyền đọc BuildRelay.'
+        : result.error
+          ? 'Chưa kiểm tra được. Vui lòng thử lại.'
+          : 'Bạn đang dùng bản mới nhất.'
+  }
+}
+dialog.addEventListener('close', () => {
+  if (loginAttempt && !dialog.open) {
+    relay.cancelLogin(loginAttempt)
+    loginAttempt = null
+  }
+  showUpdate()
+})
+
 async function act(action) {
   const [cmd, id] = action.split(':')
   const item = [...projects, ...list].find((i) => i.id === id)
@@ -539,19 +611,17 @@ async function act(action) {
     modal(
       'Cài đặt',
       `<p>${esc(db.account || (env.mode === 'host' ? env.host : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>${modes()}
-    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi tài khoản có vùng dữ liệu riêng. Dự án cục bộ ở trên máy. Đăng nhập cùng tài khoản trên hai máy rồi tạo dự án cloud. Mã nguồn và đường dẫn thư mục chỉ lưu tại máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}<small>BuildRelay 0.3.0 · The Ocean Dev</small>`,
+    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi tài khoản có vùng dữ liệu riêng. Dự án cục bộ ở trên máy. Đăng nhập cùng tài khoản trên hai máy rồi tạo dự án cloud. Mã nguồn và đường dẫn thư mục chỉ lưu tại máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
     )
-  if (cmd === 'login') {
-    modal(
-      'Đăng nhập Google',
-      '<p>Chọn tài khoản trong trình duyệt rồi quay lại BuildRelay.</p>' +
-        btn('login', 'RefreshCw', 'Mở lại trình duyệt', 'outline'),
-    )
-    db.google().catch((e) => {
-      if (e.message.includes('Superseded')) return
-      if (dialog.open) dialog.close()
-      msg(e.code || 'Phiên đăng nhập hết hạn. Vui lòng thử lại.')
-    })
+  if (cmd === 'login') beginLogin()
+  if (cmd === 'checkUpdates') checkUpdates(true)
+  if (cmd === 'later') {
+    localStorage.setItem(action, String(Date.now() + 86400000))
+    dialog.close()
+  }
+  if (cmd === 'download') {
+    await relay.openUpdate(id)
+    dialog.close()
   }
   if (cmd === 'local') await db.local()
   if (cmd === 'host')
@@ -562,7 +632,6 @@ async function act(action) {
       'Kết nối',
       async (data) => {
         await relay.host(data.url.trim(), data.token)
-        location.reload()
       },
     )
   if (cmd === 'monitor') monitor()
@@ -613,6 +682,8 @@ document.addEventListener('keydown', (e) => {
 })
 document.body.classList.toggle('mac', env.mac)
 draw()
+setTimeout(() => checkUpdates(), 3500)
+setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {
   draw()
   if (dialog.open && $('#sessions')) monitor()

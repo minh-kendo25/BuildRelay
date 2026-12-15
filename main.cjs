@@ -12,7 +12,18 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
-const login = require('./sync.cjs')
+const google = require('./sync.cjs')
+const updates = require('./updates.cjs')
+let loginId, available, checking
+function finishLogin(id, success) {
+  if (!id || loginId !== id) return
+  google.finish(id, success)
+  loginId = undefined
+  if (success && !win.isDestroyed()) {
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  }
+}
 const config = require('./firebase-config.json')
 const test = !app.isPackaged && process.argv.includes('--smoke')
 if (test)
@@ -39,6 +50,7 @@ if (!Array.isArray(settings.shared)) {
 const handlers = {
   init() {
     return {
+      version: app.getVersion(),
       mode: settings.mode,
       config,
       mac: process.platform === 'darwin',
@@ -54,12 +66,18 @@ const handlers = {
   local(items) {
     save('local', items)
   },
-  switchMode(mode) {
+  switchMode(mode, id) {
+    if (mode === 'cloud' && (!id || loginId !== id)) throw Error('Cancelled')
+    if (mode !== 'cloud') finishLogin(loginId, false)
     forget()
     settings.mcp = false
     settings.shared = []
     settings.mode = mode
     save('settings', settings)
+    // Only the main process reloads the trusted application after a mode change.
+    setImmediate(() => {
+      if (!win.isDestroyed()) win.webContents.reload()
+    })
   },
   async folder(key) {
     const pick = await dialog.showOpenDialog(win, {
@@ -98,8 +116,30 @@ const handlers = {
   copy(text) {
     clipboard.writeText(text)
   },
-  login() {
-    return login(shell, config)
+  login(id) {
+    if (!validId(id)) throw Error('Invalid request')
+    loginId = id
+    return google.login(shell, config, id)
+  },
+  cancelLogin(id) {
+    finishLogin(id, false)
+  },
+  cloudReady() {
+    if (settings.mode === 'cloud') finishLogin(loginId, true)
+  },
+  async checkUpdates() {
+    if (!checking)
+      checking = updates.check(app.getVersion()).finally(() => {
+        checking = null
+      })
+    const result = await checking
+    if (result.version) available = result
+    return result
+  },
+  async openUpdate(version) {
+    if (!available || available.version !== version)
+      throw Error('Check for updates first')
+    await shell.openExternal(available.url)
   },
 
   mcp(id, enabled) {
@@ -228,6 +268,7 @@ else {
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
+    win.on('closed', () => finishLogin(loginId, false))
     await win.loadFile('ui/index.html')
     if (test)
       require('./smoke.cjs')(win, app).catch((e) => {

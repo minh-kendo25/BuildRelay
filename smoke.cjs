@@ -4,6 +4,10 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 module.exports = async (win, app) => {
   const run = (code) => win.webContents.executeJavaScript(code)
   const click = async (action) => {
+    assert.ok(
+      await run(`!!document.querySelector('[data-act="${action}"]')`),
+      'Missing button: ' + action,
+    )
     await run(`document.querySelector('[data-act="${action}"]').click()`)
     await wait(170)
   }
@@ -90,5 +94,94 @@ module.exports = async (win, app) => {
   await win.reload()
   await wait(1500)
   assert.match(await run('document.body.innerText'), /Check/)
+  // Run the real loopback and renderer transitions with an isolated fake identity.
+  const updates = require('./updates.cjs')
+  updates.check = async (current) => ({
+    current,
+    version: '1.2.4',
+    ready: true,
+  })
+  const authBridge = require('./sync.cjs')
+  const login = authBridge.login
+  let confirmation
+  authBridge.login = (_, config, id) =>
+    login(
+      {
+        async openExternal(address) {
+          const callback = new URL(
+            'http://127.0.0.1:' + new URL(address).hash.slice(1),
+          )
+          confirmation = fetch(callback, {
+            method: 'POST',
+            headers: { Origin: callback.origin },
+            body: 'mock.google.token',
+            signal: AbortSignal.timeout(15000),
+          }).then((response) => response.status)
+        },
+      },
+      config,
+      id,
+    )
+  const user = {
+    localId: 'testuser',
+    email: 'test@example.invalid',
+    emailVerified: true,
+    providerUserInfo: [],
+  }
+  const now = Math.floor(Date.now() / 1000)
+  const encode = (object) =>
+    Buffer.from(JSON.stringify(object)).toString('base64url')
+  const idToken =
+    encode({ alg: 'none' }) +
+    '.' +
+    encode({ sub: user.localId, iat: now, exp: now + 3600, auth_time: now }) +
+    '.test'
+  win.webContents.session.protocol.handle('https', (request) => {
+    const url = new URL(request.url)
+    if (url.hostname !== 'identitytoolkit.googleapis.com')
+      return new Response('', { status: 503 })
+    const body = url.pathname.endsWith('accounts:lookup')
+      ? { users: [user] }
+      : { ...user, idToken, refreshToken: 'test', expiresIn: '3600' }
+    return Response.json(body, {
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  })
+  await click('settings')
+  await click('checkUpdates')
+  assert.match(
+    await run('document.querySelector("dialog").innerText'),
+    /1\.2\.4/,
+  )
+  await click('later:1.2.4')
+  console.log('Testing login')
+  await click('settings')
+  await click('login')
+  assert.ok(confirmation)
+  const status = await confirmation
+  console.log('Browser callback', status)
+  assert.equal(status, 200)
+  await wait(400)
+  assert.equal(await run('document.querySelector("dialog").open'), false)
+  assert.match(
+    await run('document.querySelector(".account").innerText'),
+    /test@example.invalid/,
+  )
+  assert.equal(
+    await run('document.querySelectorAll(".projects button").length'),
+    0,
+  )
+  await click('settings')
+  await click('local')
+  await wait(1400)
+  assert.match(await run('document.body.innerText'), /Check/)
+  assert.equal(await run('window.relay.init().then(env=>env.mode)'), 'local')
+  assert.equal(fs.existsSync(config.args[1]), false)
+  await click('mcp')
+  await click('toggle')
+  assert.ok(fs.existsSync(config.args[1]))
+  console.log(
+    'Update prompt, Google callback, persisted session, logout and local project verified',
+  )
   app.exit(0)
 }
