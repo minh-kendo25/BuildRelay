@@ -43,10 +43,24 @@ http
       const item = JSON.parse(data)
       if (
         !/^[a-f0-9-]{36}$/.test(item.id) ||
-        !['project', 'task', 'build', 'note', 'session'].includes(item.type)
+        ![
+          'project',
+          'task',
+          'build',
+          'note',
+          'session',
+          'job',
+          'feature',
+          'memory',
+        ].includes(item.type)
       )
         return send(400)
       if (item.revision !== (items[item.id]?.revision || 0) + 1)
+        return send(409)
+      if (
+        ['job', 'memory', 'feature'].includes(item.type) &&
+        (items[item.project]?.type !== 'project' || items[item.project].deleted)
+      )
         return send(409)
       const next = { ...items, [item.id]: item }
       fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600 })

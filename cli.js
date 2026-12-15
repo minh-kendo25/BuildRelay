@@ -1,7 +1,14 @@
 import { parseArgs } from 'node:util'
+import { agents } from './src/workflow.mjs'
+import { waitForJobs } from './src/relay-client.mjs'
 import { scoped, status, write } from './src/relay-client.mjs'
 
 const commands = {
+  handoff: 'request_job',
+  claim: 'claim_job',
+  finish: 'finish_job',
+  memory: 'add_memory',
+  feature: 'report_feature',
   build: 'record_build',
   task: 'create_task',
   'task-update': 'update_task',
@@ -11,6 +18,12 @@ const help = [
   'BuildRelay --cli <command> --project <UUID> [options]',
   'projects     Show the selected shared project (can infer from cwd)',
   'status       [--platform Android|iOS] [--limit 1..50]',
+  'handoff      --platform Android|iOS --os win32|darwin --agent NAME --title TEXT [--details TEXT] [--role work|inspect] [--reviewer NAME --tester NAME]',
+  'inbox        --agent NAME [--platform Android|iOS] [--seconds 0..45]',
+  'claim        --id JOB_UUID --revision N --agent NAME --session UUID',
+  'finish       --id JOB_UUID --revision N --agent NAME --session UUID --status done|failed --result TEXT',
+  'memory       --platform Android|iOS|Chung --title TEXT --details TEXT [--kind TEXT]',
+  'feature      --platform Android|iOS --title TEXT --status unknown|missing|partial|complete --evidence TEXT [--id UUID --revision N]',
   'build        --platform Android|iOS --version VERSION --number N --status success|building|failed [--branch NAME] [--log TEXT]',
   'task         --platform Android|iOS|Chung --title TEXT [--details TEXT] [--status todo|doing|done]',
   'task-update  --id TASK_UUID --revision N --status todo|doing|done',
@@ -34,6 +47,16 @@ export async function run(snapshot, argv) {
     'details',
     'id',
     'revision',
+    'os',
+    'agent',
+    'reviewer',
+    'tester',
+    'role',
+    'session',
+    'kind',
+    'evidence',
+    'result',
+    'seconds',
   ]
   const {
     values: { project, ...rest },
@@ -42,12 +65,42 @@ export async function run(snapshot, argv) {
     options: Object.fromEntries(flags.map((k) => [k, { type: 'string' }])),
   })
   if (!project && cmd !== 'projects') throw Error('Provide --project UUID')
+  if (cmd === 'inbox') {
+    const seconds = Number(rest.seconds ?? 0)
+    if (
+      !agents.includes(rest.agent) ||
+      !Number.isInteger(seconds) ||
+      seconds < 0 ||
+      seconds > 45 ||
+      (rest.platform !== undefined &&
+        !['Android', 'iOS'].includes(rest.platform)) ||
+      Object.keys(rest).some(
+        (k) => !['agent', 'platform', 'seconds'].includes(k),
+      )
+    )
+      throw Error(help)
+    return waitForJobs(snapshot, project, {
+      ...rest,
+      projectId: project,
+      seconds,
+    })
+  }
   if (!['status', 'projects'].includes(cmd) && !Object.hasOwn(commands, cmd))
     throw Error(help)
   if (Object.hasOwn(commands, cmd)) {
     const input = { projectId: project }
     for (const [k, v] of Object.entries(rest)) {
-      const field = { number: 'buildNumber', id: 'taskId' }[k] || k
+      const field =
+        {
+          number: 'buildNumber',
+          session: 'sessionId',
+          id:
+            cmd === 'feature'
+              ? 'featureId'
+              : cmd === 'task-update'
+                ? 'taskId'
+                : 'jobId',
+        }[k] || k
       input[field] = k === 'revision' ? Number(v) : v
     }
     return write(snapshot, project, commands[cmd], input)

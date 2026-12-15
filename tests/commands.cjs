@@ -50,6 +50,94 @@ module.exports = async function exercise({ config, click, run }) {
     assert.equal((await command('projects')).writable, false)
     await click('writes')
     assert.equal((await command('projects')).writable, true)
+    const request = await value('request_job', {
+      platform: 'Android',
+      os: process.platform,
+      agent: 'Codex',
+      title: 'Check Android',
+    })
+    assert.equal(
+      (await command('inbox', '--agent', 'Codex', '--platform', 'Android')).jobs
+        .length,
+      0,
+    )
+    assert.equal(
+      (await value('wait_for_jobs', { agent: 'Codex', platform: 'Android' }))
+        .jobs.length,
+      0,
+    )
+    await click('cancel')
+    await click('nav:hub')
+    await click('hub:open:' + request.id)
+    await click('hub:approve:' + request.id)
+    const jobs = (
+      await command('inbox', '--agent', 'Codex', '--platform', 'Android')
+    ).jobs
+    assert.equal(jobs.length, 1)
+    const worker = {
+      agent: 'Codex',
+      sessionId: randomUUID(),
+      jobId: request.id,
+      revision: jobs[0].revision,
+    }
+    const claimed = await value('claim_job', worker)
+    assert.ok(
+      (await call('claim_job', { ...worker, sessionId: randomUUID() })).isError,
+    )
+    const finished = await command(
+      'finish',
+      '--agent',
+      'Codex',
+      '--session',
+      worker.sessionId,
+      '--id',
+      request.id,
+      '--revision',
+      String(claimed.revision),
+      '--status',
+      'done',
+      '--result',
+      'OK',
+    )
+    assert.equal(finished.revision, 4)
+    await command(
+      'memory',
+      '--platform',
+      'iOS',
+      '--title',
+      'Test memory',
+      '--details',
+      'iOS note',
+    )
+    const feature = await value('report_feature', {
+      title: 'Sync',
+      platform: 'Android',
+      status: 'complete',
+      evidence: 'verified',
+    })
+    await command(
+      'feature',
+      '--platform',
+      'iOS',
+      '--title',
+      'Sync',
+      '--id',
+      feature.id,
+      '--revision',
+      '1',
+      '--status',
+      'partial',
+      '--evidence',
+      'in progress',
+    )
+    const report = (await command('status', '--platform', 'Android')).result
+    assert.ok(!report.memory.some((m) => m.platform === 'iOS'))
+    assert.equal(
+      report.features.find((f) => f.id === feature.id).iOS.status,
+      'partial',
+    )
+    assert.equal(report.jobs.find((j) => j.id === request.id).state, 'done')
+    await click('mcp')
     assert.match(
       await run('document.querySelector("pre").textContent'),
       /record_build/,

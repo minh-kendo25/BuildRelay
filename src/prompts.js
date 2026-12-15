@@ -50,9 +50,30 @@ export function promptFor(env, project, client, platform, rows) {
         .filter((r) => r.type === 'task' && r.state !== 'Hoàn tất')
         .slice(0, 8),
       ...data.filter((r) => r.type === 'session').slice(0, 5),
+      ...data
+        .filter((r) => r.type === 'memory')
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+        .slice(0, 5),
+      ...data.filter((r) => r.type === 'feature').slice(0, 12),
+      ...data.filter((r) => r.type === 'job').slice(0, 5),
     )
     const content = summary.map(
-      ({ type, name, time, platform, state, agent }) => ({
+      ({
+        type,
+        name,
+        time,
+        platform,
+        state,
+        agent,
+        detail,
+        Android,
+        iOS,
+        steps,
+      }) => ({
+        ...(type === 'memory' ? { detail } : {}),
+        Android,
+        iOS,
+        results: steps?.map((s) => s.result),
         type,
         name,
         time: new Date(time).toISOString(),
@@ -81,9 +102,9 @@ export function promptFor(env, project, client, platform, rows) {
   return (
     intro +
     `Dùng đúng server ${alias}. Nếu thiếu hoặc còn trỏ tới phiên bản cũ, hãy cập nhật riêng mục này theo cấu hình bên dưới, giữ nguyên các dự án khác. ${setup[client]} Nếu cần khởi động lại MCP, dùng CLI ở bước 4. Nếu sai dự án, dừng và báo tôi.
-1. Gọi list_projects, kiểm tra ID khớp. Gọi project_status với projectId="${id}"${platform === 'Chung' ? '' : ', platform="' + platform + '"'}. Kiểm tra syncedAt.
+1. Gọi list_projects, kiểm tra ID khớp. Gọi project_status với projectId="${id}"${platform === 'Chung' ? '' : ', platform="' + platform + '"'}. Kiểm tra syncedAt. Đọc memory (quy ước, quyết định và lỗi đã xử lý), jobs và features của đúng dự án. Không suy ra nền tảng còn thiếu tính năng khi chưa có bằng chứng.
 2. Dùng session_update với projectId trên, agent="${client}", sessionId="${crypto.randomUUID()}", platform="${platform}", state="working", task là mô tả ngắn và files là các đường dẫn tương đối liên quan. Giữ cùng sessionId trong cuộc trò chuyện này. Cập nhật khi đổi việc và mỗi 5 phút nếu có hỗ trợ. Khi chờ tôi dùng waiting, khi hoàn tất dùng done. Chỉ báo trạng thái và tên file, giữ kín nội dung code và thông tin đăng nhập.
-3. Khi tôi yêu cầu cập nhật BuildRelay, ưu tiên dùng MCP. ${env.writable.includes(id) ? 'Dùng record_build (platform, version, buildNumber dạng chuỗi, status success|building|failed, branch, log), create_task (platform, title, details, status todo|doing|done), update_task (taskId, revision, status) hoặc add_note (platform, title, details). Luôn gửi projectId chính xác. Chỉ ghi kết quả đã kiểm chứng. Chỉ xác nhận khi saved=true. Nếu lỗi hoặc mất phản hồi, đọc lại project_status trước khi thử lại.' : 'Dự án hiện chỉ cho đọc và báo trạng thái. Nếu cần ghi, nhắc tôi bật Cho phép AI ghi trong Kết nối AI.'}
+3. Khi tôi yêu cầu cập nhật BuildRelay, ưu tiên dùng MCP. ${env.writable.includes(id) ? 'Dùng record_build (platform, version, buildNumber dạng chuỗi, status success|building|failed, branch, log), create_task (platform, title, details, status todo|doing|done), update_task (taskId, revision, status) hoặc add_note (platform, title, details). Luôn gửi projectId chính xác. Chỉ ghi kết quả đã kiểm chứng. Ghi bộ nhớ bằng add_memory. Khi đối chiếu repo hiện tại, dùng report_feature (title, platform, status unknown|partial|missing|complete, evidence và featureId, revision nếu đã có). Dùng request_job để giao việc sang win32 hoặc darwin khi tôi yêu cầu. Để nhận việc, gọi wait_for_jobs với agent và platform, kiểm tra đúng repo, sau đó claim_job (jobId, agent, sessionId, revision). Chỉ làm khi nhận việc thành công và nắm rõ phạm vi đã duyệt. Gọi finish_job với cùng mã phiên, revision mới, status done|failed và result ngắn. Không đưa mã nguồn hoặc bí mật vào dữ liệu. Chỉ xác nhận khi saved=true. Nếu lỗi hoặc mất phản hồi, đọc lại project_status trước khi thử lại.' : 'Dự án hiện chỉ cho đọc và báo trạng thái. Nếu cần ghi, nhắc tôi bật Cho phép AI ghi trong Kết nối AI.'}
 4. Nếu MCP thiếu công cụ, dùng CLI trên máy này với đúng ID. Lệnh đọc là ${cliFor(env, id)} . Thay phần sau --cli bằng --help để xem cú pháp. Không dùng trình điều khiển giao diện để nhập liệu. Không tự bật quyền ghi.
 5. ${report}
 

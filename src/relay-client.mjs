@@ -3,6 +3,26 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { validate } from './actions.mjs'
+import { inbox } from './workflow.mjs'
+
+export async function waitForJobs(
+  snapshot,
+  pinned,
+  { projectId, agent, platform, seconds = 0 },
+) {
+  const end = Date.now() + seconds * 1000
+  for (;;) {
+    const { items, id, syncedAt } = scoped(snapshot, pinned)
+    if (projectId !== id) throw Error('Project mismatch')
+    const jobs = inbox(items, id, process.platform, agent, platform).slice(
+      0,
+      20,
+    )
+    if (jobs.length || Date.now() >= end)
+      return { syncedAt, os: process.platform, jobs }
+    await sleep(Math.min(1000, end - Date.now()))
+  }
+}
 
 export function scoped(snapshot, pinned) {
   if (!snapshot || !fs.existsSync(snapshot))
@@ -59,6 +79,12 @@ export function status(items, id, { projectId, platform, limit = 10 }) {
     tasks: recent('task'),
     sessions: recent('session'),
     notes: recent('note'),
+    memory: rows
+      .filter((r) => r.type === 'memory')
+      .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+      .slice(0, limit),
+    features: recent('feature'),
+    jobs: recent('job'),
     builds: recent('build'),
   }
 }

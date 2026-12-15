@@ -32,6 +32,10 @@ async function build() {
       outfile: 'dist/' + out,
     })
   bundle('auth/login.js', 'hosting/login.js')
+  fs.mkdirSync('dist/hosting/mobile', { recursive: true })
+  for (const file of ['index.html', 'style.css'])
+    fs.copyFileSync('mobile/' + file, 'dist/hosting/mobile/' + file)
+  bundle('mobile/app.js', 'hosting/mobile/app.js')
   bundle('bridge.js', 'bridge.cjs', 'node')
   bundle('cli.js', 'cli.cjs', 'node')
   if (!process.argv.includes('--auth'))

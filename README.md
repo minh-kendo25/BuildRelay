@@ -2,16 +2,44 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.6.2</a></strong> · 15/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.0</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-arm64.dmg"><img alt="Tải macOS Apple Silicon" src="https://img.shields.io/badge/↓%20Mac-Apple%20Silicon%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-macOS-x64.dmg"><img alt="Tải macOS Intel" src="https://img.shields.io/badge/↓%20Mac-Intel%20DMG-60687c?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+    <a href="https://buildrelay-oceandev.firebaseapp.com/mobile/"><img alt="Mở trên điện thoại" src="https://img.shields.io/badge/Điện%20thoại-Mở%20web-785fe4?style=for-the-badge"></a>
   </p>
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-![Màn hình bắt đầu với đăng nhập Google, tạo dự án trên máy hoặc kết nối máy chủ riêng](docs/preview.png)
+![Điều phối AI với hai phiên trùng việc và một yêu cầu chờ duyệt](docs/control.png)
+
+## Điều phối AI · v0.7.0
+
+| Mục | Cách dùng |
+| --- | --- |
+| Hoạt động | Lọc theo dự án hoặc xem tất cả. Bấm vào số liệu để xem việc đang chạy, việc chờ duyệt và những phiên trùng việc. |
+| Giao việc | Chọn dự án, Android hoặc iOS, Windows hoặc Mac và trợ lý. Có thể thêm người review và kiểm thử. |
+| Tính năng | Đối chiếu trạng thái có kèm căn cứ. **Nhờ AI kiểm tra** tạo yêu cầu phân tích một repo. Lặp lại với nền tảng còn lại rồi bấm **Giao AI** ở hàng cần xử lý. |
+| Bộ nhớ | Ghim quyết định, quy ước, lỗi đã sửa và ghi chú bàn giao theo dự án. Chọn **Chung** khi muốn cả hai nền tảng cùng sử dụng. |
+| [Điện thoại](https://buildrelay-oceandev.firebaseapp.com/mobile/) | Đăng nhập cùng tài khoản Google để duyệt, từ chối, thu hồi yêu cầu chưa nhận, xem các phiên và kết quả build. Thông báo hoạt động khi trang đang mở. |
+
+### Gửi từ Windows sang Mac
+
+1. Cập nhật BuildRelay trên hai máy, đăng nhập cùng tài khoản Google hoặc kết nối cùng máy chủ riêng. Chọn thư mục Git trên từng máy. Bật chia sẻ và quyền ghi cho đúng dự án ở máy dùng AI. Kết nối lại MCP sau khi nâng cấp.
+2. Trên Windows, chọn **Điều phối AI → Giao việc → iOS → Mac**. Chọn trợ lý. Nếu cần, bật **Thêm bước review và kiểm thử**. Xem kỹ yêu cầu và duyệt trên desktop hoặc điện thoại. Các bước dùng cùng máy và cùng nền tảng.
+3. Trên Mac, mở BuildRelay. Chọn yêu cầu trong **Hàng đợi → Prompt nhận việc** rồi dán vào trợ lý đã kết nối. Hoặc chọn **Nhận việc** để tạo prompt chờ tối đa 45 giây. Máy tắt vẫn giữ việc chưa nhận trên dịch vụ đồng bộ. Nếu có nhiều máy cùng hệ điều hành, phiên hợp lệ đầu tiên nhận việc sẽ giữ bước đó.
+4. Mỗi bước trả một tóm tắt. Thành công thì bước sau được mở. Nếu thất bại, xem báo cáo, xử lý lỗi rồi chọn **Giao lại** và duyệt lại. Dừng trợ lý cũ trước khi giao lại việc đang chạy. Đóng yêu cầu không dừng tiến trình của trợ lý bên ngoài.
+
+<details>
+<summary>Nhận việc tự động và quyền truy cập</summary>
+
+- **Nhận việc → Tự nhận một lần bằng Codex CLI** chỉ bật sau khi xác nhận trên máy nhận. Yêu cầu có Codex CLI đăng nhập sẵn, thư mục Git và quyền ghi BuildRelay. Chờ tối đa 15 phút cho một bước phân tích hoặc review đã duyệt. Lượt chạy dùng chế độ chỉ đọc trong tối đa 5 phút. Nếu yêu cầu đối chiếu, ứng dụng có thể ghi tối đa 10 kết quả vào bảng tính năng cho nền tảng đang phân tích.
+- CLI có thể gửi nội dung repo cho dịch vụ AI và dùng hạn mức tài khoản. Các bước sửa mã, kiểm thử và trợ lý khác cần phiên MCP hoặc CLI chủ động nhận việc. ChatGPT web dùng prompt và kết quả nhập tay. BuildRelay không tự khởi động Claude hay Antigravity.
+- Bộ nhớ, yêu cầu, bằng chứng và báo cáo được lưu theo dự án. Chỉ gửi tóm tắt, giữ mã nguồn và thông tin bí mật ngoài biểu mẫu. Mã QR chỉ chứa địa chỉ trang điện thoại. Trang này sử dụng dữ liệu Google, chưa kết nối với máy chủ riêng.
+- Khi tự host, cập nhật cả `server.cjs` lên v0.7.0 để nhận các loại dữ liệu mới. Bộ cài và máy chủ không tự thêm dự án mẫu.
+
+</details>
 
 ## Bắt đầu trên hai máy
 
@@ -19,7 +47,7 @@
    - **Windows** · Đóng BuildRelay, mở tệp `.exe` và chọn thư mục cài đặt.
    - **Mac từ macOS 13** · Vào **menu Apple → Giới thiệu về máy Mac này**. Chọn bản **Apple Silicon** nếu máy dùng chip M, hoặc **Intel** nếu máy dùng bộ xử lý Intel. Mở tệp `.dmg` trong **Tải về**, kéo **BuildRelay** vào **Applications (Ứng dụng)** rồi mở app từ đó. Nếu đã cài bản cũ, thoát app trước khi thay thế.
 2. **Đăng nhập Google** trên hai máy bằng cùng tài khoản. Giữ BuildRelay mở trong lúc chọn tài khoản. Dự án đã tạo trên máy sẽ tự đồng bộ khi đăng nhập lần đầu. Nếu đã đăng nhập từ bản cũ, chỉ cần mở bản mới. Khi thấy **Đã đồng bộ**, bạn có thể xem dự án trên máy còn lại.
-3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. BuildRelay chỉ đọc tên nhánh khi bạn mở biểu mẫu ghi build.
+3. **Chọn thư mục** cho từng nền tảng trên máy tương ứng. Hai repo giữ lịch sử Git riêng. Khi ghi build, BuildRelay đọc tên nhánh từ thư mục đã chọn.
 4. **Ghi build** để lưu phiên bản, số build và kết quả. Thêm việc hoặc ghi chú để máy kia biết bước tiếp theo. Dùng `Ctrl K` hoặc `⌘ K` để tìm.
 
 **Dữ liệu đã nhập trước khi đăng nhập**
@@ -71,6 +99,12 @@ Trong **Kết nối AI**, bật chia sẻ và chọn **Cho phép AI ghi** một 
 | `create_task` | `task` | Tạo công việc |
 | `update_task` | `task-update` | Đổi trạng thái với ID và revision hiện tại |
 | `add_note` | `note` | Thêm ghi chú bàn giao |
+| `request_job` | `handoff` | Gửi yêu cầu chờ duyệt |
+| `wait_for_jobs` | `inbox` | Đọc việc đã duyệt trên hệ điều hành này |
+| `claim_job` | `claim` | Nhận bước với ID phiên và revision hiện tại |
+| `finish_job` | `finish` | Báo kết quả bằng chính ID phiên và revision đã nhận |
+| `add_memory` | `memory` | Ghi bộ nhớ cho dự án |
+| `report_feature` | `feature` | Ghi trạng thái và căn cứ cho một nền tảng |
 
 Mở **Kết nối AI → Dòng lệnh CLI** để sao chép lệnh đúng đường dẫn và mã dự án trên máy. CLI đi kèm ứng dụng. Giữ BuildRelay mở khi ghi. Trên Windows dùng PowerShell, trên Mac dùng Terminal. Ví dụ dưới đây chỉ đọc dữ liệu.
 
@@ -109,6 +143,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.6.2/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.7.0/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

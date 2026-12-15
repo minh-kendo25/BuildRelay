@@ -1,4 +1,12 @@
 import { z } from 'zod'
+import {
+  agents,
+  levels,
+  memoryKinds,
+  makeJob,
+  transition,
+  featureUpdate,
+} from './workflow.mjs'
 
 const id = z.string().uuid()
 const text = (limit) => z.string().trim().min(1).max(limit)
@@ -12,8 +20,59 @@ const builds = {
 }
 const states = { todo: 'Cần làm', doing: 'Đang làm', done: 'Hoàn tất' }
 const entry = { projectId: id, platform, title: text(100), details }
+const side = z.enum(['Android', 'iOS'])
+const agent = z.enum(agents)
+const revision = z.number().int().positive()
+const worker = { projectId: id, jobId: id, revision, agent, sessionId: id }
 
 export const actions = {
+  request_job: {
+    description:
+      'Queue a project handoff for user approval. OS win32 or darwin. Specify both reviewer and tester to run three stages.',
+    inputSchema: {
+      projectId: id,
+      platform: side,
+      os: z.enum(['win32', 'darwin']),
+      agent,
+      title: text(100),
+      details: z.string().trim().max(1200).default(''),
+      role: z.enum(['work', 'inspect']).default('work'),
+      reviewer: agent.optional(),
+      tester: agent.optional(),
+    },
+  },
+  claim_job: {
+    description:
+      'Claim an approved job on this computer. Use a new random sessionId. Wait for saved=true before starting work.',
+    inputSchema: worker,
+  },
+  finish_job: {
+    description:
+      'Report a short verified result for your claimed stage using its latest revision and the same sessionId. Omit code, secrets and paths. Use failed for unverified or blocked work.',
+    inputSchema: {
+      ...worker,
+      status: z.enum(['done', 'failed']),
+      result: text(900),
+    },
+  },
+  add_memory: {
+    description:
+      'Save a decision, convention, fix or handoff. Only summarize verified facts. Never include credentials or source code.',
+    inputSchema: { ...entry, kind: z.enum(memoryKinds).default('Bàn giao') },
+  },
+  report_feature: {
+    description:
+      'Report evidence for one platform in the feature matrix. For an existing feature pass its exact title, featureId and current revision. Never infer absence from missing data.',
+    inputSchema: {
+      projectId: id,
+      platform: side,
+      title: text(100),
+      status: z.enum(Object.keys(levels)),
+      evidence: text(360),
+      featureId: id.optional(),
+      revision: revision.optional(),
+    },
+  },
   record_build: {
     description:
       'Record one verified Android or iOS build. Use actual version and build number. Only report success if verified. Never include secrets in logs.',
@@ -62,7 +121,7 @@ export function validate(action, input) {
 
 // Validate again in the desktop app. Never allow callers to supply an item,
 // choose the owner, delete data or change the type/platform of an existing row.
-export function prepare(rows, project, action, input, eventId) {
+export function prepare(rows, project, action, input, eventId, os) {
   const data = validate(action, input)
   if (
     data.projectId !== project ||
@@ -71,6 +130,62 @@ export function prepare(rows, project, action, input, eventId) {
     )
   )
     throw Error('Project mismatch')
+  const scoped = (type) =>
+    rows.filter((r) => r.project === project && r.type === type && !r.deleted)
+  if (action === 'claim_job' || action === 'finish_job') {
+    const job = scoped('job').find((j) => j.id === data.jobId)
+    const op =
+      action === 'claim_job'
+        ? 'claim'
+        : data.status === 'failed'
+          ? 'fail'
+          : 'finish'
+    return { item: transition(job, op, { ...data, os }) }
+  }
+  if (action === 'report_feature') {
+    const found = scoped('feature').find(
+      (f) => f.name.toLowerCase() === data.title.toLowerCase(),
+    )
+    if (
+      data.featureId
+        ? !found ||
+          found.id !== data.featureId ||
+          found.revision !== data.revision
+        : found || data.revision
+    )
+      throw Error(
+        'Conflict. Read project_status and supply featureId and revision.',
+      )
+    const base = found || {
+      project,
+      type: 'feature',
+      name: data.title,
+      id: eventId,
+      platform: 'Chung',
+    }
+    return {
+      item: featureUpdate(base, data.platform, data.status, data.evidence),
+    }
+  }
+  if (action === 'request_job') {
+    const job = makeJob({
+      ...data,
+      project,
+      name: data.title,
+      detail: data.details,
+    })
+    const existing = scoped('job').find(
+      (j) =>
+        !['done', 'cancelled'].includes(j.state) &&
+        j.os === job.os &&
+        j.platform === job.platform &&
+        j.name === job.name &&
+        j.detail === job.detail &&
+        JSON.stringify(j.steps.map(({ agent, role }) => ({ agent, role }))) ===
+          JSON.stringify(job.steps),
+    )
+    return existing ? { existing } : { item: { ...job, id: eventId } }
+  }
   if (action === 'update_task') {
     const item = rows.find(
       (row) =>
@@ -101,7 +216,13 @@ export function prepare(rows, project, action, input, eventId) {
   } else {
     fields = {
       ...base,
-      type: action === 'add_note' ? 'note' : 'task',
+      type:
+        action === 'add_memory'
+          ? 'memory'
+          : action === 'add_note'
+            ? 'note'
+            : 'task',
+      ...(action === 'add_memory' ? { kind: data.kind } : {}),
       name: data.title,
       detail: data.details,
     }

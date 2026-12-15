@@ -190,6 +190,7 @@ function executeCommand(event) {
       event.action,
       event.input,
       event.eventId,
+      env.mac ? 'darwin' : 'win32',
     )
     const saved = existing || (await commit(item))
     // Firestore acknowledges the transaction before the listener necessarily
@@ -263,6 +264,15 @@ async function commit(input) {
     time: Date.now(),
     revision: (input.revision || 0) + 1,
   }
+  if (JSON.stringify(item).length >= 16000)
+    throw Object.assign(Error(), {
+      code: 'Nội dung quá dài. Hãy rút gọn trước khi lưu.',
+    })
+  if (
+    item.type !== 'project' &&
+    !rows.some((p) => p.type === 'project' && p.id === item.project)
+  )
+    throw Error('409')
   if (env.mode === 'cloud') {
     if (!group) throw Error('Chưa kết nối')
     if (pendingProjects.has(projectOf(item))) {
@@ -272,7 +282,21 @@ async function commit(input) {
     }
     const ref = doc(group, item.id)
     await runTransaction(db, async (tx) => {
+      if (item.type === 'job') {
+        const project = decode(await tx.get(doc(group, item.project)))
+        if (!project || project.deleted || project.type !== 'project')
+          throw Error('409')
+      }
       const old = await tx.get(ref)
+      if (item.type === 'job' && old.exists()) {
+        const before = decode(old)
+        if (
+          before.deleted ||
+          before.type !== 'job' ||
+          before.project !== item.project
+        )
+          throw Error('409')
+      }
       if ((old.data()?.revision || 0) + 1 !== item.revision) throw Error('409')
       tx.set(ref, { payload: JSON.stringify(item), revision: item.revision })
     })

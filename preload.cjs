@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron')
 const methods = [
   'init',
+  'armReceiver',
+  'stopReceiver',
+  'runAnalysis',
   'local',
   'folder',
   'openFolder',

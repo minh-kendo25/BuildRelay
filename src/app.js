@@ -1,3 +1,4 @@
+import { control } from './control'
 import { clients, connection, promptFor, cliFor } from './prompts'
 import * as db from './store'
 import {
@@ -44,6 +45,10 @@ import {
   Unplug,
   CheckCheck,
   RefreshCw,
+  Radio,
+  Pin,
+  Smartphone,
+  Send,
 } from 'lucide'
 const icons = {
   LayoutGrid,
@@ -88,6 +93,10 @@ const icons = {
   Unplug,
   CheckCheck,
   RefreshCw,
+  Radio,
+  Pin,
+  Smartphone,
+  Send,
 }
 const $ = (s) => document.querySelector(s)
 const dialog = $('dialog')
@@ -104,6 +113,7 @@ const icon = (name) => `<i data-lucide="${name}"></i>`
 const btn = (action, ico, text = '', cls = '', title = '') =>
   `<button type="button" data-act="${esc(action)}" class="${cls}" title="${esc(title || text)}">${ico ? icon(ico) : ''}${esc(text)}</button>`
 const nav = {
+  hub: ['Radio', 'Điều phối AI'],
   home: ['LayoutGrid', 'Tổng quan'],
   task: ['ListChecks', 'Công việc'],
   build: ['Layers3', 'Lịch sử build'],
@@ -228,13 +238,22 @@ function draw() {
   projects = all.filter((i) => i.type === 'project')
   project = projects.find((i) => i.id === selected) || projects[0]
   list = all.filter(
-    (i) => i.project === project?.id && nav[i.type] && i.type !== 'home',
+    (i) =>
+      i.project === project?.id && ['task', 'note', 'build'].includes(i.type),
   )
+  const pending = all.filter(
+    (r) => r.type === 'job' && r.state === 'pending',
+  ).length
   $('aside').innerHTML =
     `<div class="brand"><img src="../dist/icon.png">BuildRelay</div>
   <nav>${Object.entries(nav)
     .map(([k, [ico, label]]) =>
-      btn('nav:' + k, ico, label, k === page ? 'active' : ''),
+      btn(
+        'nav:' + k,
+        ico,
+        k === 'hub' && pending ? label + ' · ' + pending : label,
+        k === page ? 'active' : '',
+      ),
     )
     .join('')}</nav>
   <div class="caption flex">Dự án ${btn('new:project', 'Plus', '', 'end', 'Tạo dự án')}</div>
@@ -262,6 +281,7 @@ function draw() {
     ? `<div class="title flex">${mark()}<h1>${esc(title)}</h1>${btn('edit:' + project.id, 'Pencil', '', '', 'Sửa dự án')}
   ${btn('new:note', 'NotebookPen', 'Ghi chú', 'end outline')}${btn('new:' + (page === 'home' ? 'task' : page), 'Plus', 'Thêm ' + names[page === 'home' ? 'task' : page], 'primary')}</div>${content}`
     : welcome()
+  if (page === 'hub' && project) $('main').innerHTML = hub.render(project)
   createIcons({ icons })
 }
 
@@ -382,7 +402,7 @@ function mcp() {
    <div class="flex">${mark()}<strong>${esc(name)}</strong>
    ${web ? '' : btn('toggle', enabled ? 'Unplug' : 'Plug', enabled ? 'Tắt chia sẻ' : 'Bật chia sẻ', 'end outline')}</div>
    <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
-   <small>${web ? 'Prompt kèm dữ liệu tóm tắt tại thời điểm sao chép.' : writable ? 'AI có thể ghi build, công việc và ghi chú trong dự án này.' : enabled ? 'AI được đọc dự án và báo trạng thái phiên.' : 'Bật chia sẻ để AI có thể đọc dự án này.'}</small>
+   <small>${web ? 'Prompt kèm dữ liệu tóm tắt tại thời điểm sao chép.' : writable ? 'AI có thể ghi dữ liệu dự án, gửi yêu cầu và nhận việc đã duyệt.' : enabled ? 'AI được đọc dự án và báo trạng thái phiên.' : 'Bật chia sẻ để AI có thể đọc dự án này.'}</small>
    ${!web && enabled ? btn('writes', writable ? 'Unplug' : 'Pencil', writable ? 'Tắt quyền ghi của AI' : 'Cho phép AI ghi', 'outline') : ''}
    ${btn('prompt', 'Copy', web || enabled ? 'Sao chép prompt' : 'Bật chia sẻ và sao chép prompt', 'primary')}
    <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>
@@ -393,12 +413,35 @@ function mcp() {
 }
 async function toggleProject() {
   const id = pinnedProject.id
+  await hub.stop()
   env.shared = await relay.mcp(id, !env.shared.includes(id))
   env.mcp = Boolean(env.shared.length)
   env.writable = env.writable.filter((key) => env.shared.includes(key))
   await db.share()
   draw()
 }
+const hub = control({
+  btn,
+  icon,
+  esc,
+  tag,
+  time,
+  modal,
+  dialog,
+  field,
+  select,
+  draw,
+  msg,
+  selected: () => project,
+  choose: (id) => {
+    selected = id
+    localStorage.selected = id
+  },
+  connect: () => {
+    pinnedProject = project
+    mcp()
+  },
+})
 const recentSession = (s) => Date.now() - s.reported < 10 * 60 * 1000
 function monitor() {
   const sessions = db.rows.filter((s) => s.type === 'session')
@@ -553,6 +596,7 @@ dialog.addEventListener('close', () => {
 
 async function act(action) {
   const [cmd, id] = action.split(':')
+  if (cmd === 'hub') return hub.handle(action)
   const item = [...projects, ...list].find((i) => i.id === id)
   if (['close', 'min', 'max'].includes(cmd)) return relay.window(cmd)
   if (cmd === 'cancel') return dialog.close()
@@ -655,6 +699,7 @@ async function act(action) {
   }
   if (cmd === 'writes') {
     const id = pinnedProject.id
+    await hub.stop()
     env.writable = await relay.allowWrites(id, !env.writable.includes(id))
     await db.share()
     mcp()
@@ -687,6 +732,8 @@ document.addEventListener('click', (event) => {
   if (action) run(() => act(action))
 })
 document.addEventListener('change', (event) => {
+  if (event.target.name === 'relayProject' && !event.target.closest('dialog'))
+    hub.filter(event.target.value)
   if (event.target.name === 'client') {
     client = event.target.value
     mcp()
@@ -710,9 +757,11 @@ setTimeout(() => checkUpdates(), 3500)
 setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {
   draw()
+  hub.refresh()
   if (dialog.open && $('#sessions')) monitor()
 })
 setInterval(() => {
+  if (!busy) hub.receive().catch(() => msg('Kiểm tra yêu cầu trên máy này'))
   if (!busy && env.mcp) db.importInbox().catch(() => msg('Đang chờ đồng bộ AI'))
 }, 1100)
 setInterval(() => {

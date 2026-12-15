@@ -117,6 +117,64 @@ module.exports = async (win, app) => {
   assert.equal(await run('document.querySelectorAll(".session .s2").length'), 2)
   await screenshot('sessions')
   await click('cancel')
+  await click('nav:hub')
+  await wait(180)
+  assert.equal(
+    await run('document.querySelectorAll(".hub .session .s2").length'),
+    2,
+  )
+  await click('hub:tab:memory')
+  await click('hub:memory')
+  await run(
+    `document.querySelector('textarea').value='Giữ riêng hai thư mục';true`,
+  )
+  await submit('Quy ước')
+  assert.match(
+    await run('document.querySelector("main").innerText'),
+    /Giữ riêng/,
+  )
+  await click('hub:tab:feature')
+  await click('hub:feature')
+  await run(`document.querySelector('[name=Android]').value='complete';true`)
+  await submit('Đăng nhập')
+  assert.match(await run('document.querySelector("main").innerText'), /Chưa rõ/)
+  await click(
+    await run(
+      'document.querySelector("[data-act^=\'hub:assign:\']").dataset.act',
+    ),
+  )
+  await run(
+    `document.querySelector('[name=chain]').click(); document.querySelector('form').requestSubmit();true`,
+  )
+  await wait(400)
+  assert.equal(await run('document.querySelectorAll(".jobRow").length'), 1)
+  await click('hub:tab:live')
+  await wait(4200)
+  win.webContents.invalidate()
+  await wait(850)
+  await screenshot('control')
+  await win.setContentSize(1000, 690)
+  await wait(320)
+  await screenshot('compact')
+  assert.equal(
+    await run(
+      'document.querySelector("main").scrollWidth > document.querySelector("main").clientWidth',
+    ),
+    false,
+  )
+  win.setContentSize(1320, 865)
+  const jobAction = await run('document.querySelector(".jobRow").dataset.act')
+  await click(jobAction)
+  await click(jobAction.replace(':open:', ':approve:'))
+  assert.match(
+    await run('document.querySelector(".jobRow").innerText'),
+    /Chờ nhận/,
+  )
+  await click('hub:phone')
+  await wait(200)
+  assert.ok(await run('document.querySelector(".phoneQr")?.naturalWidth'))
+  await click('cancel')
+  await click('nav:home')
   await win.reload()
   await wait(1500)
   assert.match(await run('document.body.innerText'), /Check/)

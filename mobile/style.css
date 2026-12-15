@@ -1,0 +1,135 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  background: #101115;
+  color: #f3f5fc;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  margin: 0 auto;
+  max-width: 660px;
+  padding: calc(20px + env(safe-area-inset-top)) 18px 70px;
+  color-scheme: dark;
+}
+header,
+.line,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  font-size: 21px;
+  letter-spacing: -0.8px;
+}
+header button {
+  margin-left: auto;
+}
+p,
+small {
+  color: #a6aec0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+small {
+  display: block;
+}
+h1 {
+  font-size: 25px;
+  letter-spacing: -0.9px;
+}
+h2 {
+  font-size: 17px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+section,
+article {
+  background: #191b23;
+  border: 1px solid #2c303d;
+  border-radius: 18px;
+  margin: 13px 0;
+  padding: 18px;
+}
+section {
+  background:
+    radial-gradient(ellipse at 80% -15%, #283769, transparent 68%), #191b23;
+  margin-top: 14vh;
+  text-align: center;
+  padding: 27px;
+}
+button,
+select {
+  border-radius: 11px;
+  color: #d9e1fa;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  background: #242833;
+  padding: 12px;
+  border: 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+select {
+  min-width: 0;
+  flex: 1;
+}
+button:disabled {
+  opacity: 0.52;
+}
+.primary {
+  background: #526ff1;
+  color: white;
+  flex: 1;
+}
+section button {
+  width: 100%;
+  margin-top: 16px;
+}
+nav {
+  gap: 4px;
+  margin-top: 18px;
+}
+nav button {
+  background: transparent;
+  color: #adb5cf;
+  flex: 1;
+}
+nav .on {
+  background: #273354;
+  color: #b4c7ff;
+}
+strong {
+  font-size: 12px;
+  background: #16362e;
+  color: #66e5b1;
+  padding: 4px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.warn {
+  color: #ffd28f;
+  background: #433120;
+}
+#error {
+  color: #ffb496;
+}
+output:not(:empty) {
+  display: block;
+  position: fixed;
+  bottom: 22px;
+  left: 5%;
+  right: 5%;
+  background: #34416b;
+  box-shadow: 0 2px 24px #0009;
+  border-radius: 14px;
+  padding: 13px;
+  text-align: center;
+}
+article .line small {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

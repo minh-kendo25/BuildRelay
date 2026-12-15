@@ -94,6 +94,11 @@ if (!Array.isArray(settings.shared)) {
   forget()
 }
 settings.grants ??= {}
+const receiver = require('./runner.cjs').receiver({
+  settings,
+  dialog,
+  window: () => win,
+})
 function finishCommand(id, result) {
   const file = path.join(inbox, id)
   if (!fs.existsSync(file + '.json')) return
@@ -132,6 +137,9 @@ async function prepareBridge() {
   }
 }
 const handlers = {
+  armReceiver: receiver.arm,
+  runAnalysis: receiver.run,
+  stopReceiver: receiver.revoke,
   init() {
     return {
       version: app.getVersion(),
@@ -155,6 +163,7 @@ const handlers = {
     save('local', items)
   },
   switchMode(mode, id, uid) {
+    receiver.revoke()
     if (mode === 'cloud' && (!id || loginId !== id)) throw Error('Cancelled')
     if (mode === 'cloud') linkProjects(uid)
     if (mode !== 'cloud') finishLogin(loginId, false)
@@ -246,6 +255,7 @@ const handlers = {
   },
 
   mcp(id, enabled) {
+    receiver.revoke()
     if (!validId(id)) throw Error('Invalid project')
     forget()
     settings.shared = settings.shared.filter((x) => x !== id)
@@ -256,6 +266,7 @@ const handlers = {
     return settings.shared
   },
   allowWrites(id, enabled) {
+    receiver.revoke()
     if (!settings.shared.includes(id) || !validId(id)) throw Error('Not shared')
     forget()
     if (enabled) settings.grants[id] = crypto.randomUUID()
@@ -423,7 +434,11 @@ else {
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
-    win.on('closed', () => finishLogin(loginId, false))
+    win.webContents.on('did-start-loading', receiver.revoke)
+    win.on('closed', () => {
+      receiver.revoke()
+      finishLogin(loginId, false)
+    })
     await win.loadFile('ui/index.html')
     if (test)
       require('./smoke.cjs')(win, app).catch((e) => {

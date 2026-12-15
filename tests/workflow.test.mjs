@@ -1,0 +1,224 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import {
+  makeJob,
+  transition,
+  brief,
+  sessionInfo,
+  inbox,
+  current,
+} from '../src/workflow.mjs'
+import { prepare } from '../src/actions.mjs'
+import { analysisFeatures } from '../src/workflow.mjs'
+import { visible, card } from '../mobile/view.mjs'
+const project = randomUUID(),
+  other = randomUUID()
+test('feature analysis is opt-in, uses only the audited side and filters unrelated or invalid output', () => {
+  const checked = { ...newJob(), audit: true, featureId: randomUUID() }
+  checked.steps[0].role = 'inspect'
+  const f = {
+    type: 'feature',
+    id: checked.featureId,
+    name: 'Login',
+    project,
+    revision: 3,
+    Android: { status: 'complete' },
+  }
+  const input = [
+    null,
+    { title: 'Other', status: 'missing', evidence: 'no' },
+    { title: 'Login', status: 'partial', evidence: 'iOS verified' },
+    { title: 'Login', status: 'missing', evidence: 'duplicate' },
+  ]
+  assert.equal(
+    analysisFeatures({ ...checked, audit: false }, [f], input).length,
+    0,
+  )
+  const updates = analysisFeatures(checked, [f], input)
+  assert.equal(updates.length, 1)
+  assert.equal(updates[0].iOS.status, 'partial')
+  assert.deepEqual(updates[0].Android, f.Android)
+  assert.equal(updates[0].revision, 3)
+})
+const parent = { type: 'project', id: project, name: '<test>' }
+const base = { os: 'darwin', agent: 'Codex', platform: 'iOS', project }
+const newJob = () => ({
+  ...makeJob({
+    ...base,
+    name: '<title>',
+    reviewer: 'Claude Code',
+    tester: 'Antigravity',
+  }),
+  id: randomUUID(),
+  revision: 1,
+})
+const next = (j, action, args = {}) => ({
+  ...transition(j, action, { revision: j.revision, ...args }),
+  revision: j.revision + 1,
+})
+test('only the intended platform, project, approved OS and worker can receive, claim and finish', () => {
+  const j = newJob()
+  const w = { agent: 'Codex', os: 'darwin', sessionId: randomUUID() }
+  assert.throws(() => next(j, 'claim', w))
+  const ready = next(j, 'approve')
+  for (const args of [
+    [other, 'darwin', 'Codex'],
+    [project, 'win32', 'Codex'],
+    [project, 'darwin', 'Codex', 'Android'],
+  ])
+    assert.equal(inbox([ready], ...args).length, 0)
+  assert.equal(inbox([ready], project, 'darwin', 'Codex', 'iOS')[0], ready)
+  assert.throws(() => next(ready, 'claim', { ...w, agent: 'Claude Code' }))
+  assert.throws(() => next(ready, 'claim', { ...w, os: 'win32' }))
+  const claimed = next(ready, 'claim', w)
+  assert.throws(() =>
+    next(claimed, 'finish', { ...w, result: 'false', sessionId: randomUUID() }),
+  )
+  assert.throws(() =>
+    next(claimed, 'finish', { ...w, result: 'old', revision: 2 }),
+  )
+  assert.throws(() => next(claimed, 'claim', w))
+  assert.throws(() =>
+    next(next(claimed, 'cancel'), 'finish', { ...w, result: 'late' }),
+  )
+})
+test('three-step workflow stops on failures, preserves prior reports, and retries require fresh approval', () => {
+  let j = next(newJob(), 'approve')
+  for (const agent of ['Codex', 'Claude Code', 'Antigravity']) {
+    const w = {
+      agent,
+      os: 'darwin',
+      sessionId: randomUUID(),
+      result: 'OK ' + agent,
+    }
+    assert.equal(current(j).agent, agent)
+    if (agent === 'Claude Code') {
+      const bad = next(next(j, 'claim', w), 'fail', w)
+      assert.equal(bad.state, 'failed')
+      assert.equal(bad.index, 1)
+      const retry = next(bad, 'retry')
+      assert.equal(retry.state, 'pending')
+      assert.equal(retry.steps[0].result, 'OK Codex')
+      assert.throws(() => next(retry, 'claim', w))
+      j = next(retry, 'approve')
+    }
+    j = next(next(j, 'claim', w), 'finish', w)
+  }
+  assert.equal(j.state, 'done')
+  assert.equal(j.steps[2].result, 'OK Antigravity')
+  assert.throws(() => next(j, 'approve'))
+})
+test('agent actions never grant approval or change another project', () => {
+  const j = next(newJob(), 'approve')
+  const req = {
+    projectId: project,
+    agent: 'Codex',
+    sessionId: randomUUID(),
+    jobId: j.id,
+    revision: 2,
+  }
+  assert.throws(() =>
+    prepare([parent, j], project, 'claim_job', req, randomUUID(), 'win32'),
+  )
+  assert.throws(() =>
+    prepare([parent, j], project, 'approve', req, randomUUID(), 'darwin'),
+  )
+  assert.throws(() =>
+    prepare(
+      [parent, { ...j, project: other }],
+      project,
+      'claim_job',
+      req,
+      randomUUID(),
+      'darwin',
+    ),
+  )
+  const created = prepare(
+    [parent],
+    project,
+    'request_job',
+    {
+      projectId: project,
+      os: 'darwin',
+      platform: 'iOS',
+      agent: 'Codex',
+      title: 'Task',
+    },
+    randomUUID(),
+  )
+  assert.equal(created.item.state, 'pending')
+})
+test('evidence is independent and conflict-checked. Memory stays in the correct project and scope', () => {
+  const report = (rows, args) =>
+    prepare(
+      [parent, ...rows],
+      project,
+      'report_feature',
+      {
+        projectId: project,
+        title: 'A',
+        status: 'complete',
+        evidence: 'QA',
+        platform: 'Android',
+        ...args,
+      },
+      randomUUID(),
+    ).item
+  const a = { ...report([], {}), revision: 1 }
+  assert.equal(a.iOS, undefined)
+  assert.throws(() => report([a], { platform: 'iOS' }))
+  const b = report([a], {
+    platform: 'iOS',
+    featureId: a.id,
+    revision: 1,
+    status: 'partial',
+  })
+  assert.equal(b.Android.status, 'complete')
+  assert.equal(b.iOS.status, 'partial')
+  const mem = {
+    type: 'memory',
+    platform: 'Chung',
+    name: 'Safe',
+    detail: 'Only this',
+    project,
+  }
+  assert.deepEqual(
+    JSON.parse(
+      brief(newJob(), [
+        mem,
+        { ...mem, project: other },
+        { ...mem, platform: 'Android' },
+      ]),
+    ).memory,
+    [{ name: mem.name, detail: mem.detail }],
+  )
+})
+test('session conflicts distinguish platforms, projects and stale signals', () => {
+  const s = {
+    type: 'session',
+    reported: Date.now(),
+    state: 'working',
+    id: randomUUID(),
+    name: 'UI',
+    platform: 'Android',
+    project,
+  }
+  const second = { ...s, id: randomUUID() }
+  assert.ok(sessionInfo(s, [s, second]).conflict)
+  for (const change of [
+    { project: other },
+    { platform: 'iOS' },
+    { reported: 1 },
+    { state: 'done' },
+  ])
+    assert.ok(!sessionInfo(s, [s, { ...second, ...change }]).conflict)
+})
+test('phone ignores orphaned jobs, escapes project content and only offers approval on pending requests', () => {
+  const j = newJob()
+  assert.equal(visible([j, { ...parent, deleted: true }]).length, 0)
+  const html = card(j, [parent, j])
+  assert.match(html, /data-op="approve"/)
+  assert.doesNotMatch(html, /<title>|<test>/)
+  assert.doesNotMatch(card(next(j, 'approve'), [parent]), /data-op="approve"/)
+})
