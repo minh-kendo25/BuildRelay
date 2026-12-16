@@ -176,7 +176,7 @@ export function sessionInfo(s, rows, now = Date.now()) {
     busy,
     conflict,
     label: {
-      stale: 'Mất tín hiệu',
+      stale: 'Chưa cập nhật',
       conflict: 'Trùng việc',
       waiting: 'Đang chờ',
       ...phases,

@@ -79,6 +79,9 @@ module.exports = async (win, app) => {
   }
   assert.match(copied, /record_build/)
   assert.match(copied, /request_job/)
+  assert.match(copied, /Chỉ dùng tài nguyên miễn phí/)
+  assert.equal(await run('typeof relay.armReceiver'), 'undefined')
+  assert.equal(await run('typeof relay.runAnalysis'), 'undefined')
   assert.match(copied, /check_connection/)
   assert.match(copied, /--cli ping --project/)
   assert.match(
@@ -116,6 +119,7 @@ module.exports = async (win, app) => {
     return out
   })()`)
   assert.equal(new Set(prompts).size, 5)
+  for (const text of prompts) assert.match(text, /Không mua thêm lượt/)
   assert.match(prompts[0], /mcp_servers/)
   assert.match(prompts[4], /Check/)
   assert.doesNotMatch(prompts[4], /shared.json/)
@@ -235,6 +239,24 @@ module.exports = async (win, app) => {
     await run('document.querySelector(".jobRow").innerText'),
     /Chờ nhận/,
   )
+  await click(jobAction)
+  await click(jobAction.replace(':open:', ':answer:'))
+  await run(
+    `document.querySelector('textarea').value='Đã xác nhận trên máy'; document.querySelector('[name=outcome]').value='finish';document.querySelector('form').requestSubmit();true`,
+  )
+  await wait(400)
+  const manual = await run(
+    'relay.init().then(e=>e.local.find(r=>r.type==="job"))',
+  )
+  assert.equal(manual.steps[0].manual, true)
+  assert.equal(manual.steps[0].result, 'Đã xác nhận trên máy')
+  assert.equal(manual.index, 1)
+  await click('hub:listen')
+  assert.equal(
+    await run(`document.querySelector('[data-act^="hub:arm:"]')`),
+    null,
+  )
+  await click('cancel')
   await click('hub:phone')
   await wait(200)
   assert.ok(await run('document.querySelector(".phoneQr")?.naturalWidth'))

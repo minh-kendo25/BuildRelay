@@ -98,11 +98,6 @@ if (!Array.isArray(settings.shared)) {
 }
 settings.grants ??= {}
 settings.readOnly = accessState(settings).readOnly
-const receiver = require('./runner.cjs').receiver({
-  settings,
-  dialog,
-  window: () => win,
-})
 function finishCommand(id, result) {
   const file = path.join(inbox, id)
   if (!fs.existsSync(file + '.json')) return
@@ -160,7 +155,6 @@ function setProjectAccess(id, key, enabled, payload) {
     throw error
   }
   Object.assign(settings, next)
-  if (!next.grants[id]) receiver.revoke(id)
   return accessState(settings)
 }
 function publish(payload, access) {
@@ -187,9 +181,6 @@ function publish(payload, access) {
   )
 }
 const handlers = {
-  armReceiver: receiver.arm,
-  runAnalysis: receiver.run,
-  stopReceiver: receiver.revoke,
   init() {
     return {
       version: app.getVersion(),
@@ -211,7 +202,6 @@ const handlers = {
     save('local', items)
   },
   switchMode(mode, id, uid) {
-    receiver.revoke()
     if (mode === 'cloud' && (!id || loginId !== id)) throw Error('Cancelled')
     if (mode === 'cloud') linkProjects(uid)
     if (mode !== 'cloud') finishLogin(loginId, false)
@@ -477,9 +467,7 @@ else {
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
-    win.webContents.on('did-start-loading', () => receiver.revoke())
     win.on('closed', () => {
-      receiver.revoke()
       finishLogin(loginId, false)
     })
     await win.loadFile('ui/index.html')

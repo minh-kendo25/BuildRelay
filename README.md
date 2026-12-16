@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.2</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.3</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -31,10 +31,12 @@
 4. Mỗi bước trả một tóm tắt. Thành công thì bước sau được mở. Nếu thất bại, xem báo cáo, xử lý lỗi rồi chọn **Giao lại** và duyệt lại. Dừng trợ lý cũ trước khi giao lại việc đang chạy. Đóng yêu cầu không dừng tiến trình của trợ lý bên ngoài.
 
 <details>
-<summary>Nhận việc tự động và quyền truy cập</summary>
+<summary>Chi phí và quyền truy cập</summary>
 
-- **Nhận việc → Tự nhận một lần bằng Codex CLI** chỉ bật sau khi xác nhận trên máy nhận. Yêu cầu có Codex CLI đăng nhập sẵn, thư mục Git và quyền ghi BuildRelay. Chờ tối đa 15 phút cho một bước phân tích hoặc review đã duyệt. Lượt chạy dùng chế độ chỉ đọc trong tối đa 5 phút. Nếu yêu cầu đối chiếu, ứng dụng có thể ghi tối đa 10 kết quả vào bảng tính năng cho nền tảng đang phân tích.
-- CLI có thể gửi nội dung repo cho dịch vụ AI và dùng hạn mức tài khoản. Các bước sửa mã, kiểm thử và trợ lý khác cần phiên MCP hoặc CLI chủ động nhận việc. ChatGPT web dùng prompt và kết quả nhập tay. BuildRelay không tự khởi động Claude hay Antigravity.
+- Từ **v0.7.3**, BuildRelay không tự mở Codex CLI hay gọi dịch vụ suy luận. MCP và CLI của BuildRelay vẫn hoạt động với phiên do bạn mở. Phần mềm AI bên ngoài áp dụng giá và hạn mức riêng. Chỉ gửi prompt khi đã kiểm tra gói và đã tắt chi tiêu vượt hạn mức.
+- Để hoàn thành việc không cần AI, mở yêu cầu đã duyệt trên máy nhận, chọn **Nhập kết quả**, điền tóm tắt và chọn trạng thái. Lịch sử ghi rõ bước nào nhập tay.
+- Dự án Firebase mặc định dùng gói Spark. Khi Firestore báo giới hạn tài nguyên, bản desktop dừng đồng bộ, giữ danh sách đang hiển thị và báo khi chưa thể lưu. Chọn **Cài đặt → Thử đồng bộ lại** sau khi hạn mức phục hồi. Dữ liệu cục bộ độc lập với tài khoản đồng bộ.
+- BuildRelay bỏ qua báo cáo phiên trùng nội dung khi đồng bộ với Google. Tải ban đầu vẫn đọc toàn bộ dữ liệu của tài khoản. Số người dùng có thể phục vụ phụ thuộc vào lượng dữ liệu và tần suất truy cập. [Xem hạn mức Firestore](https://firebase.google.com/docs/firestore/quotas).
 - Bộ nhớ, yêu cầu, bằng chứng và báo cáo được lưu theo dự án. Chỉ gửi tóm tắt, giữ mã nguồn và thông tin bí mật ngoài biểu mẫu. Mã QR chỉ chứa địa chỉ trang điện thoại. Trang này sử dụng dữ liệu Google, chưa kết nối với máy chủ riêng.
 - Khi tự host, cập nhật cả `server.cjs` lên v0.7.0 để nhận các loại dữ liệu mới. Bộ cài và máy chủ không tự thêm dự án mẫu.
 
@@ -131,7 +133,7 @@ Từ **v0.7.1**, gạt **Kết nối AI** ngay trên thanh bên để bật ho�
 | Bật · Chỉ đọc | Xem dữ liệu và báo trạng thái phiên. |
 | Bật · Đọc và ghi | Thêm hoặc cập nhật dữ liệu, gửi yêu cầu, nhận việc đã duyệt và báo kết quả. |
 
-App ghi nhớ lựa chọn **Chỉ đọc** khi kết nối lại, kể cả với dự án đang chỉ đọc ở bản cũ. Tắt kết nối hoặc chuyển tài khoản sẽ thu hồi quyền truy cập. Việc duyệt yêu cầu, chạy Codex CLI và cấp quyền sửa mã nguồn vẫn tách riêng.
+App ghi nhớ lựa chọn **Chỉ đọc** khi kết nối lại, kể cả với dự án đang chỉ đọc ở bản cũ. Tắt kết nối hoặc chuyển tài khoản sẽ thu hồi quyền truy cập. Việc duyệt yêu cầu và cấp quyền sửa mã nguồn vẫn tách riêng.
 
 | MCP | CLI | Thao tác |
 | --- | --- | --- |
@@ -165,7 +167,7 @@ Lệnh ghi trả JSON có `saved: true` khi ứng dụng đã lưu hoặc tìm t
 
 ### Khi nhiều AI chạy đồng thời
 
-Mở BuildRelay để đồng bộ trạng thái. Các phiên chủ động gửi cập nhật qua MCP sẽ xuất hiện trong **Phiên AI**. App đánh dấu mất tín hiệu sau 10 phút im lặng. Hai phiên đang làm cùng dự án, cùng phạm vi và trùng tên việc hoặc đường dẫn file sẽ có cảnh báo.
+Mở BuildRelay để đồng bộ trạng thái. Các phiên chủ động gửi cập nhật qua MCP sẽ xuất hiện trong **Phiên AI**. Sau 10 phút không có thay đổi, phiên hiện **Chưa cập nhật**. Mở **Kết nối AI** để xem tín hiệu MCP. Hai phiên đang làm cùng dự án, cùng phạm vi và trùng tên việc hoặc đường dẫn file sẽ có cảnh báo.
 
 <details>
 <summary><strong>Các công cụ MCP và dữ liệu chia sẻ</strong></summary>
@@ -186,6 +188,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.7.2/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.7.3/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

@@ -1,4 +1,5 @@
 import { prepare } from './actions.mjs'
+import { duplicateSession, exhausted, quotaMessage } from './free.mjs'
 import { initializeApp } from 'firebase/app'
 import { projectOf, decode, planLocal, copyLocal } from './migration.mjs'
 import {
@@ -88,8 +89,19 @@ async function poll() {
   }
 }
 let transferring = false
+let unsubscribe
+export let quotaPaused = false
 let pendingProjects = new Set()
 function failed(error) {
+  if (quotaPaused) return
+  if (exhausted(error)) {
+    quotaPaused = true
+    unsubscribe?.()
+    status = 'Tạm dừng đồng bộ'
+    syncProblem = quotaMessage
+    render()
+    return
+  }
   status = 'Chưa đồng bộ'
   syncProblem =
     'Chưa thể đồng bộ. Dữ liệu trên máy vẫn được giữ.' +
@@ -124,10 +136,11 @@ export async function start(fn) {
     linked.local.filter((row) => preview.has(projectOf(row))),
     'Chờ đồng bộ',
   )
-  onSnapshot(
+  unsubscribe = onSnapshot(
     group,
     { includeMetadataChanges: true },
     (snapshot) => {
+      if (quotaPaused) return
       if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
         if (!syncProblem) status = 'Chờ đồng bộ'
         render()
@@ -179,6 +192,7 @@ export function save(input) {
 }
 function executeCommand(event) {
   const request = writes.then(async () => {
+    if (quotaPaused) throw Error(quotaMessage)
     if (
       !env.shared.includes(event.project) ||
       !env.writable.includes(event.project) ||
@@ -246,13 +260,14 @@ export async function importInbox(onConnections, busy = false) {
         await relay.ack(event.eventId, result)
         continue
       }
-      if (pendingProjects.has(event.project)) continue
+      if (quotaPaused || pendingProjects.has(event.project)) continue
       const old = items.find((r) => r.id === event.id)
       const permitted =
         env.shared.includes(event.project) &&
         rows.some((p) => p.type === 'project' && p.id === event.project)
       if (
         permitted &&
+        !(env.mode === 'cloud' && duplicateSession(old, event)) &&
         (!old ||
           (old.type === 'session' &&
             old.project === event.project &&
@@ -267,6 +282,8 @@ export async function importInbox(onConnections, busy = false) {
   }
 }
 async function commit(input) {
+  if (quotaPaused)
+    throw Object.assign(Error(quotaMessage), { code: quotaMessage })
   const item = {
     id: crypto.randomUUID(),
     ...input,
@@ -308,6 +325,10 @@ async function commit(input) {
       }
       if ((old.data()?.revision || 0) + 1 !== item.revision) throw Error('409')
       tx.set(ref, { payload: JSON.stringify(item), revision: item.revision })
+    }).catch((error) => {
+      if (!exhausted(error)) throw error
+      failed(error)
+      throw Object.assign(Error(quotaMessage), { code: quotaMessage })
     })
   } else if (env.mode === 'host') {
     await relay.fetchHost(item)

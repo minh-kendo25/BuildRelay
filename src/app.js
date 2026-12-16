@@ -505,7 +505,7 @@ function mcp() {
     ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
     ${enabled ? '<details><summary>Cách kiểm tra kết nối</summary><p>Mở lại MCP sau khi cập nhật. BuildRelay kiểm tra phản hồi mỗi 15 giây và báo mất tín hiệu sau 45 giây. CLI chỉ ghi nhận lần gọi thành công. Giờ hiển thị theo máy này. Tên do trợ lý cung cấp. Để xem việc đang làm, mở Phiên AI.</p></details>' : ''}
     ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
-    <details><summary>Phạm vi quyền</summary><p>Áp dụng cho các trợ lý dùng MCP hoặc CLI của dự án này. AI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. Bạn duyệt yêu cầu trước khi AI nhận việc. Quyền này không cho phép xóa dữ liệu hay tự chạy lệnh trên máy.</p></details>`,
+    <details><summary>Chi phí và quyền truy cập</summary><p>BuildRelay không tự gọi dịch vụ AI. Trước khi dán prompt, hãy kiểm tra gói của trợ lý và tắt chi tiêu vượt hạn mức.</p><p>Áp dụng cho các trợ lý dùng MCP hoặc CLI của dự án này. AI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. Bạn duyệt yêu cầu trước khi AI nhận việc. Quyền này không cho phép xóa dữ liệu hay tự chạy lệnh trên máy.</p></details>`,
   )
 }
 async function changeAI(id, writing = false) {
@@ -560,7 +560,7 @@ function monitor() {
       s.state === 'done'
         ? 'Hoàn tất'
         : !recentSession(s)
-          ? 'Mất tín hiệu'
+          ? 'Chưa cập nhật'
           : s.state === 'waiting'
             ? 'Đang chờ'
             : 'Đang làm'
@@ -574,7 +574,7 @@ function monitor() {
   modal(
     'Phiên AI · ' + active.length + ' đang làm',
     `<div id="sessions">${sessions.map(sessionRow).join('') || '<p>Chưa có phiên nào gửi trạng thái.</p>'}</div>
-    ${btn('mcp', 'Plug', 'Kết nối AI', 'outline')}<details><summary>Cách nhận biết phiên</summary><p>AI gửi trạng thái qua MCP. Sau 10 phút im lặng, phiên đang chạy sẽ hiện mất tín hiệu. Cảnh báo dựa trên tên việc hoặc đường dẫn tương đối do hai phiên báo về.</p></details>`,
+    ${btn('mcp', 'Plug', 'Kết nối AI', 'outline')}<details><summary>Cách nhận biết phiên</summary><p>AI gửi trạng thái qua MCP. Sau 10 phút không có thay đổi, phiên hiện “Chưa cập nhật”. Trạng thái kết nối nằm ở mục Kết nối AI. Cảnh báo dựa trên tên việc hoặc đường dẫn tương đối do hai phiên báo về.</p></details>`,
   )
 }
 
@@ -766,6 +766,7 @@ async function act(action) {
     ${db.syncProblem ? `<p>${esc(db.syncProblem)}</p>` : ''}
     ${env.mode === 'cloud' && db.status !== 'Đã đồng bộ' ? btn('retrySync', 'RefreshCw', 'Thử đồng bộ lại', 'outline') : ''}
     ${modes()}
+    <details><summary>Chi phí và hạn mức</summary><p>BuildRelay dùng miễn phí. Khi Firestore báo hết hạn mức, ứng dụng tạm dừng đồng bộ. Dữ liệu cục bộ vẫn dùng được. Ứng dụng không tự thuê máy, mua thêm dung lượng hoặc gọi mô hình AI.</p><p>Trợ lý bên ngoài và máy chủ riêng có chính sách giá riêng. Bạn có thể nhập kết quả trực tiếp khi không muốn dùng AI.</p></details>
     <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi dự án trên máy tự đồng bộ vào tài khoản Google đầu tiên. Đổi tài khoản sẽ không chuyển dự án đã liên kết. Đăng xuất để xem bản cục bộ. Mã nguồn và thư mục Android, iOS vẫn ở riêng trên từng máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
     )
   if (cmd === 'retrySync') return location.reload()
@@ -864,7 +865,6 @@ await db.start(() => {
   if (dialog.open && $('#sessions')) monitor()
 })
 setInterval(() => {
-  if (!busy) hub.receive().catch(() => msg('Kiểm tra yêu cầu trên máy này'))
   if (env.mcp)
     db.importInbox(updatePresence, busy).catch(() => msg('Đang chờ đồng bộ AI'))
 }, 1100)
