@@ -2,13 +2,64 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { EmptyResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { actions } from './src/actions.mjs'
 import { agents } from './src/workflow.mjs'
-import { waitForJobs } from './src/relay-client.mjs'
+import { checkConnection, report, waitForJobs } from './src/relay-client.mjs'
 import { scoped, status, enqueue, write } from './src/relay-client.mjs'
 import { version } from './package.json'
 const [, , snapshot, pinned] = process.argv
 const server = new McpServer({ name: 'buildrelay', version })
+const client = { peer: randomUUID(), transport: 'MCP', agent: 'MCP' }
+let timer, pending, bound
+function signal(closed = false, current) {
+  if (client.closed) return
+  try {
+    const scope = current || scoped(snapshot, pinned)
+    if (!scope.connectionKey || (bound && scope.id !== bound)) return
+    bound = scope.id
+    // Keep at most one automatic heartbeat queued when the desktop is closed.
+    if (!closed && pending && existsSync(pending + '.json')) return
+    pending = report(snapshot, scope, { ...client, closed })
+  } catch {}
+}
+server.server.oninitialized = () => {
+  if (timer) return
+  const name = server.server.getClientVersion()?.name || 'MCP'
+  client.agent = /codex/i.test(name)
+    ? 'Codex'
+    : /claude[ _-]?code/i.test(name)
+      ? 'Claude Code'
+      : /claude/i.test(name)
+        ? 'Claude Desktop'
+        : /antigravity/i.test(name)
+          ? 'Antigravity'
+          : name
+              .replace(/[^a-zA-Z0-9 ._+-]/g, '')
+              .trim()
+              .slice(0, 48) || 'MCP'
+  signal()
+  timer = setInterval(async () => {
+    try {
+      // Only a client response is evidence. A running bridge alone is not.
+      await server.server.request({ method: 'ping' }, EmptyResultSchema, {
+        timeout: 5000,
+      })
+      signal()
+    } catch {}
+  }, 15000)
+  timer.unref()
+}
+function disconnect() {
+  if (!timer || client.closed) return
+  clearInterval(timer)
+  signal(true)
+  client.closed = true
+}
+server.server.onclose = disconnect
+process.stdin.once('end', disconnect)
+process.once('exit', disconnect)
 const result = (value) => ({
   content: [{ type: 'text', text: JSON.stringify(value) }],
 })
@@ -27,12 +78,15 @@ function failure(error) {
 }
 function read(query) {
   try {
-    const { source, syncedAt, id, items, grant } = scoped(snapshot, pinned)
+    const scope = scoped(snapshot, pinned)
+    const { source, syncedAt, id, items, grant } = scope
+    const data = query(items, id)
+    signal(false, scope)
     return result({
       source,
       syncedAt,
       writable: !!grant,
-      result: query(items, id),
+      result: data,
     })
   } catch (error) {
     return failure(error)
@@ -51,7 +105,9 @@ for (const [action, config] of Object.entries(actions)) {
     },
     async (args) => {
       try {
-        return result(await write(snapshot, pinned, action, args))
+        const saved = await write(snapshot, pinned, action, args)
+        signal()
+        return result(saved)
       } catch (error) {
         return failure(error)
       }
@@ -63,6 +119,30 @@ const annotations = {
   destructiveHint: false,
   openWorldHint: false,
 }
+server.registerTool(
+  'check_connection',
+  {
+    description:
+      'Confirm a live round trip to the desktop for this shared project, including read-only access.',
+    annotations,
+    inputSchema: {
+      projectId: z.string().uuid(),
+      agent: z.enum(agents).optional(),
+    },
+  },
+  async ({ projectId, agent }) => {
+    try {
+      const info = await checkConnection(snapshot, pinned, projectId, {
+        ...client,
+        agent: agent || client.agent,
+      })
+      client.agent = info.agent
+      return result(info)
+    } catch (error) {
+      return failure(error)
+    }
+  },
+)
 server.registerTool(
   'list_projects',
   {
@@ -152,7 +232,9 @@ server.registerTool(
   },
   async (args) => {
     try {
-      return result(await waitForJobs(snapshot, pinned, args))
+      const jobs = await waitForJobs(snapshot, pinned, args)
+      signal()
+      return result(jobs)
     } catch (error) {
       return failure(error)
     }

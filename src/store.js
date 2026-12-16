@@ -225,11 +225,18 @@ function executeCommand(event) {
   return request
 }
 let importing = false
-export async function importInbox() {
-  if (importing || !rows.length) return
+export async function importInbox(onConnections, busy = false) {
+  if (!rows.length) return
+  // A pending Firestore write or open file picker must not block local pings.
+  if (importing || busy) {
+    onConnections?.((await relay.sessions(true)).connections)
+    return
+  }
   importing = true
   try {
-    for (const event of await relay.sessions()) {
+    const { events, connections } = await relay.sessions()
+    onConnections?.(connections)
+    for (const event of events) {
       if (event.type === 'command') {
         const result = await executeCommand(event).catch((error) => ({
           error: error.message.includes('409')

@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.1</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.2</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -105,23 +105,37 @@ Nếu trợ lý thiếu quyền cấu hình, mở **Cấu hình MCP thủ công*
 
 <table>
 <tr><td width="50%"><img src="docs/ai.png" alt="Chọn trợ lý và sao chép prompt"></td><td width="50%"><img src="docs/sessions.png" alt="Hai phiên báo cùng sửa một file"></td></tr>
-<tr><td><b>Kết nối AI</b> · Hai cần gạt riêng cho từng dự án.</td><td><b>Phiên AI</b> · Xem trợ lý, máy, việc đang làm và cảnh báo trùng việc.</td></tr>
+<tr><td><b>Kết nối AI</b> · Xem từng trợ lý và giờ phản hồi gần nhất.</td><td><b>Phiên AI</b> · Xem trợ lý, máy, việc đang làm và cảnh báo trùng việc.</td></tr>
 </table>
+
+### AI đã kết nối chưa?
+
+Từ **v0.7.2**, thanh bên hiển thị tín hiệu của dự án đang chọn, ngay trên dòng quyền truy cập. Mở **Kết nối AI** để xem tên trợ lý, MCP hoặc CLI và giờ nhận tín hiệu trên máy này. Sau khi nâng cấp, khởi động lại MCP và dán prompt mới để trợ lý kiểm tra kết nối.
+
+| Tín hiệu | Ý nghĩa |
+| --- | --- |
+| Chờ phản hồi | Đã cho phép truy cập. Chưa có trợ lý phản hồi. |
+| Đã kết nối | Một hoặc nhiều phiên MCP vừa phản hồi. BuildRelay kiểm tra mỗi 15 giây. |
+| Mất tín hiệu / Đã ngắt | Không nhận phản hồi trong 45 giây hoặc MCP đã đóng phiên. |
+| Đã gọi CLI | Một lệnh vừa chạy thành công. CLI thoát sau mỗi lệnh. |
+
+Tín hiệu được xử lý cục bộ và tự hết hạn. Tên do phần mềm kết nối cung cấp. Tắt chia sẻ, đổi tài khoản hoặc khởi động lại app sẽ xóa trạng thái cũ. Các lần kiểm tra không ghi Firestore. ChatGPT web chỉ nhận bản tóm tắt. Mở **Phiên AI** để xem các công việc trợ lý đã báo cáo.
 
 ### Ghi trực tiếp bằng MCP và CLI
 
 Từ **v0.7.1**, gạt **Kết nối AI** ngay trên thanh bên để bật hoặc tắt truy cập cho dự án đang chọn. Bấm vào tên mục để đổi quyền **Ghi và điều phối**. Với kết nối mới, quyền này bật sẵn.
 
-| Trạng thái trên thanh bên | AI được phép làm gì |
+| Quyền trên thanh bên | AI được phép làm gì |
 | --- | --- |
 | Tắt | Không thể truy cập dự án qua MCP hoặc CLI. |
 | Bật · Chỉ đọc | Xem dữ liệu và báo trạng thái phiên. |
 | Bật · Đọc và ghi | Thêm hoặc cập nhật dữ liệu, gửi yêu cầu, nhận việc đã duyệt và báo kết quả. |
 
-App ghi nhớ lựa chọn **Chỉ đọc** khi kết nối lại, kể cả với dự án đang chỉ đọc ở bản cũ. Tắt kết nối hoặc chuyển tài khoản sẽ thu hồi quyền truy cập. Trạng thái cho biết quyền của dự án trên máy này. Vào **Phiên AI** để xem trợ lý nào đã gửi tín hiệu. Việc duyệt yêu cầu, chạy Codex CLI và cấp quyền sửa mã nguồn vẫn tách riêng.
+App ghi nhớ lựa chọn **Chỉ đọc** khi kết nối lại, kể cả với dự án đang chỉ đọc ở bản cũ. Tắt kết nối hoặc chuyển tài khoản sẽ thu hồi quyền truy cập. Việc duyệt yêu cầu, chạy Codex CLI và cấp quyền sửa mã nguồn vẫn tách riêng.
 
 | MCP | CLI | Thao tác |
 | --- | --- | --- |
+| `check_connection` | `ping` | Xác nhận kết nối hai chiều với app đang mở, kể cả khi chỉ đọc |
 | `project_status` | `status` | Đọc build, công việc, ghi chú và phiên AI |
 | `record_build` | `build` | Ghi phiên bản, số build, trạng thái và nhánh của Android hoặc iOS |
 | `create_task` | `task` | Tạo công việc |
@@ -157,6 +171,7 @@ Mở BuildRelay để đồng bộ trạng thái. Các phiên chủ động gử
 <summary><strong>Các công cụ MCP và dữ liệu chia sẻ</strong></summary>
 
 - `list_projects` xác nhận dự án của kết nối. Cấu hình có ID cố định dùng ID đó. Kết nối cũ có thể nhận diện thư mục hiện tại nếu tìm được một dự án phù hợp.
+- `check_connection` nhận `projectId` và tùy chọn `agent`. CLI tương ứng là `--cli ping --project <UUID> --agent Codex`. Chỉ coi lần kiểm tra thành công khi nhận `connected: true` và đúng `projectId`. Phản hồi có thêm `agent`, `transport`, `writable` và `confirmedAt`. Nếu app đã đóng hoặc chưa phản hồi sau 8 giây, kiểm tra sẽ báo lỗi.
 - `project_status` nhận `projectId`, tùy chọn `platform` và `limit` từ 1 đến 50. Kết quả gồm build, công việc, ghi chú và phiên AI. Kiểm tra `syncedAt` để biết thời điểm cập nhật.
 - `session_update` gửi mã phiên, trợ lý, nền tảng, trạng thái, việc và các đường dẫn tương đối. BuildRelay xử lý cập nhật khi đang mở. AI có thể báo `working`, `waiting` hoặc `done`.
 - Tên nhánh, ghi chú, thông tin build và trạng thái phiên đã ghi có thể đồng bộ. Mã nguồn, APK, IPA và đường dẫn thư mục gốc nằm trên máy. Cấu hình MCP trong prompt chứa đường dẫn cục bộ tới ứng dụng và tệp trạng thái. Dùng **Xem prompt** để kiểm tra trước khi gửi.
@@ -171,6 +186,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.7.1/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.7.2/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

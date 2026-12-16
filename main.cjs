@@ -39,7 +39,9 @@ function save(name, value) {
 let win
 const settings = read('settings', { mode: 'local', folders: {}, mcp: false })
 const snapshot = data('shared')
-const forget = () => fs.rmSync(snapshot, { force: true })
+const connections = require('./presence.cjs').presence()
+const forget = () =>
+  connections.publish([], () => fs.rmSync(snapshot, { force: true }))
 
 const inbox = path.join(app.getPath('userData'), 'relay-inbox')
 const validId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)
@@ -172,13 +174,17 @@ function publish(payload, access) {
   const items = payload.items.filter((row) =>
     ids.has(row.type === 'project' ? row.id : row.project),
   )
-  save('shared', {
-    grants: access.grants,
-    items,
-    roots,
-    source: payload.source,
-    syncedAt: payload.syncedAt,
-  })
+  const visible = items.filter((i) => i.type === 'project').map((i) => i.id)
+  connections.publish(visible, (keys) =>
+    save('shared', {
+      connections: keys,
+      grants: access.grants,
+      items,
+      roots,
+      source: payload.source,
+      syncedAt: payload.syncedAt,
+    }),
+  )
 }
 const handlers = {
   armReceiver: receiver.arm,
@@ -305,8 +311,9 @@ const handlers = {
   publish(payload) {
     publish(payload, settings)
   },
-  sessions() {
-    if (!settings.mcp || !fs.existsSync(inbox)) return []
+  sessions(signalsOnly = false) {
+    if (!settings.mcp || !fs.existsSync(inbox))
+      return { events: [], connections: [] }
     const pending = []
     for (const file of fs.readdirSync(inbox)) {
       if (/^[a-f0-9-]{36}\.reply$/.test(file)) {
@@ -321,6 +328,27 @@ const handlers = {
       try {
         const event = JSON.parse(fs.readFileSync(path.join(inbox, file)))
         if (file !== event.eventId + '.json') continue
+        if (event.type === 'connection') {
+          const ok =
+            settings.shared.includes(event.project) && connections.accept(event)
+          if (event.confirm)
+            finishCommand(
+              event.eventId,
+              ok
+                ? {
+                    connected: true,
+                    projectId: event.project,
+                    agent: event.agent,
+                    transport: event.transport,
+                    writable: !!settings.grants[event.project],
+                    confirmedAt: new Date().toISOString(),
+                  }
+                : { error: 'Connection expired or project no longer shared' },
+            )
+          else handlers.ack(event.eventId)
+          continue
+        }
+        if (signalsOnly) continue
         if (event.type === 'command') {
           const age = Date.now() - event.reported
           if (
@@ -348,7 +376,10 @@ const handlers = {
         else handlers.ack(event.eventId)
       } catch {}
     }
-    return pending.sort((a, b) => a.reported - b.reported)
+    return {
+      events: pending.sort((a, b) => a.reported - b.reported),
+      connections: connections.list(),
+    }
   },
   ack(id, result) {
     if (validId(id) && result) return finishCommand(id, result)

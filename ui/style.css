@@ -670,6 +670,9 @@ output {
   display: block;
 }
 @media (max-width: 1170px) {
+  .aiNav.isOn .aiSettings svg:first-child {
+    display: none;
+  }
   aside {
     width: 190px;
     padding: 0 10px;
@@ -784,9 +787,86 @@ details pre {
   width: 13px;
   color: #8991a6;
 }
-.aiNav.isOn .aiSettings small,
-.aiNav.isOn .aiSettings svg:first-child {
-  color: #67dbb5;
+.aiNav.isOn:not(:has([data-state='online'])) {
+  background: #1b1e29;
+  border-color: #303646;
+}
+.aiLive,
+.signalRow {
+  --signal: #aabaff;
+  color: var(--signal);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.aiLive[data-state='online'],
+.signalRow[data-state='online'] {
+  --signal: #67e3be;
+}
+.aiLive[data-state='closed'],
+.signalRow[data-state='closed'] {
+  --signal: #adb5c7;
+}
+.aiLive[data-state='stale'],
+.signalRow[data-state='stale'] {
+  --signal: #efb16d;
+}
+.aiLive:before,
+.signalRow:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--signal);
+}
+.aiNav.isOn .aiSettings {
+  gap: 6px;
+  padding-left: 8px;
+}
+.aiNav.isOn .aiSettings svg:last-child {
+  display: none;
+}
+.aiSignals {
+  border: 1px solid #303646;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: #1c202b;
+  max-height: 130px;
+  overflow: auto;
+}
+.aiSignals:has([data-state='online']) {
+  background: #152724;
+  border-color: #21403a;
+}
+.signalRow {
+  gap: 9px;
+  font-size: 12px;
+  padding: 11px 0;
+}
+.signalRow + .signalRow {
+  border-top: 1px solid #ffffff12;
+}
+.signalRow strong {
+  font-weight: 550;
+  color: #e4e9f5;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.signalRow time {
+  font:
+    11px Mono,
+    monospace;
+  color: #afb6c7;
+}
+.signalRow span,
+.signalRow time {
+  flex-shrink: 0;
+}
+.signalRow small {
+  font-size: 11px;
 }
 button.aiSwitch {
   flex: none;

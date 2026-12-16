@@ -33,6 +33,7 @@ export function scoped(snapshot, pinned) {
     source,
     syncedAt,
     grants = {},
+    connections = {},
   } = JSON.parse(fs.readFileSync(snapshot, 'utf8'))
   const projects = items.filter((i) => i.type === 'project')
   const matched = new Set(
@@ -60,6 +61,7 @@ export function scoped(snapshot, pinned) {
     syncedAt,
     id,
     grant: grants[id],
+    connectionKey: connections[id],
     items: items.filter((i) => i.id === id || i.project === id),
   }
 }
@@ -101,6 +103,42 @@ export function enqueue(snapshot, entry) {
   return file
 }
 
+function signal(snapshot, scope, client, confirm) {
+  if (!scope.connectionKey) throw Error('Open and update BuildRelay first.')
+  return enqueue(snapshot, {
+    type: 'connection',
+    eventId: randomUUID(),
+    project: scope.id,
+    key: scope.connectionKey,
+    peer: client.peer || randomUUID(),
+    transport: client.transport,
+    agent: client.agent,
+    closed: !!client.closed,
+    reported: Date.now(),
+    confirm,
+  })
+}
+
+// Optional activity reports must never turn a completed operation into a failure.
+export function report(snapshot, scope, client) {
+  try {
+    return signal(snapshot, scope, client, false)
+  } catch {}
+}
+
+export async function checkConnection(snapshot, pinned, projectId, client) {
+  const scope = scoped(snapshot, pinned)
+  if (scope.id !== projectId) throw Error('Project mismatch')
+  const result = await reply(
+    signal(snapshot, scope, client, true),
+    8000,
+    'Connection unconfirmed. Open BuildRelay and check project sharing.',
+  )
+  if (result.connected !== true || result.projectId !== projectId)
+    throw Error(result.error || 'Connection rejected')
+  return result
+}
+
 export async function write(snapshot, pinned, action, input) {
   const args = validate(action, input)
   const { id, grant } = scoped(snapshot, pinned)
@@ -119,18 +157,24 @@ export async function write(snapshot, pinned, action, input) {
     input: args,
     reported: Date.now(),
   })
-  const deadline = Date.now() + 20000
+  const result = await reply(
+    file,
+    20000,
+    'Save unconfirmed. Open BuildRelay and check project_status before retrying.',
+  )
+  if (!result.saved) throw Error(result.error || 'Write rejected')
+  return result
+}
+
+async function reply(file, timeout, message) {
+  const deadline = Date.now() + timeout
   try {
     while (Date.now() < deadline) {
       await sleep(150)
       if (!fs.existsSync(file + '.reply')) continue
-      const result = JSON.parse(fs.readFileSync(file + '.reply', 'utf8'))
-      if (!result.saved) throw Error(result.error || 'Write rejected')
-      return result
+      return JSON.parse(fs.readFileSync(file + '.reply', 'utf8'))
     }
-    throw Error(
-      'Save unconfirmed. Open BuildRelay and check project_status before retrying.',
-    )
+    throw Error(message)
   } finally {
     fs.rmSync(file + '.json', { force: true })
     fs.rmSync(file + '.reply', { force: true })

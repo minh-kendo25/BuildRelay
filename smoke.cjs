@@ -79,6 +79,12 @@ module.exports = async (win, app) => {
   }
   assert.match(copied, /record_build/)
   assert.match(copied, /request_job/)
+  assert.match(copied, /check_connection/)
+  assert.match(copied, /--cli ping --project/)
+  assert.match(
+    await run('document.querySelector(".aiSignals").innerText'),
+    /Chờ AI phản hồi/,
+  )
   assert.equal(await switchState('dialog [data-act=toggle]'), 'true')
   await click('writes')
   assert.match(
@@ -113,6 +119,7 @@ module.exports = async (win, app) => {
   assert.match(prompts[0], /mcp_servers/)
   assert.match(prompts[4], /Check/)
   assert.doesNotMatch(prompts[4], /shared.json/)
+  assert.doesNotMatch(prompts[4], /check_connection|--cli ping/)
   const config = await run('window.relay.init()')
   assert.equal(config.mcp, true)
   if (config.mcpCommand) {
@@ -208,6 +215,12 @@ module.exports = async (win, app) => {
   await win.setContentSize(1000, 690)
   await wait(320)
   await screenshot('compact')
+  assert.equal(
+    await run(
+      'document.querySelector(".aiLive").scrollWidth > document.querySelector(".aiLive").clientWidth',
+    ),
+    false,
+  )
   assert.equal(
     await run(
       'document.querySelector("main").scrollWidth > document.querySelector("main").clientWidth',
@@ -352,7 +365,7 @@ module.exports = async (win, app) => {
   await click('mcp')
   await click('toggle')
   assert.ok(fs.existsSync(config.args[1]))
-  await require('./tests/commands.cjs')({ config, click, run })
+  await require('./tests/commands.cjs')({ config, click, run, screenshot })
   console.log(
     'Update prompt, Google callback, persisted session, logout and local project verified',
   )

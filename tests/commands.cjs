@@ -6,9 +6,19 @@ const {
 } = require('@modelcontextprotocol/sdk/client/stdio.js')
 const cli = require('../dist/cli.cjs')
 
-module.exports = async function exercise({ config, click, run }) {
+module.exports = async function exercise({ config, click, run, screenshot }) {
   const projectId = config.shared[0]
-  const client = new Client({ name: 'Test', version: '1.0.0' })
+  const client = new Client({ name: 'codex-cli', version: '1.0.0' })
+  const until = async (expression, retries = 40) => {
+    for (let i = 0; i < retries; i++) {
+      if (await run(expression)) return
+      await new Promise((done) => setTimeout(done, 100))
+    }
+    assert.fail(expression)
+  }
+  const signal = (state) =>
+    until(`document.querySelector(".aiLive")?.dataset.state === "${state}"`)
+  await signal('waiting')
   await client.connect(
     new StdioClientTransport({
       command: config.mcpCommand || config.command,
@@ -44,8 +54,43 @@ module.exports = async function exercise({ config, click, run }) {
       'project_status',
       'session_update',
       'list_projects',
+      'check_connection',
     ])
       assert.ok(tools.includes(tool))
+    await signal('online')
+    const panel = 'document.querySelector(".aiSignals").innerText'
+    assert.match(await run(panel), /Codex · MCP/)
+    assert.match(await run(panel), /Đã kết nối/)
+    assert.ok(
+      (await call('check_connection', { projectId: randomUUID() })).isError,
+    )
+    const peer = await value('check_connection', { agent: 'Codex' })
+    assert.equal(peer.connected, true)
+    assert.equal(peer.projectId, projectId)
+    assert.equal(peer.writable, true)
+    assert.equal(peer.transport, 'MCP')
+    assert.ok(Number.isFinite(Date.parse(peer.confirmedAt)))
+    assert.equal(peer.key, undefined)
+    await screenshot('ai')
+    // Revoke and restore while the same transport stays idle. No tool call
+    // or pending signal from before revocation may turn the badge green.
+    await click('toggle')
+    await click('toggle')
+    await signal('waiting')
+    await until(
+      'document.querySelector(".aiLive")?.dataset.state === "online"',
+      200,
+    )
+    console.log(
+      'A live MCP ping restored the idle client after re-enabling sharing',
+    )
+    const ack = await command('ping', '--agent', 'Claude Code')
+    assert.equal(ack.connected, true)
+    assert.equal(ack.transport, 'CLI')
+    assert.equal(ack.projectId, projectId)
+    assert.match(await run(panel), /Claude Code · CLI/)
+    assert.equal(await run('document.querySelectorAll(".signalRow").length'), 2)
+    await signal('online')
     assert.equal((await command('projects')).writable, true)
     assert.equal((await value('project_status', {})).writable, true)
     const request = await value('request_job', {
@@ -211,6 +256,7 @@ module.exports = async function exercise({ config, click, run }) {
       1,
     )
     await click('writes')
+    assert.equal((await value('check_connection', {})).writable, false)
     assert.equal((await command('projects')).writable, false)
     assert.ok((await call('record_build', build)).isError)
     assert.ok(
@@ -236,4 +282,21 @@ module.exports = async function exercise({ config, click, run }) {
   } finally {
     await client.close()
   }
+  await until(
+    'document.querySelector(".signalRow[data-state=closed]")?.innerText.includes("Codex")',
+  )
+  await command('status', '--agent', 'Antigravity')
+  await signal('cli')
+  assert.match(
+    await run('document.querySelector(".aiSignals").innerText'),
+    /Antigravity/,
+  )
+  await click('toggle')
+  assert.equal(await run('document.querySelector(".aiLive")'), null)
+  await assert.rejects(command('ping'), /enable sharing/)
+  await click('toggle')
+  await signal('waiting')
+  console.log(
+    'MCP automatic connection, confirmation, CLI, read-only and disconnect OK',
+  )
 }

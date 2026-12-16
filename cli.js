@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 import { agents } from './src/workflow.mjs'
-import { waitForJobs } from './src/relay-client.mjs'
+import { checkConnection, report, waitForJobs } from './src/relay-client.mjs'
 import { scoped, status, write } from './src/relay-client.mjs'
 
 const commands = {
@@ -17,7 +17,8 @@ const commands = {
 const help = [
   'BuildRelay --cli <command> --project <UUID> [options]',
   'projects     Show the selected shared project (can infer from cwd)',
-  'status       [--platform Android|iOS] [--limit 1..50]',
+  'ping         [--agent NAME] Confirm a live round trip to BuildRelay',
+  'status       [--platform Android|iOS] [--limit 1..50] [--agent NAME]',
   'handoff      --platform Android|iOS --os win32|darwin --agent NAME --title TEXT [--details TEXT] [--role work|inspect] [--reviewer NAME --tester NAME]',
   'inbox        --agent NAME [--platform Android|iOS] [--seconds 0..45]',
   'claim        --id JOB_UUID --revision N --agent NAME --session UUID',
@@ -65,6 +66,24 @@ export async function run(snapshot, argv) {
     options: Object.fromEntries(flags.map((k) => [k, { type: 'string' }])),
   })
   if (!project && cmd !== 'projects') throw Error('Provide --project UUID')
+  if (cmd === 'ping' || cmd === 'status') {
+    if (rest.agent !== undefined && !agents.includes(rest.agent))
+      throw Error(help)
+    if (cmd === 'ping') {
+      if (Object.keys(rest).some((key) => key !== 'agent')) throw Error(help)
+      return checkConnection(snapshot, project, project, {
+        transport: 'CLI',
+        agent: rest.agent || 'Terminal',
+      })
+    }
+  }
+  const client = {
+    transport: 'CLI',
+    agent:
+      ['status', 'inbox', 'claim', 'finish'].includes(cmd) && rest.agent
+        ? rest.agent
+        : 'Terminal',
+  }
   if (cmd === 'inbox') {
     const seconds = Number(rest.seconds ?? 0)
     if (
@@ -79,11 +98,14 @@ export async function run(snapshot, argv) {
       )
     )
       throw Error(help)
-    return waitForJobs(snapshot, project, {
+    const scope = scoped(snapshot, project)
+    const result = await waitForJobs(snapshot, project, {
       ...rest,
       projectId: project,
       seconds,
     })
+    report(snapshot, scope, client)
+    return result
   }
   if (!['status', 'projects'].includes(cmd) && !Object.hasOwn(commands, cmd))
     throw Error(help)
@@ -103,12 +125,16 @@ export async function run(snapshot, argv) {
         }[k] || k
       input[field] = k === 'revision' ? Number(v) : v
     }
-    return write(snapshot, project, commands[cmd], input)
+    const scope = scoped(snapshot, project)
+    const saved = await write(snapshot, project, commands[cmd], input)
+    report(snapshot, scope, client)
+    return saved
   }
-  const { source, syncedAt, id, items, grant } = scoped(snapshot, project)
+  const scope = scoped(snapshot, project)
+  const { source, syncedAt, id, items, grant } = scope
   if (
     Object.keys(rest).some(
-      (k) => cmd === 'projects' || !['limit', 'platform'].includes(k),
+      (k) => cmd === 'projects' || !['limit', 'platform', 'agent'].includes(k),
     )
   )
     throw Error(help)
@@ -120,6 +146,7 @@ export async function run(snapshot, argv) {
     (rest.platform !== undefined && !['Android', 'iOS'].includes(rest.platform))
   )
     throw Error(help)
+  report(snapshot, scope, client)
   return {
     source,
     syncedAt,

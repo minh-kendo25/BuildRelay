@@ -388,11 +388,72 @@ function aiSwitch(action, label, checked, hint, compact = false) {
   return `<button type="button" class="aiSwitch" role="switch" data-act="${esc(action)}" aria-label="${esc(label)}" aria-checked="${checked}" title="${esc(hint)}">
    ${compact ? '' : `<span>${checked ? 'Bật' : 'Tắt'}</span>`}<i class="switchTrack" aria-hidden="true"></i></button>`
 }
+let peers = []
+const signalNames = {
+  waiting: 'Chờ phản hồi',
+  online: 'Đã kết nối',
+  cli: 'Đã gọi CLI',
+  stale: 'Mất tín hiệu',
+  closed: 'Đã ngắt',
+}
+function projectSignals(id) {
+  const recent = peers.filter(
+    (p) => p.project === id && env.shared.includes(id),
+  )
+  const active = recent.filter((p) => p.state === 'online')
+  const state = active.length ? 'online' : recent[0]?.state || 'waiting'
+  const label =
+    signalNames[state] + (active.length > 1 ? ' · ' + active.length : '')
+  const groups = new Map()
+  for (const row of [
+    ...active,
+    ...recent.filter((p) => p.state !== 'online'),
+  ]) {
+    const key = row.agent + ' · ' + row.transport
+    const found = groups.get(key)
+    if (!found) groups.set(key, { ...row, count: 1 })
+    else if (row.state === 'online') found.count++
+  }
+  const detail = [...groups]
+    .map(([name, row]) => {
+      const stamp = new Date(row.reported).toLocaleTimeString('vi-VN', {
+        hour12: false,
+      })
+      const title = name + (row.count > 1 ? ' × ' + row.count : '')
+      return `<div class="signalRow" data-state="${row.state}">
+      <strong title="${esc(title)}">${esc(title)}</strong>
+      <span>${row.state === 'cli' ? 'Đã phản hồi' : signalNames[row.state]}</span>
+      <time title="Tín hiệu gần nhất">${esc(stamp)}</time></div>`
+    })
+    .join('')
+  return {
+    state,
+    label,
+    detail:
+      detail ||
+      '<div class="signalRow" data-state="waiting"><strong>Chờ AI phản hồi</strong><small>Dán prompt vào trợ lý trên máy này</small></div>',
+  }
+}
+function updatePresence(next) {
+  peers = next
+  const badge = $('.aiLive')
+  if (badge && project) {
+    const { state, label } = projectSignals(project.id)
+    if (badge.textContent !== label) badge.textContent = label
+    badge.dataset.state = state
+  }
+  const panel = dialog.open && $('.aiSignals')
+  if (panel && pinnedProject) {
+    const { detail } = projectSignals(pinnedProject.id)
+    if (panel.innerHTML !== detail) panel.innerHTML = detail
+  }
+}
 function aiNav(p) {
   if (!p) return btn('mcp', 'Plug', 'Kết nối AI')
   const enabled = env.shared.includes(p.id)
   const write = env.writable.includes(p.id)
   const status = !enabled ? 'Tắt' : write ? 'Bật · Đọc và ghi' : 'Bật · Chỉ đọc'
+  const signal = projectSignals(p.id)
   const hint =
     (enabled
       ? 'Tắt kết nối'
@@ -403,7 +464,7 @@ function aiNav(p) {
     p.name
   return `<div class="aiNav ${enabled ? 'isOn' : ''}">
     <button type="button" class="aiSettings" data-act="mcp" title="${esc('Cấu hình AI · ' + p.name)}">
-      ${icon('Plug')}<span>Kết nối AI<small>${status}</small></span>${icon('ChevronRight')}
+      ${icon('Plug')}<span>Kết nối AI${enabled ? `<small role="status" class="aiLive" data-state="${signal.state}">${signal.label}</small>` : ''}<small>${status}</small></span>${icon('ChevronRight')}
     </button>
     ${aiSwitch('quickAI:' + p.id, 'Kết nối AI · ' + p.name, enabled, hint, true)}
   </div>`
@@ -436,11 +497,13 @@ function mcp() {
       <div class="aiSetting">${icon('Pencil')}<div><b>Ghi và điều phối</b><small>${!enabled ? 'Áp dụng khi bật kết nối' : writing ? 'Cập nhật dữ liệu, giao và nhận việc' : 'Chỉ đọc và báo trạng thái phiên'}</small></div>
       ${aiSwitch('writes', 'Ghi và điều phối', writing, writing ? 'Chuyển sang chỉ đọc' : 'Cho phép AI ghi và điều phối')}</div>
     </div>
+    ${enabled && !web ? `<div role="status" aria-label="Tín hiệu trên máy này" class="aiSignals">${projectSignals(id).detail}</div>` : ''}
     <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
     ${web ? '<small>ChatGPT web nhận bản tóm tắt. Các cần gạt chỉ áp dụng cho MCP và CLI.</small>' : ''}
     ${btn('prompt', 'Copy', promptAction, 'primary')}
     <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>
     ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
+    ${enabled ? '<details><summary>Cách kiểm tra kết nối</summary><p>Mở lại MCP sau khi cập nhật. BuildRelay kiểm tra phản hồi mỗi 15 giây và báo mất tín hiệu sau 45 giây. CLI chỉ ghi nhận lần gọi thành công. Giờ hiển thị theo máy này. Tên do trợ lý cung cấp. Để xem việc đang làm, mở Phiên AI.</p></details>' : ''}
     ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
     <details><summary>Phạm vi quyền</summary><p>Áp dụng cho các trợ lý dùng MCP hoặc CLI của dự án này. AI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. Bạn duyệt yêu cầu trước khi AI nhận việc. Quyền này không cho phép xóa dữ liệu hay tự chạy lệnh trên máy.</p></details>`,
   )
@@ -451,6 +514,7 @@ async function changeAI(id, writing = false) {
     ? await relay.allowWrites(id, env.readOnly.includes(id), db.snapshot())
     : await relay.mcp(id, !env.shared.includes(id), db.snapshot())
   Object.assign(env, result)
+  if (!writing) peers = peers.filter((peer) => peer.project !== id)
   draw()
   return true
 }
@@ -801,7 +865,8 @@ await db.start(() => {
 })
 setInterval(() => {
   if (!busy) hub.receive().catch(() => msg('Kiểm tra yêu cầu trên máy này'))
-  if (!busy && env.mcp) db.importInbox().catch(() => msg('Đang chờ đồng bộ AI'))
+  if (env.mcp)
+    db.importInbox(updatePresence, busy).catch(() => msg('Đang chờ đồng bộ AI'))
 }, 1100)
 setInterval(() => {
   if (!dialog.open) draw()
