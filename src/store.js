@@ -308,17 +308,38 @@ async function commit(input) {
     }
     const ref = doc(group, item.id)
     await runTransaction(db, async (tx) => {
-      if (item.type === 'job') {
+      if (
+        [
+          'job',
+          'pipeline',
+          'chat',
+          'ability',
+          'wire',
+          'pushsub',
+          'pushkey',
+        ].includes(item.type)
+      ) {
         const project = decode(await tx.get(doc(group, item.project)))
         if (!project || project.deleted || project.type !== 'project')
           throw Error('409')
       }
       const old = await tx.get(ref)
-      if (item.type === 'job' && old.exists()) {
+      if (
+        [
+          'job',
+          'pipeline',
+          'chat',
+          'ability',
+          'wire',
+          'pushsub',
+          'pushkey',
+        ].includes(item.type) &&
+        old.exists()
+      ) {
         const before = decode(old)
         if (
           before.deleted ||
-          before.type !== 'job' ||
+          before.type !== item.type ||
           before.project !== item.project
         )
           throw Error('409')

@@ -52,13 +52,25 @@ http
           'job',
           'feature',
           'memory',
+          'chat',
+          'pipeline',
+          'ability',
+          'wire',
         ].includes(item.type)
       )
         return send(400)
       if (item.revision !== (items[item.id]?.revision || 0) + 1)
         return send(409)
       if (
-        ['job', 'memory', 'feature'].includes(item.type) &&
+        [
+          'job',
+          'memory',
+          'feature',
+          'chat',
+          'pipeline',
+          'ability',
+          'wire',
+        ].includes(item.type) &&
         (items[item.project]?.type !== 'project' || items[item.project].deleted)
       )
         return send(409)

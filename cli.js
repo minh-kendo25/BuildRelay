@@ -1,9 +1,16 @@
 import { parseArgs } from 'node:util'
 import { agents } from './src/workflow.mjs'
-import { checkConnection, report, waitForJobs } from './src/relay-client.mjs'
+import {
+  checkConnection,
+  report,
+  waitForJobs,
+  waitChat,
+} from './src/relay-client.mjs'
 import { scoped, status, write } from './src/relay-client.mjs'
 
 const commands = {
+  'chat-claim': 'claim_chat',
+  reply: 'reply_chat',
   handoff: 'request_job',
   claim: 'claim_job',
   finish: 'finish_job',
@@ -20,6 +27,9 @@ const help = [
   'ping         [--agent NAME] Confirm a live round trip to BuildRelay',
   'status       [--platform Android|iOS] [--limit 1..50] [--agent NAME]',
   'handoff      --platform Android|iOS --os win32|darwin --agent NAME --title TEXT [--details TEXT] [--role work|inspect] [--reviewer NAME --tester NAME]',
+  'messages     --agent NAME --platform Android|iOS [--seconds 0..45]',
+  'chat-claim   --agent NAME --platform Android|iOS --id UUID --session UUID --revision N',
+  'reply        same as chat-claim plus --answer TEXT. reply and finish accept --input N --output N [--usd N]',
   'inbox        --agent NAME [--platform Android|iOS] [--seconds 0..45]',
   'claim        --id JOB_UUID --revision N --agent NAME --session UUID',
   'finish       --id JOB_UUID --revision N --agent NAME --session UUID --status done|failed --result TEXT',
@@ -58,6 +68,10 @@ export async function run(snapshot, argv) {
     'evidence',
     'result',
     'seconds',
+    'answer',
+    'input',
+    'output',
+    'usd',
   ]
   const {
     values: { project, ...rest },
@@ -80,11 +94,19 @@ export async function run(snapshot, argv) {
   const client = {
     transport: 'CLI',
     agent:
-      ['status', 'inbox', 'claim', 'finish'].includes(cmd) && rest.agent
+      [
+        'status',
+        'inbox',
+        'messages',
+        'chat-claim',
+        'reply',
+        'claim',
+        'finish',
+      ].includes(cmd) && rest.agent
         ? rest.agent
         : 'Terminal',
   }
-  if (cmd === 'inbox') {
+  if (cmd === 'inbox' || cmd === 'messages') {
     const seconds = Number(rest.seconds ?? 0)
     if (
       !agents.includes(rest.agent) ||
@@ -99,11 +121,15 @@ export async function run(snapshot, argv) {
     )
       throw Error(help)
     const scope = scoped(snapshot, project)
-    const result = await waitForJobs(snapshot, project, {
-      ...rest,
-      projectId: project,
-      seconds,
-    })
+    const result = await (cmd === 'messages' ? waitChat : waitForJobs)(
+      snapshot,
+      project,
+      {
+        ...rest,
+        projectId: project,
+        seconds,
+      },
+    )
     report(snapshot, scope, client)
     return result
   }
@@ -112,12 +138,17 @@ export async function run(snapshot, argv) {
   if (Object.hasOwn(commands, cmd)) {
     const input = { projectId: project }
     for (const [k, v] of Object.entries(rest)) {
+      if (['input', 'output', 'usd'].includes(k)) {
+        ;(input.usage ??= {})[k] = v.trim() ? Number(v) : NaN
+        continue
+      }
       const field =
         {
           number: 'buildNumber',
           session: 'sessionId',
-          id:
-            cmd === 'feature'
+          id: ['chat-claim', 'reply'].includes(cmd)
+            ? 'messageId'
+            : cmd === 'feature'
               ? 'featureId'
               : cmd === 'task-update'
                 ? 'taskId'

@@ -47,6 +47,9 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
   try {
     const tools = (await client.listTools()).tools.map((t) => t.name)
     for (const tool of [
+      'wait_for_chat',
+      'claim_chat',
+      'reply_chat',
       'record_build',
       'create_task',
       'add_note',
@@ -93,6 +96,54 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
     await signal('online')
     assert.equal((await command('projects')).writable, true)
     assert.equal((await value('project_status', {})).writable, true)
+    const target = { agent: 'Codex', platform: 'Android' }
+    const message = (await value('wait_for_chat', target)).next
+    assert.equal(message.text, 'Kiểm tra phiên')
+    assert.equal(
+      (await value('wait_for_chat', { ...target, platform: 'iOS' })).next,
+      null,
+    )
+    assert.equal(
+      (await command('messages', '--agent', 'Codex', '--platform', 'Android'))
+        .next.messageId,
+      message.messageId,
+    )
+    const claimArgs = {
+      ...target,
+      sessionId: randomUUID(),
+      messageId: message.messageId,
+      revision: message.revision,
+    }
+    const receipt = await value('claim_chat', claimArgs)
+    assert.equal(receipt.saved, true)
+    const reply = await command(
+      'reply',
+      '--id',
+      message.messageId,
+      '--revision',
+      String(receipt.revision),
+      '--session',
+      claimArgs.sessionId,
+      '--agent',
+      'Codex',
+      '--platform',
+      'Android',
+      '--answer',
+      'Xong',
+      '--input',
+      '42',
+      '--output',
+      '9',
+    )
+    assert.ok(reply.saved)
+    assert.equal((await value('wait_for_chat', target)).next, null)
+    const chatReply = await run(
+      'relay.init().then(c=>c.local.find(r=>r.type==="chat"))',
+    )
+    assert.equal(chatReply.answer, 'Xong')
+    assert.equal(chatReply.usage.input, 42)
+    assert.equal(chatReply.usage.usd, undefined)
+    console.log('MCP chat + CLI reply and reported tokens OK')
     const request = await value('request_job', {
       platform: 'Android',
       os: process.platform,
@@ -258,6 +309,7 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
     await click('writes')
     assert.equal((await value('check_connection', {})).writable, false)
     assert.equal((await command('projects')).writable, false)
+    assert.ok((await call('wait_for_chat', target)).isError)
     assert.ok((await call('record_build', build)).isError)
     assert.ok(
       (

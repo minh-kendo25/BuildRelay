@@ -1,3 +1,4 @@
+import { chatAction, workers } from './studio-model.mjs'
 import { z } from 'zod'
 import {
   agents,
@@ -25,7 +26,33 @@ const agent = z.enum(agents)
 const revision = z.number().int().positive()
 const worker = { projectId: id, jobId: id, revision, agent, sessionId: id }
 
+const usage = z
+  .object({
+    input: z.number().int().min(0).max(1e10),
+    output: z.number().int().min(0).max(1e10),
+    usd: z.number().min(0).max(1e6).optional(),
+  })
+  .strict()
+  .optional()
+const chat = {
+  projectId: id,
+  messageId: id,
+  revision,
+  agent: z.enum(workers),
+  sessionId: id,
+  platform: side,
+}
 export const actions = {
+  claim_chat: {
+    description:
+      'Reserve a waiting message on this machine. Generate a UUID sessionId. Wait for saved=true.',
+    inputSchema: chat,
+  },
+  reply_chat: {
+    description:
+      'Reply to a claimed message using the saved revision and same session. Report usage only if measured for this turn. No secrets.',
+    inputSchema: { ...chat, answer: text(2600), usage },
+  },
   request_job: {
     description:
       'Queue a project handoff for user approval. OS win32 or darwin. Specify both reviewer and tester to run three stages.',
@@ -53,6 +80,7 @@ export const actions = {
       ...worker,
       status: z.enum(['done', 'failed']),
       result: text(900),
+      usage,
     },
   },
   add_memory: {
@@ -132,6 +160,15 @@ export function prepare(rows, project, action, input, eventId, os) {
     throw Error('Project mismatch')
   const scoped = (type) =>
     rows.filter((r) => r.project === project && r.type === type && !r.deleted)
+  if (action === 'claim_chat' || action === 'reply_chat')
+    return {
+      item: chatAction(
+        scoped('chat').find((r) => r.id === data.messageId),
+        os,
+        action,
+        data,
+      ),
+    }
   if (action === 'claim_job' || action === 'finish_job') {
     const job = scoped('job').find((j) => j.id === data.jobId)
     const op =

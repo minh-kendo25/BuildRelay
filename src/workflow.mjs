@@ -83,7 +83,7 @@ export function makeJob({
 export function transition(
   job,
   action,
-  { os, agent, sessionId, revision, result, now = Date.now() } = {},
+  { os, agent, sessionId, revision, result, usage, now = Date.now() } = {},
 ) {
   if (
     job?.type !== 'job' ||
@@ -119,7 +119,11 @@ export function transition(
       result?.trim() &&
       result.length <= 900
     ) {
-      Object.assign(step, { result: result.trim(), ended: now })
+      Object.assign(step, {
+        result: result.trim(),
+        ended: now,
+        ...(usage ? { usage } : {}),
+      })
       if (action === 'fail') next.state = 'failed'
       else if (job.index + 1 === job.steps.length) next.state = 'done'
       else {

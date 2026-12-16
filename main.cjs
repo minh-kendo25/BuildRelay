@@ -15,7 +15,7 @@ const { promisify } = require('node:util')
 const google = require('./sync.cjs')
 const updates = require('./updates.cjs')
 const { accessState, changeAccess } = require('./access.cjs')
-let loginId, available, checking
+let loginId, available, checking, staged, downloading
 function finishLogin(id, success) {
   if (!id || loginId !== id) return
   google.finish(id, success)
@@ -38,6 +38,9 @@ function save(name, value) {
 }
 let win
 const settings = read('settings', { mode: 'local', folders: {}, mcp: false })
+const builder = require('./builder.cjs').createBuilder(dialog, settings)
+const pushes = require('./dist/push.cjs').sender(safeStorage, read, save)
+let cloudUser
 const snapshot = data('shared')
 const connections = require('./presence.cjs').presence()
 const forget = () =>
@@ -165,8 +168,11 @@ function publish(payload, access) {
     const [scope, id] = JSON.parse(key)
     if (scope === payload.scope && ids.has(id)) roots.push({ id, folder })
   }
-  const items = payload.items.filter((row) =>
-    ids.has(row.type === 'project' ? row.id : row.project),
+  const items = payload.items.filter(
+    (row) =>
+      !['pipeline', 'pushkey', 'pushsub', 'wire', 'ability'].includes(
+        row.type,
+      ) && ids.has(row.type === 'project' ? row.id : row.project),
   )
   const visible = items.filter((i) => i.type === 'project').map((i) => i.id)
   connections.publish(visible, (keys) =>
@@ -181,9 +187,25 @@ function publish(payload, access) {
   )
 }
 const handlers = {
+  allowRun: builder.arm,
+  startRun: builder.start,
+  runStatus: builder.status,
+  stopRun: builder.stop,
+  forgetRun: builder.forget,
+  pushKey(uid, enable) {
+    if (settings.mode !== 'cloud' || uid !== cloudUser || !uid)
+      throw Error('Sign in first')
+    return pushes.key(uid, enable)
+  },
+  sendPush(uid, ...args) {
+    if (settings.mode !== 'cloud' || uid !== cloudUser || !uid)
+      throw Error('Sign in first')
+    return pushes.send(uid, ...args)
+  },
   init() {
     return {
       version: app.getVersion(),
+      autoUpdate: !!settings.autoUpdate,
       mode: settings.mode,
       config,
       mac: process.platform === 'darwin',
@@ -209,6 +231,8 @@ const handlers = {
     settings.mcp = false
     settings.shared = []
     settings.grants = {}
+    builder.reset()
+    cloudUser = undefined
     settings.mode = mode
     save('settings', settings)
     // Only the main process reloads the trusted application after a mode change.
@@ -263,6 +287,7 @@ const handlers = {
   },
   cloudReady(uid) {
     if (settings.mode !== 'cloud') throw Error('Invalid mode')
+    cloudUser = uid
     finishLogin(loginId, true)
     // Also handles upgrades with an already signed-in Google account.
     return linkProjects(uid)
@@ -285,6 +310,35 @@ const handlers = {
     const result = await checking
     if (result.version) available = result
     return result
+  },
+  autoUpdate(enabled) {
+    settings.autoUpdate = enabled === true
+    if (!enabled) staged = null
+    save('settings', settings)
+  },
+  async stageUpdate(version) {
+    if (
+      !app.isPackaged ||
+      !settings.autoUpdate ||
+      !available?.ready ||
+      available.version !== version ||
+      downloading
+    )
+      return false
+    const release = available
+    try {
+      downloading = true
+      const result = await updates.stage(app.getPath('userData'), release)
+      if (!settings.autoUpdate || available?.version !== version) return false
+      if (process.platform === 'darwin')
+        return !(await shell.openPath(result.file))
+      staged = result
+      return true
+    } catch {
+      return false
+    } finally {
+      downloading = false
+    }
   },
   async openUpdate(version) {
     if (!available || available.version !== version)
@@ -467,7 +521,10 @@ else {
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
+    win.webContents.on('render-process-gone', () => builder.reset())
+    win.webContents.on('did-start-loading', () => builder.reset())
     win.on('closed', () => {
+      builder.reset()
       finishLogin(loginId, false)
     })
     await win.loadFile('ui/index.html')
@@ -476,6 +533,9 @@ else {
         console.error(e)
         app.exit(1)
       })
+  })
+  app.once('will-quit', () => {
+    if (app.isPackaged && settings.autoUpdate) updates.onQuit(staged)
   })
   app.on('window-all-closed', () => app.quit())
 }

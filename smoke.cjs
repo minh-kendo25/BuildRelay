@@ -261,6 +261,33 @@ module.exports = async (win, app) => {
   await wait(200)
   assert.ok(await run('document.querySelector(".phoneQr")?.naturalWidth'))
   await click('cancel')
+  await click('nav:studio')
+  await wait(3600)
+  win.webContents.invalidate()
+  await wait(950)
+  await screenshot('studio')
+  await require('./tests/rtc.cjs')(run)
+  assert.ok(await run("!!document.querySelector('#st-input')"))
+  await run(
+    "let draft=document.querySelector('#st-input');draft.value='Kiểm tra phiên';draft.dispatchEvent(new Event('input'));true",
+  )
+  await click('studio:agent:Claude Code')
+  assert.equal(await run("document.querySelector('#st-input').value"), '')
+  await click('studio:agent:Codex')
+  assert.equal(
+    await run("document.querySelector('#st-input').value"),
+    'Kiểm tra phiên',
+  )
+  await click('studio:send')
+  assert.match(await run('document.body.innerText'), /Đang chờ phiên AI/)
+  await click('studio:tab:skills')
+  await click('studio:save')
+  await click('studio:tab:stats')
+  assert.match(await run('document.body.innerText'), /Đầu vào/)
+  await click('studio:tab:build')
+  await click('studio:allow')
+  await click('cancel')
+  await click('studio:tab:push')
   await click('nav:home')
   await win.reload()
   await wait(1500)

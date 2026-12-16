@@ -1,3 +1,4 @@
+import { studioPage } from './studio'
 import { control } from './control'
 import { clients, connection, promptFor, cliFor } from './prompts'
 import * as db from './store'
@@ -114,6 +115,7 @@ const btn = (action, ico, text = '', cls = '', title = '') =>
   `<button type="button" data-act="${esc(action)}" class="${cls}" title="${esc(title || text)}">${ico ? icon(ico) : ''}${esc(text)}</button>`
 const nav = {
   hub: ['Radio', 'Điều phối AI'],
+  studio: ['Command', 'Trạm AI'],
   home: ['LayoutGrid', 'Tổng quan'],
   task: ['ListChecks', 'Công việc'],
   build: ['Layers3', 'Lịch sử build'],
@@ -234,6 +236,7 @@ function welcome() {
 }
 
 function draw() {
+  const restore = studio.remember()
   const all = db.rows
   projects = all.filter((i) => i.type === 'project')
   project = projects.find((i) => i.id === selected) || projects[0]
@@ -282,6 +285,7 @@ function draw() {
   ${btn('new:note', 'NotebookPen', 'Ghi chú', 'end outline')}${btn('new:' + (page === 'home' ? 'task' : page), 'Plus', 'Thêm ' + names[page === 'home' ? 'task' : page], 'primary')}</div>${content}`
     : welcome()
   if (page === 'hub' && project) $('main').innerHTML = hub.render(project)
+  if (page === 'studio' && project) studio.render(project, restore)
   createIcons({ icons })
 }
 
@@ -518,6 +522,20 @@ async function changeAI(id, writing = false) {
   draw()
   return true
 }
+const studio = studioPage({
+  btn,
+  icon,
+  esc,
+  time,
+  modal,
+  dialog,
+  field,
+  select,
+  draw,
+  msg,
+  selected: () => project,
+  act,
+})
 const hub = control({
   btn,
   icon,
@@ -665,6 +683,17 @@ async function checkUpdates(manual = false) {
   const result = await relay.checkUpdates()
   if (manual && !line?.isConnected) return
   if (result.version) {
+    if (env.autoUpdate && result.ready) {
+      if (line) line.textContent = 'Đang tải và kiểm tra SHA-256…'
+      if (await relay.stageUpdate(result.version)) {
+        const info = env.mac
+          ? 'Đã tải bản mới. Kéo BuildRelay vào Applications.'
+          : 'Đã xác minh v' + result.version + ' · Tự cài khi thoát.'
+        if (line) line.textContent = info
+        msg(info)
+        return
+      }
+    }
     if (
       !manual &&
       Number(localStorage.getItem('later:' + result.version)) > Date.now()
@@ -694,6 +723,7 @@ dialog.addEventListener('close', () => {
 
 async function act(action) {
   const [cmd, id] = action.split(':')
+  if (cmd === 'studio') return studio.handle(action)
   if (cmd === 'hub') return hub.handle(action)
   const item = [...projects, ...list].find((i) => i.id === id)
   if (['close', 'min', 'max'].includes(cmd)) return relay.window(cmd)
@@ -767,7 +797,7 @@ async function act(action) {
     ${env.mode === 'cloud' && db.status !== 'Đã đồng bộ' ? btn('retrySync', 'RefreshCw', 'Thử đồng bộ lại', 'outline') : ''}
     ${modes()}
     <details><summary>Chi phí và hạn mức</summary><p>BuildRelay dùng miễn phí. Khi Firestore báo hết hạn mức, ứng dụng tạm dừng đồng bộ. Dữ liệu cục bộ vẫn dùng được. Ứng dụng không tự thuê máy, mua thêm dung lượng hoặc gọi mô hình AI.</p><p>Trợ lý bên ngoài và máy chủ riêng có chính sách giá riêng. Bạn có thể nhập kết quả trực tiếp khi không muốn dùng AI.</p></details>
-    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi dự án trên máy tự đồng bộ vào tài khoản Google đầu tiên. Đổi tài khoản sẽ không chuyển dự án đã liên kết. Đăng xuất để xem bản cục bộ. Mã nguồn và thư mục Android, iOS vẫn ở riêng trên từng máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
+    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi dự án trên máy tự đồng bộ vào tài khoản Google đầu tiên. Đổi tài khoản sẽ không chuyển dự án đã liên kết. Đăng xuất để xem bản cục bộ. Mã nguồn và thư mục Android, iOS vẫn ở riêng trên từng máy.</p></details>${btn('mcp', 'Plug', 'Kết nối AI')}<label class="flex"><input id="autoUpdate" type="checkbox" ${env.autoUpdate ? 'checked' : ''}>${env.mac ? 'Tự tải và mở bộ cài DMG' : 'Tự tải và cài khi thoát'} · GitHub</label>${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
     )
   if (cmd === 'retrySync') return location.reload()
   if (cmd === 'login') beginLogin()
@@ -838,6 +868,16 @@ document.addEventListener('click', (event) => {
 document.addEventListener('change', (event) => {
   if (event.target.name === 'relayProject' && !event.target.closest('dialog'))
     hub.filter(event.target.value)
+  if (event.target.id === 'autoUpdate') {
+    const enabled = event.target.checked
+    relay
+      .autoUpdate(enabled)
+      .then(() => {
+        env.autoUpdate = enabled
+        msg(enabled ? 'Đã bật cập nhật tự động' : 'Đã tắt cập nhật tự động')
+      })
+      .catch(() => msg('Không lưu được tùy chọn'))
+  }
   if (event.target.name === 'client') {
     client = event.target.value
     mcp()
@@ -862,8 +902,10 @@ setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {
   draw()
   hub.refresh()
+  studio.refresh()
   if (dialog.open && $('#sessions')) monitor()
 })
+setInterval(studio.tick, 1100)
 setInterval(() => {
   if (env.mcp)
     db.importInbox(updatePresence, busy).catch(() => msg('Đang chờ đồng bộ AI'))

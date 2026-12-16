@@ -133,3 +133,9 @@ article .line small {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+nav {
+  flex-wrap: wrap;
+}
+article {
+  overflow-wrap: anywhere;
+}

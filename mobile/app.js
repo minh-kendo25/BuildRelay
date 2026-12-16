@@ -1,3 +1,5 @@
+import { enablePhone } from './phone'
+import { doc, runTransaction } from 'firebase/firestore'
 import config from '../firebase-config.json'
 import { initializeApp } from 'firebase/app'
 import {
@@ -60,7 +62,7 @@ function draw() {
         list.filter((r) => r.type === 'job' && r.state === 'pending').length
   }
   const feed = list
-    .filter((r) => r.type === tab)
+    .filter((r) => r.type === tab || (tab === 'build' && r.type === 'pipeline'))
     .sort(
       (a, b) => Number(b.state === 'pending') - Number(a.state === 'pending'),
     )
@@ -89,26 +91,65 @@ $('#login').onclick = async () => {
     $('#login').disabled = false
   }
 }
-$('#logout').onclick = () =>
-  signOut(auth).catch(() => error('Không đăng xuất được.'))
-if ('Notification' in window) {
-  const button = $('#notify')
-  button.hidden = false
-  const update = () =>
-    (button.textContent =
-      sessionStorage.alerts === 'yes' ? 'Tắt báo tin' : 'Bật báo tin')
-  update()
-  button.onclick = async () => {
-    if (sessionStorage.alerts === 'yes') sessionStorage.removeItem('alerts')
-    else if ((await Notification.requestPermission()) === 'granted') {
-      sessionStorage.alerts = 'yes'
-      notice('Báo tin khi trang đang mở')
-    } else notice('Thông báo chỉ hiện trong trang này')
-    update()
-  }
+const stopPush = enablePhone(db, () => ({ owner, rows, online }), notice)
+$('#logout').onclick = async () => {
+  if (localStorage.pushId)
+    await stopPush().catch(() => notice('Kiểm tra lại quyền thông báo.'))
+  await signOut(auth).catch(() => error('Không đăng xuất được.'))
 }
 $('#feed').onclick = async (e) => {
   const op = e.target.dataset.op
+  if (owner && online && ['startRun', 'stopRun'].includes(op)) {
+    const { id, rev } = e.target.closest('article').dataset
+    const row = rows.find((r) => r.type === 'pipeline' && r.id === id)
+    const uid = owner
+    if (
+      !row ||
+      !confirm(
+        (op === 'startRun' ? 'Chạy ' : 'Dừng ') +
+          row.kind +
+          ' · ' +
+          row.platform +
+          '?',
+      )
+    )
+      return
+    try {
+      await runTransaction(db, async (tx) => {
+        const ref = doc(db, 'users', uid, 'items', id)
+        const r = decode(await tx.get(ref))
+        const p = decode(
+          await tx.get(doc(db, 'users', uid, 'items', row.project)),
+        )
+        if (
+          uid !== owner ||
+          !p ||
+          p.deleted ||
+          p.type !== 'project' ||
+          !r ||
+          r.deleted ||
+          r.project !== row.project ||
+          r.type !== 'pipeline' ||
+          r.revision !== Number(rev) ||
+          !(op === 'startRun'
+            ? r.state === 'armed' && Date.now() < r.expires
+            : ['ready', 'running', 'armed'].includes(r.state))
+        )
+          throw Error()
+        const next = {
+          ...r,
+          state: op === 'startRun' ? 'ready' : 'cancelled',
+          time: Date.now(),
+          revision: r.revision + 1,
+        }
+        tx.set(ref, { revision: next.revision, payload: JSON.stringify(next) })
+      })
+      notice('Đã gửi yêu cầu')
+    } catch {
+      notice('Không lưu được. Kiểm tra lại trạng thái.')
+    }
+    return
+  }
   if (!owner || !online || !['approve', 'cancel'].includes(op)) return
   const { id, rev } = e.target.closest('article').dataset
   const job = rows.find((j) => j.type === 'job' && j.id === id)

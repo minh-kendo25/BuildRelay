@@ -1,3 +1,4 @@
+import { assign } from './studio-model.mjs'
 import QRCode from 'qrcode'
 import { freeOnly } from './free.mjs'
 import {
@@ -300,7 +301,7 @@ export function control({
       picker(project) +
         field('Yêu cầu', 'name', title, true, 100) +
         `<div class="flex">${select('Nền tảng', 'platform', sides, side)}${pick('Máy nhận', 'os', env.mode === 'local' ? { [os]: systems[os] } : systems, dest)}</div>
-    <div class="flex">${select('Trợ lý', 'agent', agents, 'Codex')}${pick('Bước đầu', 'role', { work: roles.work, inspect: roles.inspect }, readonly ? 'inspect' : 'work')}</div>` +
+    <div class="flex">${select('Trợ lý', 'agent', ['Tự phân công', ...agents], 'Codex')}${pick('Bước đầu', 'role', { work: roles.work, inspect: roles.inspect }, readonly ? 'inspect' : 'work')}</div>` +
         detail(
           'Chi tiết',
           audit
@@ -315,6 +316,20 @@ export function control({
         if (!v.name.trim()) inputError('Nhập yêu cầu.')
         if (env.mode === 'local' && v.os !== os)
           inputError('Kết nối đồng bộ để giao việc sang máy khác.')
+        if (v.agent === 'Tự phân công') {
+          const skills = db.rows.find(
+            (r) => r.type === 'ability' && r.project === v.relayProject,
+          )?.skills
+          const [agent, reviewer, tester] = assign(
+            db.rows,
+            v.relayProject,
+            v.platform,
+            v.os,
+            v.chain ? [v.role, 'review', 'test'] : [v.role],
+            skills,
+          )
+          Object.assign(v, { agent, reviewer, tester })
+        }
         await db.save(
           makeJob({
             ...v,
@@ -330,8 +345,12 @@ export function control({
       },
     )
     const form = dialog.querySelector('form')
-    form.elements.namedItem('chain').onchange = (e) =>
-      (form.querySelector('#chainFields').hidden = !e.target.checked)
+    form.elements.agent.onchange = form.elements.namedItem('chain').onchange =
+      () => {
+        form.querySelector('#chainFields').hidden =
+          !form.elements.namedItem('chain').checked ||
+          form.elements.agent.value === 'Tự phân công'
+      }
     if (env.mode !== 'local')
       form.elements.platform.onchange = (e) =>
         (form.elements.os.value =

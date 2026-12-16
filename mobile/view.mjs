@@ -27,7 +27,7 @@ export function card(row, rows) {
       ? phases[state]
       : type === 'session'
         ? sessionInfo(row, rows).label
-        : state
+        : phases[state] || (state === 'armed' ? 'Đã cấp quyền' : state)
   const pending = type === 'job' && state === 'pending'
   const when = new Date(row.time).toLocaleString('vi-VN', {
     hour: '2-digit',
@@ -37,7 +37,20 @@ export function card(row, rows) {
   })
   let description = '',
     buttons = ''
-  if (type === 'job') {
+  if (type === 'pipeline') {
+    description = '<small>' + esc(row.log?.slice(-600)) + '</small>'
+    if (state === 'armed' && Date.now() < row.expires)
+      buttons = '<button data-op="startRun" class="primary">Bắt đầu</button>'
+    if (['armed', 'ready', 'running'].includes(state))
+      buttons += '<button data-op="stopRun">Hủy</button>'
+  } else if (type === 'chat')
+    description =
+      '<p>' +
+      esc(row.agent) +
+      ' · ' +
+      esc(row.answer || 'Chờ phản hồi') +
+      '</p>'
+  else if (type === 'job') {
     description = `<p>${esc(row.detail)}</p>${row.steps.map((s, i) => `<small>${i === row.index ? '→ ' : ''}${esc(roles[s.role])} · ${esc(s.agent)}</small>${s.result ? `<p>${esc(s.result)}</p>` : ''}`).join('')}`
     if (pending)
       buttons = `<p>Duyệt cho phép AI nhận ${row.steps.length === 1 ? 'việc này' : 'cả 3 bước'} trên ${esc(systems[row.os])}.</p><div class="line"><button data-op="cancel">Từ chối</button><button class="primary" data-op="approve">Duyệt</button></div>`

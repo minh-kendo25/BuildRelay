@@ -1,3 +1,22 @@
+import { chatInbox, workers } from './studio-model.mjs'
+export async function waitChat(
+  snapshot,
+  pinned,
+  { projectId, agent, platform, seconds = 0 },
+) {
+  if (!workers.includes(agent) || !['iOS', 'Android'].includes(platform))
+    throw Error('Choose agent and platform')
+  const end = Date.now() + seconds * 1000
+  for (;;) {
+    const { items, id, syncedAt, grant } = scoped(snapshot, pinned)
+    if (projectId !== id || !grant)
+      throw Error('Enable writes on the correct project')
+    const messages = chatInbox(items, id, process.platform, agent, platform)
+    if (messages.next || Date.now() >= end)
+      return { syncedAt, os: process.platform, ...messages }
+    await sleep(Math.min(1000, end - Date.now()))
+  }
+}
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
