@@ -107,7 +107,7 @@ export async function write(snapshot, pinned, action, input) {
   if (args.projectId !== id) throw Error('Project mismatch')
   if (!grant)
     throw Error(
-      'Read only. Enable “Cho phép AI ghi” in Kết nối AI for this project.',
+      'Read only. Enable “Ghi và điều phối” in Kết nối AI for this project.',
     )
   const eventId = randomUUID()
   const file = enqueue(snapshot, {

@@ -103,8 +103,10 @@ function execute(
   })
 }
 function receiver({ settings, dialog, window }) {
-  let ticket, running
-  function revoke() {
+  let ticket, running, runningKey
+  function revoke(project) {
+    const key = ticket?.key ?? runningKey
+    if (project && (!key || JSON.parse(key)[1] !== project)) return
     ticket = undefined
     running?.abort()
   }
@@ -124,7 +126,7 @@ function receiver({ settings, dialog, window }) {
     if (running || ticket) return 'Máy đang chờ hoặc đang chạy một yêu cầu.'
     const folder = allowed(key)
     if (!folder)
-      return 'Hãy chọn thư mục Git và bật chia sẻ cùng quyền ghi AI cho dự án.'
+      return 'Hãy chọn thư mục Git và bật kết nối cùng quyền ghi AI cho dự án.'
     const exe = findCodex()
     if (!exe) return 'Chưa tìm thấy Codex CLI trong PATH của BuildRelay.'
     const result = await dialog.showMessageBox(window(), {
@@ -157,6 +159,7 @@ function receiver({ settings, dialog, window }) {
       throw Error('Not armed')
     ticket = undefined
     running = new AbortController()
+    runningKey = key
     try {
       return await execute(
         auth.exe,
@@ -169,6 +172,7 @@ function receiver({ settings, dialog, window }) {
       )
     } finally {
       running = undefined
+      runningKey = undefined
     }
   }
   return { arm, run, revoke }

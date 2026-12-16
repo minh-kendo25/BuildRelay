@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.0</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.7.1</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -13,7 +13,7 @@
 
 ![Điều phối AI với hai phiên trùng việc và một yêu cầu chờ duyệt](docs/control.png)
 
-## Điều phối AI · v0.7.0
+## Điều phối AI
 
 | Mục | Cách dùng |
 | --- | --- |
@@ -25,7 +25,7 @@
 
 ### Gửi từ Windows sang Mac
 
-1. Cập nhật BuildRelay trên hai máy, đăng nhập cùng tài khoản Google hoặc kết nối cùng máy chủ riêng. Chọn thư mục Git trên từng máy. Bật chia sẻ và quyền ghi cho đúng dự án ở máy dùng AI. Kết nối lại MCP sau khi nâng cấp.
+1. Cập nhật BuildRelay trên hai máy, đăng nhập cùng tài khoản Google hoặc kết nối cùng máy chủ riêng. Chọn thư mục Git trên từng máy. Gạt **Kết nối AI** ở thanh bên của đúng dự án trên máy dùng AI. Kết nối lại MCP sau khi nâng cấp.
 2. Trên Windows, chọn **Điều phối AI → Giao việc → iOS → Mac**. Chọn trợ lý. Nếu cần, bật **Thêm bước review và kiểm thử**. Xem kỹ yêu cầu và duyệt trên desktop hoặc điện thoại. Các bước dùng cùng máy và cùng nền tảng.
 3. Trên Mac, mở BuildRelay. Chọn yêu cầu trong **Hàng đợi → Prompt nhận việc** rồi dán vào trợ lý đã kết nối. Hoặc chọn **Nhận việc** để tạo prompt chờ tối đa 45 giây. Máy tắt vẫn giữ việc chưa nhận trên dịch vụ đồng bộ. Nếu có nhiều máy cùng hệ điều hành, phiên hợp lệ đầu tiên nhận việc sẽ giữ bước đó.
 4. Mỗi bước trả một tóm tắt. Thành công thì bước sau được mở. Nếu thất bại, xem báo cáo, xử lý lỗi rồi chọn **Giao lại** và duyệt lại. Dừng trợ lý cũ trước khi giao lại việc đang chạy. Đóng yêu cầu không dừng tiến trình của trợ lý bên ngoài.
@@ -92,7 +92,7 @@ Khi repo còn riêng tư, cài GitHub CLI và đăng nhập bằng `gh auth logi
 
 ## Dán prompt vào AI
 
-Mở dự án, vào **Kết nối AI**, chọn trợ lý, chọn Android, iOS hoặc Chung rồi bấm **Sao chép prompt**. Dán vào cuộc trò chuyện của đúng dự án trên cùng máy. Sao chép lại khi mở phiên mới.
+Chọn dự án, bấm vào chữ **Kết nối AI** ở thanh bên, chọn trợ lý và phạm vi Android, iOS hoặc Chung rồi sao chép prompt. Khi kết nối đang tắt, nút **Bật kết nối và sao chép prompt** thực hiện cả hai bước. ChatGPT web nhận bản tóm tắt riêng. Dán vào cuộc trò chuyện của đúng dự án trên cùng máy. Sao chép lại khi mở phiên mới.
 
 | Trợ lý | Prompt cung cấp |
 | --- | --- |
@@ -105,12 +105,20 @@ Nếu trợ lý thiếu quyền cấu hình, mở **Cấu hình MCP thủ công*
 
 <table>
 <tr><td width="50%"><img src="docs/ai.png" alt="Chọn trợ lý và sao chép prompt"></td><td width="50%"><img src="docs/sessions.png" alt="Hai phiên báo cùng sửa một file"></td></tr>
-<tr><td><b>Kết nối AI</b> · Xem trước prompt và bật chia sẻ riêng.</td><td><b>Phiên AI</b> · Xem trợ lý, máy, việc đang làm và cảnh báo trùng việc.</td></tr>
+<tr><td><b>Kết nối AI</b> · Hai cần gạt riêng cho từng dự án.</td><td><b>Phiên AI</b> · Xem trợ lý, máy, việc đang làm và cảnh báo trùng việc.</td></tr>
 </table>
 
 ### Ghi trực tiếp bằng MCP và CLI
 
-Trong **Kết nối AI**, bật chia sẻ và chọn **Cho phép AI ghi** một lần cho từng dự án. Các kết nối cũ vẫn chỉ được đọc và báo trạng thái phiên sau khi nâng cấp. Khởi động lại trợ lý hoặc kết nối lại MCP để nhận bộ công cụ mới. Tắt quyền ghi bất cứ lúc nào. Tắt chia sẻ hoặc chuyển tài khoản sẽ thu hồi quyền ghi.
+Từ **v0.7.1**, gạt **Kết nối AI** ngay trên thanh bên để bật hoặc tắt truy cập cho dự án đang chọn. Bấm vào tên mục để đổi quyền **Ghi và điều phối**. Với kết nối mới, quyền này bật sẵn.
+
+| Trạng thái trên thanh bên | AI được phép làm gì |
+| --- | --- |
+| Tắt | Không thể truy cập dự án qua MCP hoặc CLI. |
+| Bật · Chỉ đọc | Xem dữ liệu và báo trạng thái phiên. |
+| Bật · Đọc và ghi | Thêm hoặc cập nhật dữ liệu, gửi yêu cầu, nhận việc đã duyệt và báo kết quả. |
+
+App ghi nhớ lựa chọn **Chỉ đọc** khi kết nối lại, kể cả với dự án đang chỉ đọc ở bản cũ. Tắt kết nối hoặc chuyển tài khoản sẽ thu hồi quyền truy cập. Trạng thái cho biết quyền của dự án trên máy này. Vào **Phiên AI** để xem trợ lý nào đã gửi tín hiệu. Việc duyệt yêu cầu, chạy Codex CLI và cấp quyền sửa mã nguồn vẫn tách riêng.
 
 | MCP | CLI | Thao tác |
 | --- | --- | --- |
@@ -163,6 +171,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.7.0/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.7.1/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

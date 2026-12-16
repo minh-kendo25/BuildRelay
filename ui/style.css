@@ -167,7 +167,6 @@ button.active {
 .current svg {
   color: #a494ff;
 }
-.connected:after,
 .current:after {
   content: '';
   margin-left: auto;
@@ -176,9 +175,7 @@ button.active {
   border-radius: 100%;
   background: var(--accent);
 }
-.connected:after {
-  background: #50dca7;
-}
+
 .account {
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -751,4 +748,159 @@ details pre {
 }
 .flex label select {
   width: 100%;
+}
+/* Project access is visible without opening the prompt dialog. */
+.aiNav {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  min-width: 0;
+}
+.aiNav:hover {
+  background: #ffffff04;
+}
+.aiNav.isOn {
+  background: #152724;
+  border-color: #21403a;
+}
+.aiNav .aiSettings {
+  flex: 1;
+  gap: 9px;
+  text-align: left;
+  padding: 9px 0 9px 10px;
+  color: #d2d8e6;
+  font-size: 13px;
+}
+.aiSettings > span {
+  line-height: 1.4;
+}
+.aiSettings small {
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.aiSettings > svg:last-child {
+  width: 13px;
+  color: #8991a6;
+}
+.aiNav.isOn .aiSettings small,
+.aiNav.isOn .aiSettings svg:first-child {
+  color: #67dbb5;
+}
+button.aiSwitch {
+  flex: none;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.aiSwitch[aria-checked='true'] {
+  color: #67e3be;
+}
+.switchTrack {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 23px;
+  background: #454958;
+  border-radius: 24px;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+  transition: background-color 0.16s;
+}
+.switchTrack:after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #f7f9ff;
+  box-shadow: 0 1px 3px #0005;
+  transition: transform 0.16s;
+}
+.aiSwitch[aria-checked='true'] .switchTrack {
+  background: #27b991;
+}
+.aiSwitch[aria-checked='true'] .switchTrack:after {
+  transform: translateX(17px);
+}
+.aiNav .aiSwitch {
+  padding: 12px 7px 12px 4px;
+}
+.aiNav .switchTrack {
+  width: 35px;
+  height: 20px;
+}
+.aiNav .switchTrack:after {
+  width: 14px;
+  height: 14px;
+}
+.aiNav .aiSwitch[aria-checked='true'] .switchTrack:after {
+  transform: translateX(15px);
+}
+.aiProject .pill {
+  flex: none;
+}
+.aiProject strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.aiProject .projectIcon {
+  width: 34px;
+  height: 34px;
+}
+.aiProject .projectIcon svg {
+  width: 21px;
+  height: 21px;
+}
+.aiPermissions {
+  border: 1px solid #313541;
+  border-radius: 12px;
+  padding: 0 8px 0 14px;
+  background: #13151b;
+}
+.aiSetting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.aiSetting + .aiSetting {
+  border-top: 1px solid #2b2e36;
+}
+.aiSetting > svg {
+  color: #9aabf9;
+}
+.aiSetting > div {
+  flex: 1;
+}
+.aiSetting b {
+  font-weight: 550;
+  font-size: 13px;
+}
+.aiSetting small {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+@media (max-width: 1170px) {
+  .aiNav .aiSettings {
+    gap: 6px;
+    padding-left: 8px;
+  }
+  .aiSettings > svg:last-child {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .switchTrack,
+  .switchTrack:after {
+    transition: none;
+  }
 }

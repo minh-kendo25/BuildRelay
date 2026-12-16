@@ -45,14 +45,16 @@ export async function local() {
   if (env.mode === 'cloud') await signOut(auth)
   await relay.switchMode('local')
 }
+export function snapshot() {
+  return {
+    source: env.mode,
+    scope,
+    syncedAt: new Date().toISOString(),
+    items: rows,
+  }
+}
 export function share() {
-  if (env.mcp)
-    return relay.publish({
-      source: env.mode,
-      scope,
-      syncedAt: new Date().toISOString(),
-      items: rows,
-    })
+  if (env.mcp) return relay.publish(snapshot())
 }
 function update(list, message) {
   items = list

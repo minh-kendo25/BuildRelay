@@ -14,6 +14,7 @@ const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const google = require('./sync.cjs')
 const updates = require('./updates.cjs')
+const { accessState, changeAccess } = require('./access.cjs')
 let loginId, available, checking
 function finishLogin(id, success) {
   if (!id || loginId !== id) return
@@ -94,6 +95,7 @@ if (!Array.isArray(settings.shared)) {
   forget()
 }
 settings.grants ??= {}
+settings.readOnly = accessState(settings).readOnly
 const receiver = require('./runner.cjs').receiver({
   settings,
   dialog,
@@ -136,6 +138,48 @@ async function prepareBridge() {
     // Managed machines can disallow launching Node. Use the built-in runtime.
   }
 }
+function setProjectAccess(id, key, enabled, payload) {
+  if (
+    !validId(id) ||
+    payload?.source !== settings.mode ||
+    !payload.items.some(
+      (p) => p.type === 'project' && p.id === id && !p.deleted,
+    )
+  )
+    throw Error('Invalid project')
+  const next = changeAccess(settings, id, key, enabled)
+  const changed = { ...settings, ...next }
+  save('settings', changed)
+  try {
+    if (next.mcp) publish(payload, changed)
+    else forget()
+  } catch (error) {
+    save('settings', settings)
+    throw error
+  }
+  Object.assign(settings, next)
+  if (!next.grants[id]) receiver.revoke(id)
+  return accessState(settings)
+}
+function publish(payload, access) {
+  if (!access.mcp) return
+  const ids = new Set(access.shared)
+  const roots = []
+  for (const [key, folder] of Object.entries(access.folders)) {
+    const [scope, id] = JSON.parse(key)
+    if (scope === payload.scope && ids.has(id)) roots.push({ id, folder })
+  }
+  const items = payload.items.filter((row) =>
+    ids.has(row.type === 'project' ? row.id : row.project),
+  )
+  save('shared', {
+    grants: access.grants,
+    items,
+    roots,
+    source: payload.source,
+    syncedAt: payload.syncedAt,
+  })
+}
 const handlers = {
   armReceiver: receiver.arm,
   runAnalysis: receiver.run,
@@ -149,9 +193,7 @@ const handlers = {
       folders: settings.folders,
       local: settings.mode === 'local' ? read('local', []) : [],
       host: settings.host,
-      mcp: settings.mcp,
-      shared: settings.shared,
-      writable: Object.keys(settings.grants),
+      ...accessState(settings),
       command: process.execPath,
       mcpCommand,
       dev: app.isPackaged ? null : app.getAppPath(),
@@ -254,44 +296,14 @@ const handlers = {
     await shell.openExternal(available.url)
   },
 
-  mcp(id, enabled) {
-    receiver.revoke()
-    if (!validId(id)) throw Error('Invalid project')
-    forget()
-    settings.shared = settings.shared.filter((x) => x !== id)
-    if (enabled) settings.shared.push(id)
-    else delete settings.grants[id]
-    settings.mcp = !!settings.shared.length
-    save('settings', settings)
-    return settings.shared
+  mcp(id, enabled, payload) {
+    return setProjectAccess(id, 'sharing', enabled, payload)
   },
-  allowWrites(id, enabled) {
-    receiver.revoke()
-    if (!settings.shared.includes(id) || !validId(id)) throw Error('Not shared')
-    forget()
-    if (enabled) settings.grants[id] = crypto.randomUUID()
-    else delete settings.grants[id]
-    save('settings', settings)
-    return Object.keys(settings.grants)
+  allowWrites(id, enabled, payload) {
+    return setProjectAccess(id, 'writing', enabled, payload)
   },
   publish(payload) {
-    if (!settings.mcp) return
-    const ids = new Set(settings.shared)
-    const roots = []
-    for (const [key, folder] of Object.entries(settings.folders)) {
-      const [scope, id] = JSON.parse(key)
-      if (scope === payload.scope && ids.has(id)) roots.push({ id, folder })
-    }
-    const items = payload.items.filter((row) =>
-      ids.has(row.type === 'project' ? row.id : row.project),
-    )
-    save('shared', {
-      grants: settings.grants,
-      items,
-      roots,
-      source: payload.source,
-      syncedAt: payload.syncedAt,
-    })
+    publish(payload, settings)
   },
   sessions() {
     if (!settings.mcp || !fs.existsSync(inbox)) return []
@@ -434,7 +446,7 @@ else {
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
-    win.webContents.on('did-start-loading', receiver.revoke)
+    win.webContents.on('did-start-loading', () => receiver.revoke())
     win.on('closed', () => {
       receiver.revoke()
       finishLogin(loginId, false)

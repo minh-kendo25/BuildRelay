@@ -258,7 +258,7 @@ function draw() {
     .join('')}</nav>
   <div class="caption flex">Dự án ${btn('new:project', 'Plus', '', 'end', 'Tạo dự án')}</div>
   <nav class="projects">${projects.map((i) => btn('go:' + i.id, 'Box', i.name, i.id === project?.id ? 'current' : '')).join('')}</nav>
-  <nav>${btn('monitor', 'Activity', 'Phiên AI')}${btn('mcp', 'Plug', 'Kết nối AI', env.shared.includes(project?.id) ? 'connected' : '')}${btn('settings', 'Settings2', 'Cài đặt')}</nav>
+  <nav>${btn('monitor', 'Activity', 'Phiên AI')}${aiNav(project)}${btn('settings', 'Settings2', 'Cài đặt')}</nav>
   <button class="account" data-act="settings"><b>${icon(env.mode === 'local' ? 'Monitor' : 'Cloud')}</b><div><span>${esc(db.account || (env.mode === 'local' ? 'Cục bộ' : 'Máy chủ riêng'))}</span><small>${env.mode === 'local' ? 'Đăng nhập Google' : 'Quản lý kết nối'}</small></div>${icon('ChevronsUpDown')}</button>`
   $('header').innerHTML =
     `${icon(nav[page][0])} ${nav[page][1]} ${project ? icon('ChevronRight') + '<strong>' + esc(project.name) + '</strong>' : ''}
@@ -384,6 +384,30 @@ let client = 'Codex',
   target = 'Chung',
   pinnedProject,
   preview
+function aiSwitch(action, label, checked, hint, compact = false) {
+  return `<button type="button" class="aiSwitch" role="switch" data-act="${esc(action)}" aria-label="${esc(label)}" aria-checked="${checked}" title="${esc(hint)}">
+   ${compact ? '' : `<span>${checked ? 'Bật' : 'Tắt'}</span>`}<i class="switchTrack" aria-hidden="true"></i></button>`
+}
+function aiNav(p) {
+  if (!p) return btn('mcp', 'Plug', 'Kết nối AI')
+  const enabled = env.shared.includes(p.id)
+  const write = env.writable.includes(p.id)
+  const status = !enabled ? 'Tắt' : write ? 'Bật · Đọc và ghi' : 'Bật · Chỉ đọc'
+  const hint =
+    (enabled
+      ? 'Tắt kết nối'
+      : env.readOnly.includes(p.id)
+        ? 'Bật chế độ chỉ đọc'
+        : 'Bật kết nối, ghi và điều phối') +
+    ' · ' +
+    p.name
+  return `<div class="aiNav ${enabled ? 'isOn' : ''}">
+    <button type="button" class="aiSettings" data-act="mcp" title="${esc('Cấu hình AI · ' + p.name)}">
+      ${icon('Plug')}<span>Kết nối AI<small>${status}</small></span>${icon('ChevronRight')}
+    </button>
+    ${aiSwitch('quickAI:' + p.id, 'Kết nối AI · ' + p.name, enabled, hint, true)}
+  </div>`
+}
 function mcp() {
   if (!pinnedProject)
     return modal(
@@ -394,31 +418,41 @@ function mcp() {
   const { id, name } = pinnedProject
   const enabled = env.shared.includes(id)
   const web = client === 'ChatGPT'
-  const writable = env.writable.includes(id)
-  preview = promptFor(env, pinnedProject, client, target, db.rows)
+  const writing = !env.readOnly.includes(id)
+  const status = !enabled ? 'Đã tắt' : writing ? 'Ghi và điều phối' : 'Chỉ đọc'
+  const promptAction =
+    web || enabled ? 'Sao chép prompt' : 'Bật kết nối và sao chép prompt'
+  // Preview exactly the permissions that the combined enable-and-copy action will grant.
+  const access =
+    !enabled && writing ? { ...env, writable: [...env.writable, id] } : env
+  preview = promptFor(access, pinnedProject, client, target, db.rows)
   modal(
     'Kết nối AI',
-    `
-   <div class="flex">${mark()}<strong>${esc(name)}</strong>
-   ${web ? '' : btn('toggle', enabled ? 'Unplug' : 'Plug', enabled ? 'Tắt chia sẻ' : 'Bật chia sẻ', 'end outline')}</div>
-   <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
-   <small>${web ? 'Prompt kèm dữ liệu tóm tắt tại thời điểm sao chép.' : writable ? 'AI có thể ghi dữ liệu dự án, gửi yêu cầu và nhận việc đã duyệt.' : enabled ? 'AI được đọc dự án và báo trạng thái phiên.' : 'Bật chia sẻ để AI có thể đọc dự án này.'}</small>
-   ${!web && enabled ? btn('writes', writable ? 'Unplug' : 'Pencil', writable ? 'Tắt quyền ghi của AI' : 'Cho phép AI ghi', 'outline') : ''}
-   ${btn('prompt', 'Copy', web || enabled ? 'Sao chép prompt' : 'Bật chia sẻ và sao chép prompt', 'primary')}
-   <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>
-   ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
-   ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
-   <small>Dán vào chat của ${client}. Sao chép lại cho mỗi phiên mới.</small>`,
+    `<div class="aiProject flex">${mark()}<strong>${esc(name)}</strong>
+    <span class="pill end ${!enabled ? 'muted' : writing ? '' : 'blue'}">${status}</span></div>
+    <div class="aiPermissions">
+      <div class="aiSetting">${icon('Plug')}<div><b>Kết nối AI</b><small>MCP và CLI trên máy này</small></div>
+      ${aiSwitch('toggle', 'Kết nối AI', enabled, enabled ? 'Ngắt kết nối của dự án này' : 'Cho AI truy cập dự án này')}</div>
+      <div class="aiSetting">${icon('Pencil')}<div><b>Ghi và điều phối</b><small>${!enabled ? 'Áp dụng khi bật kết nối' : writing ? 'Cập nhật dữ liệu, giao và nhận việc' : 'Chỉ đọc và báo trạng thái phiên'}</small></div>
+      ${aiSwitch('writes', 'Ghi và điều phối', writing, writing ? 'Chuyển sang chỉ đọc' : 'Cho phép AI ghi và điều phối')}</div>
+    </div>
+    <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
+    ${web ? '<small>ChatGPT web nhận bản tóm tắt. Các cần gạt chỉ áp dụng cho MCP và CLI.</small>' : ''}
+    ${btn('prompt', 'Copy', promptAction, 'primary')}
+    <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>
+    ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
+    ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
+    <details><summary>Phạm vi quyền</summary><p>Áp dụng cho các trợ lý dùng MCP hoặc CLI của dự án này. AI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. Bạn duyệt yêu cầu trước khi AI nhận việc. Quyền này không cho phép xóa dữ liệu hay tự chạy lệnh trên máy.</p></details>`,
   )
 }
-async function toggleProject() {
-  const id = pinnedProject.id
-  await hub.stop()
-  env.shared = await relay.mcp(id, !env.shared.includes(id))
-  env.mcp = Boolean(env.shared.length)
-  env.writable = env.writable.filter((key) => env.shared.includes(key))
-  await db.share()
+async function changeAI(id, writing = false) {
+  if (!projects.some((p) => p.id === id)) return false
+  const result = writing
+    ? await relay.allowWrites(id, env.readOnly.includes(id), db.snapshot())
+    : await relay.mcp(id, !env.shared.includes(id), db.snapshot())
+  Object.assign(env, result)
   draw()
+  return true
 }
 const hub = control({
   btn,
@@ -697,20 +731,23 @@ async function act(action) {
     pinnedProject = project
     mcp()
   }
-  if (cmd === 'writes') {
-    const id = pinnedProject.id
-    await hub.stop()
-    env.writable = await relay.allowWrites(id, !env.writable.includes(id))
-    await db.share()
-    mcp()
+  if (cmd === 'quickAI') {
+    if (id !== project?.id || !(await changeAI(id))) return
+    $('aside [role=switch]')?.focus({ preventScroll: true })
+    return
+  }
+  if (cmd === 'toggle' || cmd === 'writes') {
+    if (!(await changeAI(pinnedProject.id, cmd === 'writes')))
+      return dialog.close()
+    if (dialog.open) {
+      mcp()
+      $('dialog [data-act="' + cmd + '"]')?.focus({ preventScroll: true })
+    }
+    return
   }
   if (cmd === 'cli') {
     await relay.copy(cliFor(env, pinnedProject.id))
     $('.error').textContent = 'Đã sao chép lệnh CLI'
-  }
-  if (cmd === 'toggle') {
-    await toggleProject()
-    mcp()
   }
   if (cmd === 'config' || cmd === 'prompt') {
     if (!projects.some((p) => p.id === pinnedProject.id)) return dialog.close()
@@ -718,8 +755,10 @@ async function act(action) {
       cmd === 'prompt' &&
       client !== 'ChatGPT' &&
       !env.shared.includes(pinnedProject.id)
-    )
-      await toggleProject()
+    ) {
+      if (!(await changeAI(pinnedProject.id))) return dialog.close()
+      preview = promptFor(env, pinnedProject, client, target, db.rows)
+    }
     await relay.copy(
       cmd === 'prompt' ? preview : connection(env, pinnedProject.id, client),
     )

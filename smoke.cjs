@@ -43,9 +43,61 @@ module.exports = async (win, app) => {
   await submit('1.2.3')
   console.log(await run('document.body.innerText.slice(0,650)'))
   assert.match(await run('document.body.innerText'), /1.2.3/)
+  const switchState = (selector) =>
+    run(
+      `document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-checked')`,
+    )
+  const quick = await run(
+    'document.querySelector("aside [role=switch]").dataset.act',
+  )
+  assert.equal(await switchState('aside [role=switch]'), 'false')
+  await click(quick)
+  assert.equal(await switchState('aside [role=switch]'), 'true')
+  assert.equal(await run('document.querySelector("dialog").open'), false)
+  assert.match(
+    await run('document.querySelector(".aiSettings").innerText'),
+    /Bật · Đọc và ghi/,
+  )
+  assert.deepEqual(await run('relay.init().then(e=>e.writable)'), [
+    quick.split(':')[1],
+  ])
+  await click(quick)
+  assert.equal(await run('relay.init().then(e=>e.mcp)'), false)
   await click('mcp')
+  assert.equal(await switchState('dialog [data-act=toggle]'), 'false')
+  assert.equal(await switchState('dialog [data-act=writes]'), 'true')
+  const { clipboard } = require('electron')
+  const original = clipboard.writeText
+  let copied
+  try {
+    clipboard.writeText = (text) => {
+      copied = text
+    }
+    await click('prompt')
+  } finally {
+    clipboard.writeText = original
+  }
+  assert.match(copied, /record_build/)
+  assert.match(copied, /request_job/)
+  assert.equal(await switchState('dialog [data-act=toggle]'), 'true')
+  await click('writes')
+  assert.match(
+    await run('document.querySelector(".aiSettings").innerText'),
+    /Bật · Chỉ đọc/,
+  )
   await click('toggle')
-  await wait(1200)
+  assert.equal(await switchState('dialog [data-act=writes]'), 'false')
+  await click('toggle')
+  assert.deepEqual(await run('relay.init().then(e=>e.writable)'), [])
+  assert.doesNotMatch(
+    await run('document.querySelector("pre").textContent'),
+    /record_build/,
+  )
+  await click('writes')
+  assert.equal(await switchState('dialog [data-act=writes]'), 'true')
+  await wait(1400)
+  win.webContents.invalidate()
+  await wait(550)
   await screenshot('ai')
   const prompts = await run(`(async()=>{
     const out=[]
@@ -177,6 +229,8 @@ module.exports = async (win, app) => {
   await click('nav:home')
   await win.reload()
   await wait(1500)
+  assert.equal(await switchState('aside [role=switch]'), 'true')
+  assert.deepEqual(await run('relay.init().then(e=>e.writable)'), config.shared)
   assert.match(await run('document.body.innerText'), /Check/)
   // Run the real loopback and renderer transitions with an isolated fake identity.
   const updates = require('./updates.cjs')

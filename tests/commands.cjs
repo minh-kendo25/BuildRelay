@@ -46,10 +46,8 @@ module.exports = async function exercise({ config, click, run }) {
       'list_projects',
     ])
       assert.ok(tools.includes(tool))
-    assert.ok((await call('record_build', build)).isError)
-    assert.equal((await command('projects')).writable, false)
-    await click('writes')
     assert.equal((await command('projects')).writable, true)
+    assert.equal((await value('project_status', {})).writable, true)
     const request = await value('request_job', {
       platform: 'Android',
       os: process.platform,
@@ -213,6 +211,18 @@ module.exports = async function exercise({ config, click, run }) {
       1,
     )
     await click('writes')
+    assert.equal((await command('projects')).writable, false)
+    assert.ok((await call('record_build', build)).isError)
+    assert.ok(
+      (
+        await call('request_job', {
+          platform: 'iOS',
+          os: 'darwin',
+          agent: 'Codex',
+          title: 'Blocked',
+        })
+      ).isError,
+    )
     await assert.rejects(
       command('task', '--platform', 'iOS', '--title', 'Denied'),
       /Read only/,

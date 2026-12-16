@@ -401,7 +401,7 @@ export function control({
       'Sao chép prompt',
       async (values) => {
         if (!env.writable.includes(project))
-          inputError('Bật chia sẻ và quyền ghi trong Kết nối AI.')
+          inputError('Trong Kết nối AI, bật quyền “Ghi và điều phối”.')
         await relay.copy(prompt(project, values.agent, values.platform))
         dialog.close()
         msg('Đã sao chép')
@@ -637,7 +637,7 @@ export function control({
         current(row).agent !== 'ChatGPT' &&
         !env.writable.includes(row.project)
       )
-        inputError('Bật chia sẻ và quyền ghi trong Kết nối AI.')
+        inputError('Trong Kết nối AI, bật quyền “Ghi và điều phối”.')
       await relay.copy(
         cmd === 'copy'
           ? prompt(row.project, current(row).agent, row.platform, row)
