@@ -261,6 +261,17 @@ module.exports = async (win, app) => {
       await run('document.querySelector(".reportFocused progress").value'),
       3,
     )
+    await wait(350)
+    await screenshot('progress-wide')
+    win.setContentSize(1000, 690)
+    await wait(350)
+    await screenshot('progress-compact')
+    assert.ok(
+      await run(
+        `[...document.querySelectorAll('.reportFocused .jobMilestones li, .jobUpdates li')].every(el => el.scrollWidth <= el.clientWidth)`,
+      ),
+    )
+    win.setContentSize(1320, 865)
     const finished = await workerCli(
       'finish',
       4,
@@ -468,6 +479,54 @@ module.exports = async (win, app) => {
       false,
     )
     await screenshot('compact-dashboard')
+    assert.ok(
+      await run(
+        `[...document.querySelectorAll('.reportItem + .reportItem')].some(el => el.getBoundingClientRect().top - el.previousElementSibling.getBoundingClientRect().bottom >= 16)`,
+      ),
+    )
+    const old = {
+      type: 'chat',
+      agent: 'Codex',
+      project: project.id,
+      revision: 1,
+      os: pc.os,
+      deviceId: pc.id,
+      senderId: mac.id,
+      id: require('node:crypto').randomUUID(),
+      name: 'Kiểm tra tiến trình trước đó',
+      state: 'running',
+      platform: 'Android',
+      time: Date.now() - 3600000,
+    }
+    await lan.exchange(remote, { device: mac, item: old })
+    for (
+      let i = 0;
+      i < 16 &&
+      !(await run(
+        '!!document.querySelector(".reportGroup .reportItem[data-state=quiet]")',
+      ));
+      i++
+    )
+      await wait(350)
+    assert.equal(
+      await run(
+        "document.querySelector('.reportMetrics [data-state=running] strong').innerText",
+      ),
+      '0',
+    )
+    await run("document.querySelector('.reportGroup > summary').click()")
+    await click('close-quiet:' + old.id)
+    await run("document.querySelector('dialog form').requestSubmit();true")
+    await wait(550)
+    assert.equal(
+      (await lan.exchange(remote, { device: mac })).result.find(
+        (r) => r.id === old.id,
+      )?.state,
+      'cancelled',
+    )
+    console.log(
+      'Quiet LAN task excluded from dashboard counts and closed on both devices',
+    )
     await win.setContentSize(1320, 865)
     await settingsPage('mcp')
     await click('toggle')

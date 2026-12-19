@@ -1,5 +1,6 @@
 import { devicePage } from './devices'
 import { reportPage } from './reports'
+import { closeQuiet, reportState } from './report-state.mjs'
 import {
   roles,
   systems,
@@ -175,11 +176,14 @@ function projectBadge(p) {
   for (const c of p.id) seed = (seed * 31 + c.charCodeAt(0)) >>> 0
   return `<b aria-hidden="true" class="monogram" style="--hue:${[225, 163, 267, 32, 194, 340][seed % 6]}">${esc(initials)}</b>`
 }
-function navigation(all) {
+function navigation(all, now) {
   const focused = page === 'reports' && project
   const busyProjects = new Map()
   for (const row of all)
-    if (['job', 'chat'].includes(row.type) && row.state === 'running')
+    if (
+      ['job', 'chat'].includes(row.type) &&
+      reportState(row, now) === 'running'
+    )
       busyProjects.set(row.project, (busyProjects.get(row.project) || 0) + 1)
   const scroll = $('.projects')?.scrollTop || 0
   const previous = $('.projects .current')?.dataset.act
@@ -212,8 +216,9 @@ function draw() {
   const id = localStorage.getItem(selectionKey())
   project = projects.find((i) => i.id === id) || projects[0]
   if (!project && page === 'reports') page = 'all'
-  navigation(all)
-  drawIncoming()
+  const now = Date.now()
+  navigation(all, now)
+  drawIncoming(now)
   const main = $('main')
   const open = new Set(
     [...main.querySelectorAll('details[open]')].map((d) => d.dataset.id),
@@ -225,6 +230,7 @@ function draw() {
         ? welcome()
         : reportPage({
             db,
+            now,
             projects,
             project: page === 'reports' ? project : null,
             highlightedJob,
@@ -242,8 +248,8 @@ function incomingJobs() {
     ? []
     : db.rows.filter((r) => waitingOnDevice(r, env.device))
 }
-function drawIncoming() {
-  const jobs = incomingJobs()
+function drawIncoming(now) {
+  const jobs = incomingJobs().filter((r) => reportState(r, now) === 'ready')
   const banner = $('#incoming')
   const job = jobs[0]
   banner.hidden = !job
@@ -285,7 +291,8 @@ function presentIncoming() {
     presentedJobs.clear()
   }
   const newJobs = incomingJobs().filter((job) => {
-    if (job.steps[job.index].delivery) return false
+    if (job.steps[job.index].delivery || reportState(job) === 'quiet')
+      return false
     const key = JSON.stringify([job.id, job.index, job.approvedAt])
     if (presentedJobs.has(key)) return false
     presentedJobs.add(key)
@@ -866,6 +873,31 @@ async function act(action) {
     const job = incomingJobs().find((r) => r.id === id)
     if (job) revealJob(job)
     return
+  }
+  if (cmd === 'close-quiet') {
+    const row = db.rows.find((r) => r.id === id)
+    if (!row || reportState(row) !== 'quiet' || db.waiting || db.quotaPaused)
+      throw Error('409')
+    const scope = db.scope
+    return modal(
+      'Đóng yêu cầu trên các máy?',
+      `<strong>${esc(row.name)}</strong>
+       <small>${esc(projects.find((p) => p.id === row.project)?.name)} · ${esc(row.platform)}</small>
+       <p>BuildRelay sẽ lưu vào lịch sử và ngừng nhận kết quả cho yêu cầu này.${row.state === 'running' ? ' Nếu AI vẫn chạy bên ngoài BuildRelay, thao tác này có thể không dừng được AI.' : ''}</p>`,
+      'Đóng yêu cầu',
+      async () => {
+        if (db.scope !== scope || db.waiting || db.quotaPaused)
+          throw Error('409')
+        await db.save(
+          closeQuiet(
+            db.rows.find((r) => r.id === id),
+            row.revision,
+          ),
+        )
+        dialog.close()
+        msg('Đã đóng yêu cầu và lưu vào lịch sử')
+      },
+    )
   }
   if (cmd === 'approve-job') {
     const job = db.rows.find((row) => row.id === id && row.type === 'job')

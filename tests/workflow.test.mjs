@@ -309,3 +309,47 @@ test('phone ignores orphaned jobs, escapes project content and only offers appro
   assert.doesNotMatch(html, /<title>|<test>/)
   assert.doesNotMatch(card(next(j, 'approve'), [parent]), /data-op="approve"/)
 })
+
+test('quiet jobs and chats leave live counts and can be closed only while unchanged', async () => {
+  const { reportState, closeQuiet } = await import('../src/report-state.mjs')
+  const time = 1000,
+    now = time + 30 * 60000
+  for (const type of ['job', 'chat']) {
+    for (const state of ['ready', 'running']) {
+      const row = {
+        type,
+        state,
+        revision: 2,
+        time,
+        index: 0,
+        steps: [{ agent: 'Codex' }],
+      }
+      assert.equal(reportState(row, now - 1), state)
+      assert.equal(reportState(row, now), 'quiet')
+      assert.throws(() => closeQuiet(row, 2, now - 1), /409/)
+      const closed = closeQuiet(row, 2, now)
+      assert.equal(closed.state, 'cancelled')
+      assert.equal(reportState(closed, now), 'history')
+      assert.equal(row.state, state)
+      const updated = { ...row, time: now, revision: 3 }
+      assert.equal(reportState(updated, now), state)
+      assert.throws(() => closeQuiet(updated, 2, now + 3600000), /409/)
+      assert.throws(() => closeQuiet({ ...row, deleted: true }, 2, now), /409/)
+    }
+  }
+})
+test('history groups old results and errors but keeps pending approvals', async () => {
+  const { reportState } = await import('../src/report-state.mjs')
+  const hour = 3600000
+  for (const row of [
+    { state: 'failed' },
+    { state: 'done', autoFailed: true },
+  ]) {
+    assert.equal(reportState({ ...row, time: 0 }, hour - 1), 'failed')
+    assert.equal(reportState({ ...row, time: 0 }, hour), 'history')
+  }
+  assert.equal(reportState({ state: 'done', time: 0 }, 24 * hour - 1), 'done')
+  assert.equal(reportState({ state: 'done', time: 0 }, 24 * hour), 'history')
+  assert.equal(reportState({ state: 'pending', time: 0 }, 24 * hour), 'pending')
+  assert.equal(reportState({ state: 'cancelled', time: 0 }, 1), 'history')
+})

@@ -1,56 +1,53 @@
 import { phases, roles, systems } from './workflow.mjs'
+import { reportState } from './report-state.mjs'
 
-function jobProgress(job, { esc, time }) {
+function jobProgress(job, { esc, time, icon, quiet }) {
   if (job.type !== 'job' || !job.steps?.length) return ''
   const steps = job.steps
   const current = steps[job.index]
   const arrived =
-    steps.some((step) => step.delivery || step.started || step.ended) ||
+    steps.some((s) => s.delivery || s.started || s.ended) ||
     job.state === 'done'
   const ended = ['done', 'failed', 'cancelled'].includes(job.state)
-  const initial = [
+  const marks = [
     { label: 'Đã giao', reached: true },
     { label: 'Đã duyệt', reached: !!job.approvedAt },
     { label: 'Tới máy nhận', reached: arrived },
-  ]
-  const marks = [
-    ...initial,
     ...steps.map((step, index) => ({
       label: roles[step.role] || step.agent || 'Xử lý',
       reached: job.state === 'done' || index < job.index,
     })),
-    {
-      label: 'Có kết quả',
-      reached: job.state === 'done' || job.state === 'failed',
-    },
+    { label: 'Kết quả', reached: job.state === 'done' },
   ]
   const value = marks.filter((mark) => mark.reached).length
-  const activeIndex = ended
-    ? -1
-    : job.state === 'running' || arrived
-      ? initial.length + job.index
-      : job.approvedAt
-        ? 2
-        : 1
+  const activeIndex = ended || quiet ? -1 : marks.findIndex((m) => !m.reached)
+  const agent = current?.agent || 'AI'
+  const role = roles[current?.role] || 'Xử lý'
   const status = ended
-    ? phases[job.state]
-    : job.state === 'running'
-      ? (current?.agent || 'AI') +
-        ' đang ' +
-        (roles[current?.role] || 'xử lý').toLocaleLowerCase('vi')
-      : arrived
-        ? 'Chờ ' + (current?.agent || 'AI') + ' nhận bước ' + (job.index + 1)
-        : job.approvedAt
-          ? 'Chờ máy nhận'
-          : 'Chờ duyệt'
-  const updates = steps.flatMap((step) => step.progress || []).slice(-5)
+    ? job.state === 'failed'
+      ? 'Gặp lỗi ở bước ' + role
+      : phases[job.state]
+    : quiet
+      ? 'Mốc cuối · ' +
+        (job.state === 'running' ? role : arrived ? 'Tới máy nhận' : 'Đã duyệt')
+      : job.state === 'running'
+        ? agent + ' đang ' + role.toLocaleLowerCase('vi')
+        : arrived
+          ? 'Đợi ' + agent + ' nhận bước ' + (job.index + 1)
+          : job.approvedAt
+            ? 'Đợi máy nhận xác nhận'
+            : 'Đợi bạn duyệt'
+  const updates = steps
+    .flatMap((step) => step.progress || [])
+    .slice(-5)
+    .reverse()
   return `<div class="jobProgress">
-    <strong>${esc(status)}</strong>
+    <div class="jobSummary"><strong>${esc(status)}</strong><small>${value}/${marks.length} mốc</small></div>
     <progress max="${marks.length}" value="${value}" aria-label="Tiến trình theo mốc" aria-valuetext="${esc(status)}"></progress>
-    <ol class="jobMilestones">${marks
+    <ol class="jobMilestones ${steps.length > 1 ? 'multi' : ''}">${marks
       .map(
         ({ label, reached }, index) =>
-          `<li data-reached="${reached}" ${index === activeIndex ? 'aria-current="step"' : ''}>${esc(label)}</li>`,
+          `<li data-reached="${reached}" ${index === activeIndex ? 'aria-current="step"' : ''}><b aria-hidden="true">${reached ? icon('Check') : index + 1}</b><span>${esc(label)}</span></li>`,
       )
       .join('')}</ol>
     ${
@@ -68,6 +65,7 @@ function jobProgress(job, { esc, time }) {
 
 export function reportPage({
   db,
+  now = Date.now(),
   project,
   highlightedJob,
   projects,
@@ -93,7 +91,10 @@ export function reportPage({
         Number(b.id === highlightedJob) - Number(a.id === highlightedJob) ||
         Number(pending(b)) - Number(pending(a)),
     )
-  const status = (r) => (r.autoFailed ? 'failed' : r.state)
+  const status = (r) => reportState(r, now)
+  const recentRows = rows.filter(
+    (r) => !['quiet', 'history'].includes(status(r)),
+  )
   const metrics = [
     ['ready', 'Chờ nhận', 'Clock3'],
     ['running', 'Đang làm', 'Activity'],
@@ -102,7 +103,7 @@ export function reportPage({
   ]
     .map(
       ([state, label, image]) =>
-        `<article data-state="${state}"><div class="flex">${icon(image)}${label}</div><strong>${rows.filter((r) => status(r) === state).length}</strong></article>`,
+        `<article data-state="${state}"><div class="flex">${icon(image)}${label}</div><strong>${recentRows.filter((r) => status(r) === state).length}</strong></article>`,
     )
     .join('')
   const devices = [self, ...db.devices.filter((d) => d.id !== self.id)]
@@ -124,7 +125,9 @@ export function reportPage({
             sides.push(side)
         }
       const receiving = rows.filter(
-        (r) => r.deviceId === d.id && r.state === 'running',
+        (r) =>
+          (r.steps?.[r.index]?.workerDeviceId || r.deviceId) === d.id &&
+          status(r) === 'running',
       ).length
       const capability = sides.length
         ? 'Codex · ' +
@@ -137,44 +140,68 @@ export function reportPage({
     .join('')
   const name = (id, os) => devices.find((d) => d.id === id)?.name || systems[os]
   const entry = (r) => {
-    const step = r.steps?.[r.index],
-      state = status(r)
+    const step = r.steps?.[r.index]
+    const quiet = status(r) === 'quiet'
+    const state = quiet ? 'quiet' : r.autoFailed ? 'failed' : r.state
     const result = r.answer || step?.result
     const sender = name(r.senderId, r.senderOs) || r.senderName
-    const dest = name(r.deviceId, r.os) || r.deviceName
-    const label =
-      state === 'done'
+    const dest =
+      name(
+        step?.workerDeviceId || step?.delivery?.deviceId || r.deviceId,
+        r.os,
+      ) || r.deviceName
+    const label = quiet
+      ? r.state === 'running'
+        ? 'Mất tín hiệu tiến độ'
+        : 'Chưa nhận việc'
+      : state === 'done'
         ? r.acknowledgedAt
           ? 'Đã xác nhận'
           : 'Đã báo cáo'
-        : phases[state] || 'Chưa rõ'
+        : state === 'ready' && step?.delivery
+          ? 'Đã tới máy'
+          : phases[state] || 'Chưa rõ'
     const details = [
       r.detail,
       ...(r.steps || []).filter((s) => s !== step).map((s) => s.result),
     ].filter(Boolean)
-    const delivery = step?.delivery
-    const receiving = delivery && name(delivery.deviceId, r.os)
-    const feedback =
-      state === 'ready' && r.type === 'job'
-        ? receiving
-          ? 'Đã tới ' + receiving + ' · Chờ ' + (step?.agent || 'AI') + ' nhận'
-          : 'Chờ máy nhận xác nhận đã tới'
-        : ''
-    return `<article id="report-${esc(r.id)}" class="reportItem${r.id === highlightedJob ? ' reportFocused' : ''}" data-state="${esc(state)}">
-   <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${time(r.time)}</time></div>
-   <div class="flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt ? 'CheckCheck' : state === 'failed' ? 'TriangleAlert' : state === 'done' ? 'CircleCheck' : state === 'running' ? 'Activity' : 'Clock3')}${esc(label)}</span></div>
-   <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
-   ${jobProgress(r, { esc, time })}
-   ${result || feedback ? `<p>${esc(result || feedback)}</p>` : state === 'ready' && Date.now() - r.time > 60000 ? '<p>Chưa có phản hồi từ máy nhận.</p>' : ''}
-   ${details.length ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>Chi tiết</summary><p>${esc(details.join('\n'))}</p></details>` : ''}
-   ${pending(r) && !db.waiting && !db.quotaPaused ? `<div class="reportActions">${btn('approve-job:' + r.id, 'Check', 'Duyệt', 'primary')}</div>` : ''}
-   </article>`
+    const progress = jobProgress(r, { esc, time, icon, quiet })
+    const compact = ['done', 'cancelled', 'failed'].includes(state) || quiet
+    const canAct = !db.waiting && !db.quotaPaused
+    const badge = {
+      failed: 'TriangleAlert',
+      done: 'CircleCheck',
+      running: 'Activity',
+      cancelled: 'X',
+    }
+    return `<article id="report-${esc(r.id)}" class="reportItem${r.id === highlightedJob && !quiet && status(r) !== 'history' ? ' reportFocused' : ''}" data-state="${esc(state)}">
+      <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${quiet ? 'Cập nhật cuối · ' : ''}${time(r.time)}</time></div>
+      <div class="reportTitle flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt ? 'CheckCheck' : badge[state] || 'Clock3')}${esc(label)}</span></div>
+      <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
+      ${compact ? '' : progress}
+      ${result ? `<p>${esc(result)}</p>` : ''}
+      ${details.length || (compact && progress) ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>Chi tiết</summary>${compact ? progress : ''}${details.length ? `<p>${esc(details.join('\n'))}</p>` : ''}</details>` : ''}
+      ${canAct && pending(r) ? `<div class="reportActions">${btn('approve-job:' + r.id, 'Check', 'Duyệt', 'primary')}</div>` : ''}
+      ${canAct && quiet ? `<div class="reportActions">${btn('close-quiet:' + r.id, 'X', 'Đóng yêu cầu', 'outline')}</div>` : ''}
+    </article>`
+  }
+  const group = (key, title, hint) => {
+    const list = rows.filter((r) => status(r) === key)
+    if (!list.length) return ''
+    const id = key + '/' + scope + '/' + (project?.id || 'all')
+    return `<details class="reportGroup" data-id="${esc(id)}" ${open.has(id) ? 'open' : ''}>
+      <summary>${icon('ChevronRight')}${title}<small>${list.length}</small></summary>
+      ${hint ? `<small class="groupHint">${hint}</small>` : ''}
+      <div class="reportList">${list.map(entry).join('')}</div>
+    </details>`
   }
   return `<div class="reportPage">
- <div class="reportMetrics">${metrics}</div>
- <div class="reportHeading flex"><h1>Thiết bị</h1><small>${devices.length}</small></div>
- <div class="reportMachines">${machines}</div>
- <div class="reportHeading flex"><h1>Hộp báo cáo</h1><small>${rows.length}</small></div>
- <section aria-live="polite">${rows.length ? rows.map(entry).join('') : `<div class="reportBlank">${icon('Radio')}<h2>Chưa có hoạt động</h2><small>Yêu cầu và báo cáo của AI sẽ tự hiện ở đây.</small></div>`}</section>
- </div>`
+    <div class="reportMetrics">${metrics}</div>
+    <div class="reportHeading flex"><h1>Thiết bị</h1><small>${devices.length}</small></div>
+    <div class="reportMachines">${machines}</div>
+    <div class="reportHeading flex"><h1>Hộp báo cáo</h1><small>${recentRows.length}</small></div>
+    ${group('quiet', 'Lâu chưa cập nhật', 'Đã 30 phút chưa có cập nhật. Việc vẫn có thể tiếp tục và sẽ tự hiện lại khi có phản hồi.')}
+    <div class="reportList" aria-live="polite">${recentRows.length ? recentRows.map(entry).join('') : `<div class="reportBlank">${icon('Radio')}<h2>${rows.length ? 'Không có hoạt động mới' : 'Chưa có hoạt động'}</h2><small>Yêu cầu và báo cáo của AI sẽ tự hiện ở đây.</small></div>`}</div>
+    ${group('history', 'Lịch sử', '')}
+  </div>`
 }
