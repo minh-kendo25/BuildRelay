@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.2</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.3</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -10,6 +10,8 @@
   </p>
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
+
+> **Windows · v0.9.3** — Nếu thoát rồi mở lại vẫn thấy bản cũ, hãy lưu công việc, đóng BuildRelay và [chạy bộ cài v0.9.3 một lần](https://github.com/minh-kendo25/BuildRelay/releases/download/v0.9.3/BuildRelay-Windows-x64.exe). Không cần gỡ ứng dụng. Các bản cập nhật tiếp theo có nút **Cài và mở lại**.
 
 ## Hộp thư và ghép phiên AI · v0.9.2
 
@@ -174,7 +176,7 @@ Khi có Node.js 20 trở lên trong thư mục cài đặt mặc định của W
 
 BuildRelay kiểm tra GitHub Releases khi khởi động và mỗi 6 giờ trong lúc chạy. Chọn **Tải bản mới** để mở gói phù hợp với máy trong trình duyệt, hoặc **Để sau** để hoãn thông báo phiên bản đó 24 giờ. Bạn có thể kiểm tra bất cứ lúc nào trong **Cài đặt → Kiểm tra cập nhật**.
 
-Từ **v0.8.0**, vào **Cài đặt** để bật tự cập nhật. BuildRelay xác minh kích thước và SHA-256 từ GitHub Releases trước khi dùng gói đã tải. Trên Windows, thoát ứng dụng để chạy bộ cài. Nếu tiến trình cũ giữ tệp, hãy cài thủ công. Trên Mac, ứng dụng mở DMG đã tải để bạn kéo vào Applications. Tắt tùy chọn trước khi thoát để hủy lượt cài tự động trên Windows.
+Vào **Cài đặt** để bật tự cập nhật. BuildRelay xác minh kích thước và SHA-256 của bộ cài từ GitHub Releases. Trên Windows, từ **v0.9.3**, chọn **Cài và mở lại** để cập nhật ngay hoặc **Cài khi thoát** khi đã bật tự cập nhật. Nếu mở ứng dụng trong lúc đang cài, trình cập nhật sẽ mở lại sau khi xác nhận phiên bản mới. Nếu thất bại, lần mở tiếp theo sẽ hiện thông báo và tùy chọn tải thủ công. Tắt tự cập nhật trước khi thoát để hủy lượt cài tự động. Trên Mac, mở DMG đã tải rồi kéo BuildRelay vào Applications.
 
 Khi repo còn riêng tư, cài GitHub CLI và đăng nhập bằng `gh auth login` trên từng máy có quyền đọc repo. Trình duyệt cần đăng nhập GitHub để tải bản riêng tư. Khi repo công khai, app tự kiểm tra qua API công khai.
 
@@ -274,6 +276,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.2/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.3/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

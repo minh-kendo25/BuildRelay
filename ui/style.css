@@ -767,6 +767,9 @@ details pre {
   background: #152724;
   border-color: #21403a;
 }
+.update-actions {
+  flex-wrap: wrap;
+}
 .aiNav .aiSettings {
   flex: 1;
   gap: 9px;

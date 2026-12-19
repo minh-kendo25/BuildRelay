@@ -688,24 +688,47 @@ function beginLogin() {
   })
 }
 let reminder
+function issueText(issue) {
+  const reason =
+    {
+      busy: 'Ứng dụng chưa đóng hẳn.',
+      'setup:2': 'Bộ cài đã dừng. Kiểm tra tiến trình BuildRelay còn mở.',
+      unchanged: 'Bộ cài đã kết thúc nhưng phiên bản chưa đổi.',
+      interrupted: 'Quá trình cập nhật bị gián đoạn.',
+      portable: 'Bản chạy trực tiếp cần cài thủ công.',
+      launch: 'Không khởi động được trình cập nhật.',
+      checksum: 'Tệp cài không khớp mã SHA-256.',
+    }[issue.reason] || 'Bộ cài không hoàn tất.'
+  return 'Chưa cài được v' + issue.version + '. ' + reason
+}
 function showUpdate() {
   if (!reminder || dialog.open) return
   const release = reminder
   reminder = null
+  const windows = !env.mac && release.ready
+  const detail = windows
+    ? release.staged
+      ? 'Đã kiểm tra SHA-256. Bạn có thể cài ngay hoặc cài khi thoát.'
+      : release.issue || 'BuildRelay sẽ tải và kiểm tra bộ cài trước khi đóng.'
+    : env.mac && release.url?.endsWith('.dmg')
+      ? 'Mở tệp DMG, kéo BuildRelay vào Applications rồi mở app từ đó.'
+      : 'Mở GitHub để xem các gói cài đặt.'
   modal(
-    'Có bản cập nhật mới',
+    release.issue ? 'Cập nhật chưa hoàn tất' : 'Có bản cập nhật mới',
     `<div class="flex"><img src="../dist/icon.png" width="46"><div><strong>BuildRelay ${esc(release.version)}</strong><small>Bản hiện tại · ${esc(env.version)}</small></div></div>
-  <p>${release.ready ? (env.mac && release.url?.endsWith('.dmg') ? 'Mở tệp DMG, kéo BuildRelay vào Applications rồi mở app từ đó.' : 'Mở GitHub trong trình duyệt để tải bản dành cho máy này.') : 'Mở GitHub để xem các gói cài đặt.'}</p>
-  <div class="flex">${btn('later:' + release.version, '', 'Để sau', 'end outline')}${btn('download:' + release.version, 'ArrowUpRight', release.ready ? 'Tải bản mới' : 'Xem bản mới', 'primary')}</div>`,
+  <p id="updateDetail" role="status">${esc(detail)}${windows ? ' Hãy lưu công việc trước khi cài.' : ''}</p>
+  <div class="flex update-actions">${btn('download:' + release.version, '', windows ? 'Tải thủ công' : release.ready ? 'Tải bản mới' : 'Xem bản mới', windows ? '' : 'primary')}${btn('later:' + release.version, '', release.staged ? 'Cài khi thoát' : 'Để sau', 'end outline')}${windows ? btn('install:' + release.version, '', 'Cài và mở lại', 'primary') : ''}</div>`,
   )
 }
 async function checkUpdates(manual = false) {
   const line = manual ? $('#updateStatus') : null
   if (line) line.textContent = 'Đang kiểm tra…'
-  const result = await relay.checkUpdates()
+  const result = { ...(await relay.checkUpdates()) }
   if (manual && !line?.isConnected) return
   if (result.version) {
-    if (env.autoUpdate && result.ready) {
+    if (env.updateIssue?.version === result.version)
+      result.issue = issueText(env.updateIssue)
+    if (env.autoUpdate && result.ready && !result.issue) {
       if (line) line.textContent = 'Đang tải và kiểm tra SHA-256…'
       if (await relay.stageUpdate(result.version)) {
         const info = env.mac
@@ -713,8 +736,11 @@ async function checkUpdates(manual = false) {
           : 'Đã xác minh v' + result.version + ' · Tự cài khi thoát.'
         if (line) line.textContent = info
         msg(info)
-        return
-      }
+        if (env.mac) return
+        result.staged = true
+      } else
+        result.issue =
+          'Chưa tải hoặc xác minh được bộ cài. Hãy thử lại hoặc tải thủ công.'
     }
     if (
       !manual &&
@@ -826,6 +852,24 @@ async function act(action) {
   if (cmd === 'retrySync') return location.reload()
   if (cmd === 'login') beginLogin()
   if (cmd === 'checkUpdates') checkUpdates(true)
+  if (cmd === 'install') {
+    const detail = $('#updateDetail')
+    if (!detail) return
+    detail.textContent = 'Đang tải và kiểm tra bộ cài…'
+    const buttons = [...dialog.querySelectorAll('button')]
+    for (const button of buttons) button.disabled = true
+    const block = (e) => e.preventDefault()
+    dialog.addEventListener('cancel', block)
+    try {
+      if (!(await relay.stageUpdate(id, true)))
+        detail.textContent =
+          'Chưa thể cài bản mới. Hãy thử lại hoặc chọn Tải thủ công.'
+    } finally {
+      for (const button of buttons) button.disabled = false
+      dialog.removeEventListener('cancel', block)
+    }
+    return
+  }
   if (cmd === 'later') {
     localStorage.setItem(action, String(Date.now() + 86400000))
     dialog.close()
@@ -898,6 +942,7 @@ document.addEventListener('change', (event) => {
       .autoUpdate(enabled)
       .then(() => {
         env.autoUpdate = enabled
+        if (enabled) checkUpdates()
         msg(enabled ? 'Đã bật cập nhật tự động' : 'Đã tắt cập nhật tự động')
       })
       .catch(() => msg('Không lưu được tùy chọn'))
@@ -921,6 +966,7 @@ document.addEventListener('keydown', (e) => {
 })
 document.body.classList.toggle('mac', env.mac)
 draw()
+if (env.updateIssue?.reason) msg(issueText(env.updateIssue))
 setTimeout(() => checkUpdates(), 3500)
 setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {

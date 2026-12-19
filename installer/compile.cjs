@@ -22,3 +22,15 @@ execFileSync(
   ],
   { stdio: 'inherit', windowsHide: true },
 )
+execFileSync(
+  compiler,
+  [
+    '/nologo',
+    '/target:winexe',
+    '/platform:x64',
+    '/optimize+',
+    '/out:' + path.resolve('build', 'ApplyUpdate.exe'),
+    path.join(__dirname, 'ApplyUpdate.cs'),
+  ],
+  { stdio: 'inherit', windowsHide: true },
+)

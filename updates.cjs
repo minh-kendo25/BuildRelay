@@ -206,38 +206,128 @@ async function stage(dir, release) {
     fs.rmdirSync(temporary)
   }
 }
-function onQuit(staged) {
-  if (!staged || process.platform !== 'win32') return
+// The desktop may already be gone when setup exits. Read the helper's
+// receipt on the next launch, with the running version as the final check.
+function lastAttempt(dir, current, now = Date.now()) {
   try {
-    const { file, asset } = staged
-    if (asset.name !== 'BuildRelay-Windows-x64.exe' || !verify(file, asset))
-      return
-    const script =
-      'Wait-Process -Id ([int]$env:BR_PID) -Timeout 90 -ErrorAction SilentlyContinue; if (!(Get-Process -Id ([int]$env:BR_PID) -ErrorAction SilentlyContinue) -and ((Get-FileHash -LiteralPath $env:BR_INSTALL -Algorithm SHA256).Hash -eq $env:BR_HASH)) { Start-Process -FilePath $env:BR_INSTALL -ArgumentList "/S" -WindowStyle Hidden }'
-    require('node:child_process')
-      .spawn(
-        path.join(
-          process.env.SystemRoot,
-          'System32',
-          'WindowsPowerShell',
-          'v1.0',
-          'powershell.exe',
-        ),
-        ['-NoProfile', '-NonInteractive', '-Command', script],
-        {
-          detached: true,
-          windowsHide: true,
-          stdio: 'ignore',
-          env: {
-            ...process.env,
-            BR_PID: String(process.pid),
-            BR_INSTALL: file,
-            BR_HASH: asset.digest.slice(7),
-          },
-        },
-      )
-      .on('error', () => {})
-      .unref()
-  } catch {}
+    const attempt = JSON.parse(
+      fs.readFileSync(path.join(dir, 'updates', 'attempt.json'), 'utf8'),
+    )
+    const { tag, pid, started } = attempt
+    if (!pattern.test(tag) || !newer(tag, current)) return null
+    const root = path.join(dir, 'updates', tag)
+    const result = path.join(root, 'result.txt')
+    const version = tag.replace(/^v/, '')
+    if (fs.existsSync(result)) {
+      const reason = fs.readFileSync(result, 'utf8').trim()
+      return {
+        version,
+        reason: reason === 'installed' ? 'unchanged' : reason || 'interrupted',
+      }
+    }
+    if (
+      Number.isInteger(pid) &&
+      pid > 0 &&
+      now >= started &&
+      now - started < 600000
+    ) {
+      try {
+        process.kill(pid, 0)
+        return { version, pending: true, root }
+      } catch {}
+    }
+    return { version, reason: 'interrupted' }
+  } catch {
+    return null
+  }
 }
-module.exports = { check, newer, selectAsset, verify, stage, onQuit }
+
+function deferLaunch(dir, current) {
+  const attempt = lastAttempt(dir, current)
+  if (!attempt?.pending) return false
+  try {
+    fs.writeFileSync(path.join(attempt.root, 'reopen'), '1')
+    return !!lastAttempt(dir, current)?.pending
+  } catch {
+    return false
+  }
+}
+
+function onQuit(
+  staged,
+  restart = false,
+  exe = process.execPath,
+  resources = process.resourcesPath,
+) {
+  if (!staged || process.platform !== 'win32') return false
+  const { file, asset, tag } = staged
+  const root = path.dirname(file)
+  const result = path.join(root, 'result.txt')
+  const record = (pid) =>
+    fs.writeFileSync(
+      path.join(root, '..', 'attempt.json'),
+      JSON.stringify({ tag, pid, started: Date.now() }),
+    )
+  try {
+    if (
+      !pattern.test(tag) ||
+      path.basename(root) !== tag ||
+      path.basename(file) !== 'BuildRelay-Windows-x64.exe' ||
+      asset.name !== path.basename(file)
+    )
+      return false
+    fs.rmSync(result, { force: true })
+    fs.rmSync(path.join(root, 'reopen'), { force: true })
+    record(0)
+    if (!verify(file, asset)) {
+      fs.writeFileSync(result, 'checksum')
+      return false
+    }
+    if (
+      !fs.existsSync(path.join(path.dirname(exe), 'Uninstall BuildRelay.exe'))
+    ) {
+      fs.writeFileSync(result, 'portable')
+      return false
+    }
+    const source = path.join(resources, 'ApplyUpdate.exe')
+    const helper = path.join(root, 'ApplyUpdate.exe')
+    fs.copyFileSync(source, helper)
+    if (!fs.readFileSync(source).equals(fs.readFileSync(helper)))
+      throw Error('Helper copy failed')
+    const child = require('node:child_process').spawn(
+      helper,
+      [
+        String(process.pid),
+        exe,
+        tag.replace(/^v/, ''),
+        asset.digest.slice(7),
+        restart ? 'restart' : 'quit',
+      ],
+      { detached: true, windowsHide: true, stdio: 'ignore', cwd: root },
+    )
+    child.on('error', () => {
+      try {
+        fs.writeFileSync(result, 'launch')
+      } catch {}
+    })
+    child.unref()
+    if (!child.pid) throw Error('Unable to start helper')
+    record(child.pid)
+    return true
+  } catch {
+    try {
+      fs.writeFileSync(result, 'launch')
+    } catch {}
+    return false
+  }
+}
+module.exports = {
+  check,
+  newer,
+  selectAsset,
+  verify,
+  stage,
+  onQuit,
+  lastAttempt,
+  deferLaunch,
+}

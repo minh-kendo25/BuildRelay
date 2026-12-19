@@ -16,6 +16,8 @@ const google = require('./sync.cjs')
 const updates = require('./updates.cjs')
 const { accessState, changeAccess } = require('./access.cjs')
 let loginId, available, checking, staged, downloading
+let installNow = false
+const windowsUpdate = app.isPackaged && process.platform === 'win32'
 function finishLogin(id, success) {
   if (!id || loginId !== id) return
   google.finish(id, success)
@@ -375,6 +377,9 @@ const handlers = {
           : undefined,
       roomId: settings.roomId,
       autoUpdate: !!settings.autoUpdate,
+      updateIssue: windowsUpdate
+        ? updates.lastAttempt(app.getPath('userData'), app.getVersion())
+        : null,
       mode: settings.mode,
       config,
       mac: process.platform === 'darwin',
@@ -491,23 +496,30 @@ const handlers = {
     if (!enabled) staged = null
     save('settings', settings)
   },
-  async stageUpdate(version) {
+  async stageUpdate(version, restart = false) {
+    const explicit = restart === true && windowsUpdate
     if (
       !app.isPackaged ||
-      !settings.autoUpdate ||
+      (!settings.autoUpdate && !explicit) ||
       !available?.ready ||
       available.version !== version ||
-      downloading
+      downloading ||
+      installNow
     )
       return false
     const release = available
     try {
       downloading = true
       const result = await updates.stage(app.getPath('userData'), release)
-      if (!settings.autoUpdate || available?.version !== version) return false
+      if ((!settings.autoUpdate && !explicit) || available?.version !== version)
+        return false
       if (process.platform === 'darwin')
         return !(await shell.openPath(result.file))
-      staged = result
+      staged = { ...result, tag: release.tag }
+      if (explicit) {
+        installNow = true
+        setImmediate(() => app.quit())
+      }
       return true
     } catch {
       return false
@@ -663,7 +675,12 @@ if (process.argv[cliIndex] === '--cli') {
       (result) => print(result, 0),
       (error) => print({ error: error.message }, 1),
     )
-} else if (!app.requestSingleInstanceLock()) app.quit()
+} else if (
+  windowsUpdate &&
+  updates.deferLaunch(app.getPath('userData'), app.getVersion())
+)
+  app.quit()
+else if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => {
     win?.restore()
@@ -698,6 +715,20 @@ else {
     win.webContents.on('will-navigate', (e) => e.preventDefault())
     win.webContents.on('render-process-gone', () => builder.reset())
     win.webContents.on('did-start-loading', () => builder.reset())
+    win.on('close', (event) => {
+      if (!windowsUpdate || !downloading || !settings.autoUpdate || installNow)
+        return
+      const choice = dialog.showMessageBoxSync(win, {
+        type: 'question',
+        title: 'BuildRelay',
+        message: 'Bản cập nhật chưa tải xong.',
+        detail: 'Nếu thoát bây giờ, BuildRelay sẽ thử tải lại lần sau.',
+        buttons: ['Chờ tải xong', 'Vẫn thoát'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      if (choice === 0) event.preventDefault()
+    })
     win.on('closed', () => {
       builder.reset()
       finishLogin(loginId, false)
@@ -711,7 +742,16 @@ else {
   })
   app.once('will-quit', () => {
     stopRoom()
-    if (app.isPackaged && settings.autoUpdate) updates.onQuit(staged)
+    if (
+      windowsUpdate &&
+      staged &&
+      (settings.autoUpdate || installNow) &&
+      !updates.onQuit(staged, installNow)
+    )
+      dialog.showErrorBox(
+        'BuildRelay',
+        'Không thể bắt đầu cập nhật. Hãy mở lại ứng dụng và chọn tải bộ cài thủ công.',
+      )
   })
   app.on('window-all-closed', () => app.quit())
 }
