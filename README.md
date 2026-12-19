@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.8.0</a></strong> · 16/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.0</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -10,6 +10,30 @@
   </p>
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
+
+## Thiết bị · v0.9.0
+
+![Ba máy trong phòng thử nghiệm LAN trên Windows](docs/devices.png)
+
+Cập nhật **tất cả máy** lên v0.9.0 trước khi giao việc cho một thiết bị cụ thể. Mở **Thiết bị → Đổi tên** để đặt tên dễ nhận biết. Mỗi bản cài có mã riêng, kể cả khi hai máy có cùng tên hoặc cùng hệ điều hành.
+
+| Cách kết nối | Thiết lập | Theo dõi |
+| --- | --- | --- |
+| **Chung mạng LAN** | Một máy chọn **Tạo phòng**, chọn địa chỉ Wi-Fi hoặc Ethernet và **Sao chép mã mời**. Những máy khác chọn **Nhập mã mời**. | Danh sách cập nhật mỗi 3 giây qua mạng nội bộ. Chỉ tải lại danh sách dự án khi dữ liệu đổi. |
+| **Khác mạng** | Đăng nhập cùng tài khoản Google trên từng máy. | Firebase nhận trạng thái khi mở app và khi có yêu cầu kiểm tra. Mở **Thiết bị** hoặc bấm **Kiểm tra** để làm mới. |
+
+Chọn dự án rồi mở thẻ máy đích và bấm **Giao việc** hoặc **Nhắn AI**. Chọn tên máy kèm mã trong danh sách để gửi đích danh. Chọn Windows hoặc Mac chung sẽ cho phép máy phù hợp nhận trước. Tín hiệu MCP cho biết trợ lý đang kết nối ở máy đó. Để xử lý yêu cầu, phiên AI vẫn cần lắng nghe đúng dự án.
+
+<details>
+<summary>Dữ liệu, mã mời và hạn mức</summary>
+
+- Phòng LAN dùng HTTPS trên IPv4 nội bộ, cổng TCP 45861. Giữ máy tạo phòng mở và kết nối cùng mạng. Không cần Google hoặc máy chủ bên ngoài. Nếu mạng chặn liên lạc giữa các thiết bị hoặc máy giữ phòng đổi IP, hãy kiểm tra mạng và tạo lại mã trên địa chỉ phù hợp.
+- Người có mã mời và truy cập được máy giữ phòng có quyền đọc, sửa toàn bộ dự án trong phòng. Chỉ gửi mã riêng cho thiết bị tin cậy. Đóng phòng để vô hiệu hóa mã. Mở lại ứng dụng sau khi thoát thông thường sẽ kết nối lại phòng đã lưu.
+- Dự án phòng LAN lưu trên máy giữ phòng, tách riêng khỏi Google và danh sách cục bộ cá nhân. Khi tạo lại phòng trên cùng máy, dữ liệu phòng cũ vẫn còn. Không tự nhập dự án Google vào LAN. Mã nguồn và đường dẫn thư mục ở lại từng máy.
+- Trên Firebase, lần kiểm tra thủ công cách nhau ít nhất 30 giây trên mỗi máy. Một lần kiểm tra thường ghi một yêu cầu và tối đa một phản hồi từ mỗi máy khác đang mở. Sau 60 giây chưa có tín hiệu mới, trạng thái trở về **Chưa xác nhận**. Hạn mức Firebase vẫn dùng chung cho tất cả tài khoản.
+- Chế độ kết nối được chọn thủ công. Trang điện thoại và Web Push vẫn cần Google. Không có bước tự chuyển dữ liệu LAN lên Firebase khi mất mạng.
+
+</details>
 
 ## Trạm AI · v0.8.0
 
@@ -62,7 +86,7 @@ Mỗi lượt gắn với dự án, hệ điều hành, trợ lý và nền tả
 
 1. Cập nhật BuildRelay trên hai máy, đăng nhập cùng tài khoản Google hoặc kết nối cùng máy chủ riêng. Chọn thư mục Git trên từng máy. Gạt **Kết nối AI** ở thanh bên của đúng dự án trên máy dùng AI. Kết nối lại MCP sau khi nâng cấp.
 2. Trên Windows, chọn **Điều phối AI → Giao việc → iOS → Mac**. Chọn trợ lý. Nếu cần, bật **Thêm bước review và kiểm thử**. Xem kỹ yêu cầu và duyệt trên desktop hoặc điện thoại. Các bước dùng cùng máy và cùng nền tảng.
-3. Trên Mac, mở BuildRelay. Chọn yêu cầu trong **Hàng đợi → Prompt nhận việc** rồi dán vào trợ lý đã kết nối. Hoặc chọn **Nhận việc** để tạo prompt chờ tối đa 45 giây. Máy tắt vẫn giữ việc chưa nhận trên dịch vụ đồng bộ. Nếu có nhiều máy cùng hệ điều hành, phiên hợp lệ đầu tiên nhận việc sẽ giữ bước đó.
+3. Trên Mac, mở BuildRelay. Chọn yêu cầu trong **Hàng đợi → Prompt nhận việc** rồi dán vào trợ lý đã kết nối. Hoặc chọn **Nhận việc** để tạo prompt chờ tối đa 45 giây. Máy tắt vẫn giữ việc chưa nhận trên dịch vụ đồng bộ. Khi chỉ chọn hệ điều hành, phiên hợp lệ đầu tiên nhận việc sẽ giữ bước đó. Chọn tên máy để chỉ định thiết bị.
 4. Mỗi bước trả một tóm tắt. Thành công thì bước sau được mở. Nếu thất bại, xem báo cáo, xử lý lỗi rồi chọn **Giao lại** và duyệt lại. Dừng trợ lý cũ trước khi giao lại việc đang chạy. Đóng yêu cầu không dừng tiến trình của trợ lý bên ngoài.
 
 <details>
@@ -225,6 +249,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.8.0/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.0/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

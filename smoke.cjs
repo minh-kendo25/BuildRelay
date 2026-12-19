@@ -33,6 +33,94 @@ module.exports = async (win, app) => {
     await run('document.querySelectorAll(".welcome [data-act=login]").length'),
     1,
   )
+  await click('nav:devices')
+  await click('device:lan')
+  await click('device:join')
+  await click('cancel')
+  await click('device:name')
+  await submit('Máy Windows')
+  await click('device:filter:old')
+  await click('device:filter:all')
+  assert.match(await run('document.body.innerText'), /Máy Windows/)
+  await wait(600)
+  win.webContents.invalidate()
+  await wait(750)
+  await screenshot('devices')
+  // Real, isolated TLS traffic. Only bind to this test machine.
+  const lan = require('./dist/lan.cjs')
+  const realAddresses = lan.addresses
+  lan.addresses = () => ['127.0.0.1']
+  await run("relay.lanSetup('create','127.0.0.1')").catch(() => {})
+  await wait(1800)
+  assert.equal(await run('relay.init().then(e=>e.mode)'), 'lan')
+  const { safeStorage } = require('electron')
+  const saved = JSON.parse(
+    fs.readFileSync(
+      require('node:path').join(app.getPath('userData'), 'settings.json'),
+      'utf8',
+    ),
+  )
+  const room = JSON.parse(
+    safeStorage.decryptString(Buffer.from(saved.room, 'base64')),
+  )
+  const remote = lan.parse(lan.invite(room, '127.0.0.1'))
+  const mac = {
+    id: require('node:crypto').randomUUID(),
+    os: 'darwin',
+    name: 'MacBook Pro',
+    agents: ['Codex'],
+    version: '0.9.0',
+  }
+  const mac2 = {
+    ...mac,
+    id: require('node:crypto').randomUUID(),
+    name: 'Mac mini',
+    agents: ['Claude Code'],
+  }
+  const project = {
+    id: require('node:crypto').randomUUID(),
+    type: 'project',
+    revision: 1,
+    name: 'BuildRelay',
+    time: Date.now(),
+  }
+  await lan.exchange(remote, { device: mac, item: project })
+  await lan.exchange(remote, { device: mac2 })
+  await click('device:check')
+  await wait(4300)
+  win.webContents.invalidate()
+  await wait(700)
+  assert.equal(await run("document.querySelectorAll('.deviceBox').length"), 3)
+  await screenshot('devices-many')
+  await click('device:job:' + mac2.id)
+  assert.equal(await run("document.querySelector('[name=os]').value"), mac2.id)
+  await submit('Test Mac mini')
+  await wait(400)
+  const sync = await lan.exchange(remote, { device: mac })
+  assert.equal(sync.result.find((r) => r.type === 'job')?.deviceId, mac2.id)
+  await click('nav:devices')
+  await click('device:chat:' + mac.id)
+  assert.equal(await run("document.querySelector('#st-os').value"), mac.id)
+  await run("document.querySelector('#st-input').value='Ping'")
+  await click('studio:send')
+  const chats = (await lan.exchange(remote, { device: mac })).result.filter(
+    (r) => r.type === 'chat',
+  )
+  assert.equal(chats[0]?.deviceId, mac.id)
+  await click('nav:devices')
+  await click('device:leave')
+  await run("document.querySelector('dialog form').requestSubmit();true")
+  await wait(1500)
+  assert.equal(await run('relay.init().then(e=>e.mode)'), 'local')
+  assert.equal(
+    await run("document.querySelectorAll('.projects button').length"),
+    0,
+  )
+  lan.addresses = realAddresses
+  console.log(
+    'Three LAN devices, isolated workspace, directed job/chat and exit OK',
+  )
+  await click('nav:home')
   await click('new:project')
   await submit('BuildRelay')
   assert.equal(await run('document.querySelectorAll(".card").length'), 2)

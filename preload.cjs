@@ -1,6 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron')
 const methods = [
   'init',
+  'deviceInfo',
+  'deviceName',
+  'lanSetup',
+  'lanSync',
+  'copyRoom',
   'local',
   'allowRun',
   'startRun',

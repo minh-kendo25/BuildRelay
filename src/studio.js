@@ -31,10 +31,12 @@ export function studioPage({
     agent = workers[0],
     platform = env.mac ? 'iOS' : 'Android',
     os = computer,
+    deviceId = '',
     publicKey,
     seen
   const drafts = new Map()
-  const thread = () => [db.scope, selected()?.id, agent, os, platform].join('/')
+  const thread = () =>
+    [db.scope, selected()?.id, agent, deviceId || os, platform].join('/')
   const items = (type) =>
     db.rows.filter((r) => r.project === selected()?.id && r.type === type)
   const button = (action, ico, label, cls = 'outline') =>
@@ -45,20 +47,27 @@ export function studioPage({
     )
       .map(
         ([k, v]) =>
-          `<option value="${k}" ${k === value ? 'selected' : ''}>${v}</option>`,
+          `<option value="${esc(k)}" ${k === value ? 'selected' : ''}>${esc(v)}</option>`,
       )
       .join('')}</select>`
   function chat() {
+    const choices = { ...systems, ...db.destinations() }
+    if (deviceId && !choices[deviceId])
+      choices[deviceId] = 'Chưa phản hồi · ' + deviceId.slice(0, 5)
     const id = selected().id
     const shared = env.writable.includes(id) && env.shared.includes(id)
     const rows = items('chat')
       .filter(
-        (r) => r.os === os && r.platform === platform && r.agent === agent,
+        (r) =>
+          (r.deviceId || '') === deviceId &&
+          r.os === os &&
+          r.platform === platform &&
+          r.agent === agent,
       )
       .sort((a, b) => a.sent - b.sent)
     return `<section class="conversation">
  <div class="st-bar flex">${workers.map((a) => button('agent:' + a, '', a, agent === a ? 'active' : '')).join('')}
- <div class="end flex">${picker('platform', { Android: 'Android', iOS: 'iOS' }, platform)}${picker('os', env.mode === 'local' ? { [computer]: systems[computer] } : systems, os)}</div></div>
+ <div class="end flex">${picker('platform', { Android: 'Android', iOS: 'iOS' }, platform)}${picker('os', env.mode === 'local' ? { [computer]: systems[computer] } : choices, deviceId || os)}</div></div>
  <div class="st-stream">${
    rows.length
      ? rows
@@ -71,11 +80,11 @@ export function studioPage({
          .join('')
      : `<div class="st-intro"><div class="st-mark">${icon('Send')}</div><h2>Trò chuyện với ${agent}</h2>
  <small>${platform} · ${systems[os]} · ${esc(selected().name)}</small>
- <p>${!shared && os === computer ? 'Bật ghi AI cho dự án này để nhận phản hồi.' : 'Dán prompt vào phiên AI đang mở trên máy nhận.'}</p>
- ${!shared && os === computer ? btn('mcp', 'Plug', 'Kết nối AI', 'outline') : button('prompt', 'Copy', 'Sao chép prompt', 'outline')}</div>`
+ <p>${!shared && (deviceId ? deviceId === env.device.id : os === computer) ? 'Bật ghi AI cho dự án này để nhận phản hồi.' : 'Dán prompt vào phiên AI đang mở trên máy nhận.'}</p>
+ ${!shared && (deviceId ? deviceId === env.device.id : os === computer) ? btn('mcp', 'Plug', 'Kết nối AI', 'outline') : button('prompt', 'Copy', 'Sao chép prompt', 'outline')}</div>`
  }</div>
  <div class="st-compose"><textarea id="st-input" rows="2" maxlength="1800" placeholder="Nhắn cho ${agent} trên ${systems[os]}…">${esc(drafts.get(thread()))}</textarea>
- <div class="flex">${rows.length ? button('prompt', 'Copy', 'Prompt lắng nghe', '') : ''}<small>${os === computer ? 'Máy này' : 'Máy bên kia'} · Cần phiên AI lắng nghe</small>${button('send', 'Send', 'Gửi', 'primary end')}</div></div>
+ <div class="flex">${rows.length ? button('prompt', 'Copy', 'Prompt lắng nghe', '') : ''}<small>${(deviceId ? deviceId === env.device.id : os === computer) ? 'Máy này' : 'Máy bên kia'} · Cần phiên AI lắng nghe</small>${button('send', 'Send', 'Gửi', 'primary end')}</div></div>
  </section>`
   }
   function skills() {
@@ -117,7 +126,7 @@ export function studioPage({
      .map((r) => {
        const local = live.localRun(r.id),
          stale = r.state === 'armed' && Date.now() > r.expires
-       return `<section class="st-card"><div class="flex"><h2>${esc(r.name)} · ${esc(systems[r.os])}</h2><small>${esc(r.platform)} · ${stale ? 'Hết hạn' : r.state === 'armed' ? 'Sẵn sàng' : esc(phases[r.state])} · ${time(r.time)}</small>
+       return `<section class="st-card"><div class="flex"><h2>${esc(r.name)} · ${esc(r.deviceName || systems[r.os])}</h2><small>${esc(r.platform)} · ${stale ? 'Hết hạn' : r.state === 'armed' ? 'Sẵn sàng' : esc(phases[r.state])} · ${time(r.time)}</small>
  <div class="end flex">${r.state === 'armed' && !stale ? button('start:' + r.id, 'Send', 'Bắt đầu', 'primary') : ''}${r.state === 'running' && !local ? button('watch:' + r.id, 'Monitor', 'Xem trực tiếp') : ''}${['armed', 'running', 'ready'].includes(r.state) ? button('stop:' + r.id, 'X', 'Hủy', '') : ''}</div></div>
  ${r.state === 'running' || r.log ? `<pre id="log-${esc(r.id)}">${esc(live.logOf(r))}</pre>` : ''}</section>`
      })
@@ -189,7 +198,9 @@ export function studioPage({
       }
     }
     $('#st-os').onchange = (e) => {
-      os = e.target.value
+      const d = db.destination(e.target.value)
+      deviceId = d?.id || ''
+      os = d?.os || e.target.value
       draw()
     }
     $('#st-platform').onchange = (e) => {
@@ -227,11 +238,16 @@ export function studioPage({
         value = input.value
       if (!value.trim()) return input.focus()
       if (
-        os === computer &&
+        (deviceId ? deviceId === env.device.id : os === computer) &&
         (!env.shared.includes(project) || !env.writable.includes(project))
       )
         return act('mcp')
-      await db.save(queueChat(project, agent, os, platform, value))
+      await db.save({
+        ...queueChat(project, agent, os, platform, value),
+        ...(deviceId
+          ? { deviceId, deviceName: db.destination(deviceId)?.name }
+          : {}),
+      })
       if (drafts.get(key) === value) drafts.delete(key)
       draw()
       const stream = $('.st-stream')
@@ -358,5 +374,17 @@ export function studioPage({
     )
     if (event) notify(event.type).catch(() => {})
   }
-  return { render, remember, handle, refresh, tick: live.tick }
+  return {
+    target(d) {
+      tab = 'chat'
+      deviceId = d.id
+      os = d.os
+      platform = os === 'darwin' ? 'iOS' : 'Android'
+    },
+    render,
+    remember,
+    handle,
+    refresh,
+    tick: live.tick,
+  }
 }

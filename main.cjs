@@ -170,15 +170,20 @@ function publish(payload, access) {
   }
   const items = payload.items.filter(
     (row) =>
-      !['pipeline', 'pushkey', 'pushsub', 'wire', 'ability'].includes(
+      (!row.deviceId ||
+        !['chat', 'job'].includes(row.type) ||
+        row.deviceId === settings.deviceId) &&
+      !['device', 'pipeline', 'pushkey', 'pushsub', 'wire', 'ability'].includes(
         row.type,
-      ) && ids.has(row.type === 'project' ? row.id : row.project),
+      ) &&
+      ids.has(row.type === 'project' ? row.id : row.project),
   )
   const visible = items.filter((i) => i.type === 'project').map((i) => i.id)
   connections.publish(visible, (keys) =>
     save('shared', {
       connections: keys,
       grants: access.grants,
+      deviceId: settings.deviceId,
       items,
       roots,
       source: payload.source,
@@ -186,7 +191,104 @@ function publish(payload, access) {
     }),
   )
 }
+const lan = require('./dist/lan.cjs')
+let roomServer, roomData, roomConfig, opening
+
+function identity() {
+  return {
+    id: settings.deviceId,
+    name:
+      settings.deviceName ||
+      (process.platform === 'darwin' ? 'Mac' : 'Windows') +
+        ' · ' +
+        settings.deviceId?.slice(0, 5),
+    os: process.platform,
+    version: app.getVersion(),
+    agents: [
+      ...new Set(
+        connections
+          .list()
+          .filter((p) => p.state === 'online')
+          .map((p) => p.agent),
+      ),
+    ].slice(0, 12),
+  }
+}
+const protect = (r) =>
+  safeStorage.encryptString(JSON.stringify(r)).toString('base64')
+const unlock = (value) =>
+  JSON.parse(safeStorage.decryptString(Buffer.from(value, 'base64')))
+function stopRoom() {
+  roomServer?.close()
+  roomServer?.closeAllConnections()
+  roomServer = roomData = roomConfig = undefined
+}
+async function openRoom() {
+  if (settings.mode !== 'lan') throw Error('Not LAN')
+  if (opening) return opening
+  if (roomConfig) return roomConfig
+  const encrypted = settings.room
+  opening = (async () => {
+    const room = unlock(encrypted)
+    if (room.key) {
+      const state = lan.roomState(read('lan-projects', []), (rows) =>
+        save('lan-projects', rows),
+      )
+      const server = await lan.listen(room, room.ip, state)
+      if (settings.mode !== 'lan' || encrypted !== settings.room) {
+        server.close()
+        throw Error('Changed mode')
+      }
+      roomServer = server
+      roomData = state
+    }
+    roomConfig = room
+    return room
+  })()
+  try {
+    return await opening
+  } finally {
+    opening = null
+  }
+}
 const handlers = {
+  deviceName(name) {
+    if (typeof name !== 'string' || !name.trim() || name.length > 48)
+      throw Error('Invalid name')
+    settings.deviceName = name.trim()
+    save('settings', settings)
+    return identity()
+  },
+  deviceInfo() {
+    return identity()
+  },
+  async lanSetup(action, value) {
+    if (!safeStorage.isEncryptionAvailable()) throw Error('No secure storage')
+    let room
+    if (action === 'create') {
+      if (!lan.addresses().includes(value)) throw Error('Invalid interface')
+      room = { ...lan.create(), ip: value }
+      const check = await lan.listen(room, value, () => ({}))
+      await new Promise((resolve) => check.close(resolve))
+    } else if (action === 'join') {
+      room = lan.parse(value.trim())
+      await lan.exchange(room, { device: identity() })
+    } else throw Error('Invalid option')
+    settings.room = protect(room)
+    settings.lanHost = !!room.key
+    settings.roomId = room.id
+    handlers.switchMode('lan')
+  },
+  async copyRoom() {
+    const room = await openRoom()
+    if (!room.key) throw Error('Host only')
+    clipboard.writeText(lan.invite(room, room.ip))
+  },
+  async lanSync(item, known) {
+    const room = await openRoom()
+    const query = { device: identity(), item, known }
+    return room.key ? roomData(query) : lan.exchange(room, query)
+  },
   allowRun: builder.arm,
   startRun: builder.start,
   runStatus: builder.status,
@@ -203,8 +305,16 @@ const handlers = {
     return pushes.send(uid, ...args)
   },
   init() {
+    if (!settings.deviceId) {
+      settings.deviceId = crypto.randomUUID()
+      save('settings', settings)
+    }
     return {
       version: app.getVersion(),
+      device: identity(),
+      addresses: lan.addresses(),
+      lanHost: settings.lanHost,
+      roomId: settings.roomId,
       autoUpdate: !!settings.autoUpdate,
       mode: settings.mode,
       config,
@@ -233,6 +343,12 @@ const handlers = {
     settings.grants = {}
     builder.reset()
     cloudUser = undefined
+    stopRoom()
+    if (mode !== 'lan') {
+      delete settings.room
+      delete settings.roomId
+      delete settings.lanHost
+    }
     settings.mode = mode
     save('settings', settings)
     // Only the main process reloads the trusted application after a mode change.
@@ -535,6 +651,7 @@ else {
       })
   })
   app.once('will-quit', () => {
+    stopRoom()
     if (app.isPackaged && settings.autoUpdate) updates.onQuit(staged)
   })
   app.on('window-all-closed', () => app.quit())

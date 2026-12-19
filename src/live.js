@@ -22,7 +22,8 @@ async function connect(run, wire) {
   const id = run.id
   close(id)
   const peer = new RTCPeerConnection({
-    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+    iceServers:
+      db.env?.mode === 'lan' ? [] : [{ urls: 'stun:stun.l.google.com:19302' }],
   })
   const link = {
     peer,
@@ -122,6 +123,8 @@ export async function allow(project, kind, scheme, platform) {
       ...ticket,
       name: kind === 'LOG' ? 'Theo dõi log' : kind,
       type: 'pipeline',
+      deviceId: db.env.device.id,
+      deviceName: db.env.device.name,
       state: 'armed',
       wire: crypto.randomUUID(),
     })

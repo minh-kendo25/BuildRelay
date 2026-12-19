@@ -17,9 +17,10 @@ import {
   runTransaction,
 } from 'firebase/firestore'
 export const env = await relay.init()
-const app = initializeApp(env.config)
-const auth = initializeAuth(app, { persistence: indexedDBLocalPersistence })
-const db = getFirestore(app)
+const app = env.mode === 'lan' ? null : initializeApp(env.config)
+const auth =
+  app && initializeAuth(app, { persistence: indexedDBLocalPersistence })
+const db = app && getFirestore(app)
 export let rows = [],
   status = 'Đang kết nối',
   account = '',
@@ -36,7 +37,10 @@ export async function google(id, received) {
   const token = await relay.login(id)
   received()
   const { user } = await signInWithCredential(
-    auth,
+    auth ||
+      initializeAuth(initializeApp(env.config), {
+        persistence: indexedDBLocalPersistence,
+      }),
     GoogleAuthProvider.credential(token),
   )
   await writes
@@ -57,7 +61,77 @@ export function snapshot() {
 export function share() {
   if (env.mcp) return relay.publish(snapshot())
 }
+export let devices = []
+let lastCloudCheck = 0
+const lastProbes = new Map()
+let syncingDevice = false,
+  started = false,
+  refreshTimer
+function scheduleDevice() {
+  if (env.mode !== 'cloud' || waiting || quotaPaused || !env.device) return
+  clearTimeout(refreshTimer)
+  refreshTimer = setTimeout(() => announce(false).catch(() => {}), 1300)
+}
+export async function announce(probe = false, rename = false) {
+  if (env.mode === 'lan') {
+    if (!pending) return
+    await pending
+    pending = poll()
+    return pending
+  }
+  if (
+    env.mode !== 'cloud' ||
+    waiting ||
+    quotaPaused ||
+    !env.device ||
+    syncingDevice
+  )
+    return
+  const now = Date.now()
+  if (probe && now - lastCloudCheck < 30000) return 'cooldown'
+  const others = devices.filter(
+    (d) =>
+      d.id !== env.device.id &&
+      d.probe &&
+      d.probe > now - 30000 &&
+      d.probe <= now + 5000 &&
+      lastProbes.get(d.id) !== d.probe,
+  )
+  if (!rename && !probe && started && !others.length) return
+  syncingDevice = true
+  try {
+    const device = await relay.deviceInfo()
+    const old = devices.find((d) => d.id === device.id)
+    const result = await save({
+      ...device,
+      type: 'device',
+      revision: old?.revision || 0,
+      probe: probe ? now : old?.probe || 0,
+    })
+    if (probe) lastCloudCheck = now
+    started = true
+    for (const other of others) lastProbes.set(other.id, other.probe)
+    return result
+  } finally {
+    syncingDevice = false
+  }
+}
+export function destination(id) {
+  return devices.find((d) => d.id === id)
+}
+export function addressed(row) {
+  return !row.deviceId || row.deviceId === env.device?.id
+}
+export function destinations() {
+  return Object.fromEntries(
+    devices.map((d) => [d.id, d.name + ' · ' + d.id.slice(0, 5)]),
+  )
+}
 function update(list, message) {
+  if (env.mode === 'cloud') {
+    devices = list.filter((r) => r.type === 'device' && !r.deleted)
+    scheduleDevice()
+  }
   items = list
   const projects = new Set(
     list.filter((i) => i.type === 'project' && !i.deleted).map((i) => i.id),
@@ -74,6 +148,15 @@ function update(list, message) {
 async function poll() {
   clearTimeout(nextPoll)
   try {
+    if (env.mode === 'lan') {
+      const packet = await relay.lanSync(null, etag)
+      etag = packet.etag
+      devices = packet.devices.map((d) => ({ ...d, time: Date.now() - d.age }))
+      if (packet.result || status !== 'Đã đồng bộ')
+        update(packet.result || items)
+      else document.dispatchEvent(new Event('devices'))
+      return
+    }
     const data = await relay.fetchHost(null, etag)
     if (data) {
       etag = data.etag
@@ -83,9 +166,12 @@ async function poll() {
     status = 'Mất kết nối'
     render()
   } finally {
-    nextPoll = setTimeout(() => {
-      pending = poll()
-    }, 7000)
+    nextPoll = setTimeout(
+      () => {
+        pending = poll()
+      },
+      env.mode === 'lan' ? 3000 : 7000,
+    )
   }
 }
 let transferring = false
@@ -111,8 +197,8 @@ function failed(error) {
 export async function start(fn) {
   render = fn
   if (env.mode === 'local') return update(env.local)
-  if (env.mode === 'host') {
-    scope = env.host
+  if (env.mode === 'host' || env.mode === 'lan') {
+    scope = env.mode === 'lan' ? 'lan:' + env.roomId : env.host
     pending = poll()
     return pending
   }
@@ -200,6 +286,17 @@ function executeCommand(event) {
       pendingProjects.has(event.project)
     )
       throw Error('Project not ready, expired or read only')
+    if (
+      ['reply_chat', 'claim_chat', 'claim_job', 'finish_job'].includes(
+        event.action,
+      ) &&
+      !addressed(
+        rows.find(
+          (r) => r.id === (event.input.jobId || event.input.messageId),
+        ) || {},
+      )
+    )
+      throw Error('Wrong destination device')
     const { item, existing } = prepare(
       rows,
       event.project,
@@ -295,6 +392,7 @@ async function commit(input) {
       code: 'Nội dung quá dài. Hãy rút gọn trước khi lưu.',
     })
   if (
+    item.type !== 'device' &&
     item.type !== 'project' &&
     !rows.some((p) => p.type === 'project' && p.id === item.project)
   )
@@ -325,6 +423,12 @@ async function commit(input) {
       }
       const old = await tx.get(ref)
       if (
+        item.type === 'device' &&
+        (item.id !== env.device.id ||
+          (old.exists() && decode(old).type !== 'device'))
+      )
+        throw Error('409')
+      if (
         [
           'job',
           'pipeline',
@@ -351,8 +455,9 @@ async function commit(input) {
       failed(error)
       throw Object.assign(Error(quotaMessage), { code: quotaMessage })
     })
-  } else if (env.mode === 'host') {
-    await relay.fetchHost(item)
+  } else if (env.mode === 'host' || env.mode === 'lan') {
+    if (env.mode === 'lan') await relay.lanSync(item, etag)
+    else await relay.fetchHost(item)
     await pending
     pending = poll()
     await pending

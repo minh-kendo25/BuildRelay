@@ -1,0 +1,124 @@
+.devices .total,
+.devices .badge {
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 6px 10px;
+  background: #252934;
+  color: #abb7ce;
+  white-space: nowrap;
+}
+.devices .up,
+.devices .total {
+  color: #76e7c7;
+  background: #15322e;
+}
+.networkRow,
+.deviceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.devices .network {
+  border: 1px solid #343a49;
+  background: linear-gradient(115deg, #1c2130, #171921);
+  padding: 20px;
+  gap: 14px;
+  border-radius: 15px;
+  font-size: 16px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.devices .network:hover,
+.devices .network.chosen {
+  border-color: #728bff;
+  background: linear-gradient(110deg, #242f50, #191e30);
+}
+.network b,
+.machine {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #303e62;
+  color: #abc1ff;
+  flex-shrink: 0;
+}
+.network:nth-child(2) b {
+  background: #203d3b;
+  color: #80e4ce;
+}
+.network b svg,
+.machine svg {
+  width: 22px;
+  height: 22px;
+}
+.network > svg {
+  margin-left: auto;
+  color: #a3b4ef;
+}
+.network small,
+.machineName small {
+  margin-top: 6px;
+}
+.devices .deviceActions {
+  min-height: 72px;
+}
+.deviceFilters {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  gap: 5px;
+}
+.deviceGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 345px), 1fr));
+  margin-bottom: 20px;
+}
+.deviceBox {
+  padding: 20px;
+  max-width: 570px;
+}
+.deviceMeta {
+  margin: 18px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  color: #a6b0c7;
+  font-size: 13px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.deviceMeta span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.deviceMeta svg {
+  width: 15px;
+}
+.machineName {
+  min-width: 0;
+}
+.machineName h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.devices details {
+  color: #9da8bc;
+  font-size: 13px;
+  line-height: 1.6;
+}
+aside nav:first-of-type button {
+  padding-block: 9px;
+}
+@media (max-height: 760px) {
+  aside nav:first-of-type button {
+    padding-block: 6px;
+  }
+  aside .brand {
+    height: 62px;
+  }
+  aside .caption {
+    margin-top: 12px;
+  }
+}

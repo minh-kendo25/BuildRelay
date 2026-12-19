@@ -1,3 +1,4 @@
+import { devicePage } from './devices'
 import { studioPage } from './studio'
 import { control } from './control'
 import { clients, connection, promptFor, cliFor } from './prompts'
@@ -116,6 +117,7 @@ const btn = (action, ico, text = '', cls = '', title = '') =>
 const nav = {
   hub: ['Radio', 'Điều phối AI'],
   studio: ['Command', 'Trạm AI'],
+  devices: ['Monitor', 'Thiết bị'],
   home: ['LayoutGrid', 'Tổng quan'],
   task: ['ListChecks', 'Công việc'],
   build: ['Layers3', 'Lịch sử build'],
@@ -130,7 +132,7 @@ const names = {
 const platforms = ['Android', 'iOS']
 const states = ['Cần làm', 'Đang làm', 'Hoàn tất']
 const builds = ['Thành công', 'Đang build', 'Thất bại']
-let page = 'home',
+let page = env.mode === 'lan' ? 'devices' : 'home',
   filter = 'Tất cả',
   project,
   list = [],
@@ -262,7 +264,7 @@ function draw() {
   <div class="caption flex">Dự án ${btn('new:project', 'Plus', '', 'end', 'Tạo dự án')}</div>
   <nav class="projects">${projects.map((i) => btn('go:' + i.id, 'Box', i.name, i.id === project?.id ? 'current' : '')).join('')}</nav>
   <nav>${btn('monitor', 'Activity', 'Phiên AI')}${aiNav(project)}${btn('settings', 'Settings2', 'Cài đặt')}</nav>
-  <button class="account" data-act="settings"><b>${icon(env.mode === 'local' ? 'Monitor' : 'Cloud')}</b><div><span>${esc(db.account || (env.mode === 'local' ? 'Cục bộ' : 'Máy chủ riêng'))}</span><small>${env.mode === 'local' ? 'Đăng nhập Google' : 'Quản lý kết nối'}</small></div>${icon('ChevronsUpDown')}</button>`
+  <button class="account" data-act="settings"><b>${icon(env.mode === 'local' ? 'Monitor' : 'Cloud')}</b><div><span>${esc(db.account || (env.mode === 'local' ? 'Cục bộ' : env.mode === 'lan' ? 'Mạng LAN' : 'Máy chủ riêng'))}</span><small>${env.mode === 'local' ? 'Đăng nhập Google' : 'Quản lý kết nối'}</small></div>${icon('ChevronsUpDown')}</button>`
   $('header').innerHTML =
     `${icon(nav[page][0])} ${nav[page][1]} ${project ? icon('ChevronRight') + '<strong>' + esc(project.name) + '</strong>' : ''}
   ${btn('search', 'Search', '', 'end', 'Tìm kiếm (Ctrl/⌘ K)')}${btn('settings', env.mode === 'local' ? 'HardDrive' : 'Cloud', db.status, 'sync')}
@@ -284,6 +286,7 @@ function draw() {
     ? `<div class="title flex">${mark()}<h1>${esc(title)}</h1>${btn('edit:' + project.id, 'Pencil', '', '', 'Sửa dự án')}
   ${btn('new:note', 'NotebookPen', 'Ghi chú', 'end outline')}${btn('new:' + (page === 'home' ? 'task' : page), 'Plus', 'Thêm ' + names[page === 'home' ? 'task' : page], 'primary')}</div>${content}`
     : welcome()
+  if (page === 'devices') $('main').innerHTML = devices.render()
   if (page === 'hub' && project) $('main').innerHTML = hub.render(project)
   if (page === 'studio' && project) studio.render(project, restore)
   createIcons({ icons })
@@ -316,7 +319,7 @@ const field = (
   `<label>${label}<input type="${type}" name="${id}" maxlength="${max}" value="${esc(value)}" ${required ? 'required' : ''}></label>`
 const modes =
   () => `<div class="stack">${env.mode !== 'cloud' ? btn('login', 'Cloud', 'Đăng nhập bằng Google', 'primary') : btn('local', 'Unplug', 'Đăng xuất Google', 'outline')}
-${env.mode === 'host' ? btn('local', 'HardDrive', 'Về dữ liệu cục bộ', 'outline') : ''}${btn('host', 'Server', 'Máy chủ riêng', 'outline')}</div>`
+${env.mode === 'lan' ? btn('device:leave', 'Unplug', 'Rời mạng LAN', 'outline') : env.mode === 'host' ? btn('local', 'HardDrive', 'Về dữ liệu cục bộ', 'outline') : ''}${btn('host', 'Server', 'Máy chủ riêng', 'outline')}</div>`
 function editor(type, item = {}, platform) {
   const isBuild = type === 'build'
   const existing = item.id
@@ -536,6 +539,20 @@ const studio = studioPage({
   selected: () => project,
   act,
 })
+const devices = devicePage({
+  btn,
+  icon,
+  esc,
+  time,
+  field,
+  modal,
+  dialog,
+  msg,
+  draw,
+  act,
+  studio,
+  selected: () => project,
+})
 const hub = control({
   btn,
   icon,
@@ -723,6 +740,7 @@ dialog.addEventListener('close', () => {
 
 async function act(action) {
   const [cmd, id] = action.split(':')
+  if (cmd === 'device') return devices.handle(action)
   if (cmd === 'studio') return studio.handle(action)
   if (cmd === 'hub') return hub.handle(action)
   const item = [...projects, ...list].find((i) => i.id === id)
@@ -734,6 +752,7 @@ async function act(action) {
       localStorage.selected = id
     }
     page = cmd === 'go' ? 'home' : id
+    if (page === 'devices') devices.enter()
     filter = 'Tất cả'
     dialog.close()
     draw()
@@ -792,7 +811,7 @@ async function act(action) {
   if (cmd === 'settings')
     modal(
       'Cài đặt',
-      `<p>${esc(db.account || (env.mode === 'host' ? env.host : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>
+      `<p>${esc(db.account || (env.mode === 'host' ? env.host : env.mode === 'lan' ? 'Mạng LAN' : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>
     ${db.syncProblem ? `<p>${esc(db.syncProblem)}</p>` : ''}
     ${env.mode === 'cloud' && db.status !== 'Đã đồng bộ' ? btn('retrySync', 'RefreshCw', 'Thử đồng bộ lại', 'outline') : ''}
     ${modes()}

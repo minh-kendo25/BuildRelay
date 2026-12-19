@@ -36,6 +36,7 @@ async function build() {
   for (const file of ['index.html', 'style.css', 'sw.js', 'app.webmanifest'])
     fs.copyFileSync('mobile/' + file, 'dist/hosting/mobile/' + file)
   bundle('mobile/app.js', 'hosting/mobile/app.js')
+  bundle('lan.cjs', 'lan.cjs', 'node')
   bundle('push.cjs', 'push.cjs', 'node')
   bundle('bridge.js', 'bridge.cjs', 'node')
   bundle('cli.js', 'cli.cjs', 'node')

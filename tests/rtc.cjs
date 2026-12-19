@@ -6,7 +6,7 @@ module.exports = async (run) => {
     .readFileSync('src/live.js', 'utf8')
     .replace(/import .*\n/g, '')
     .replaceAll('export ', '')
-    .replace(/iceServers:\s*\[[^\]]*\]/, 'iceServers:[]')
+    .replace(/iceServers:[\s\S]*?19302'[\s\S]*?\]/, 'iceServers:[]')
   const result = await run(`(async()=>{
  const db={rows:[{type:'pipeline',id:'test-run',project:'isolated',state:'running',wire:'test-wire'}],scope:'test',async save(r){this.rows[1]=r;this.rows[1].time=Date.now();return r}}
  const relay={runStatus:async()=>({state:'running',log:'BuildRelay RTC OK'})}

@@ -98,7 +98,7 @@ export function control({
     draw()
   }
   const label = (r) =>
-    `<span>${esc(name(r.project))} · ${esc(systems[r.os])} · ${esc(r.platform)}</span>`
+    `<span>${esc(name(r.project))} · ${esc(r.deviceName || systems[r.os])} · ${esc(r.platform)}</span>`
   const empty = (text, action, title) =>
     `<div class="hubEmpty">${icon('Activity')}<p>${text}</p>${btn(action, 'Plus', title, 'outline')}</div>`
   const steps = (j) =>
@@ -300,7 +300,7 @@ export function control({
       'Giao việc cho AI',
       picker(project) +
         field('Yêu cầu', 'name', title, true, 100) +
-        `<div class="flex">${select('Nền tảng', 'platform', sides, side)}${pick('Máy nhận', 'os', env.mode === 'local' ? { [os]: systems[os] } : systems, dest)}</div>
+        `<div class="flex">${select('Nền tảng', 'platform', sides, side)}${pick('Máy nhận', 'os', env.mode === 'local' ? { [os]: systems[os] } : { ...systems, ...db.destinations() }, dest)}</div>
     <div class="flex">${select('Trợ lý', 'agent', ['Tự phân công', ...agents], 'Codex')}${pick('Bước đầu', 'role', { work: roles.work, inspect: roles.inspect }, readonly ? 'inspect' : 'work')}</div>` +
         detail(
           'Chi tiết',
@@ -314,6 +314,8 @@ export function control({
       'Gửi chờ duyệt',
       async (v) => {
         if (!v.name.trim()) inputError('Nhập yêu cầu.')
+        const device = db.destination(v.os)
+        if (device) v.os = device.os
         if (env.mode === 'local' && v.os !== os)
           inputError('Kết nối đồng bộ để giao việc sang máy khác.')
         if (v.agent === 'Tự phân công') {
@@ -330,8 +332,9 @@ export function control({
           )
           Object.assign(v, { agent, reviewer, tester })
         }
-        await db.save(
-          makeJob({
+        await db.save({
+          ...(device ? { deviceId: device.id, deviceName: device.name } : {}),
+          ...makeJob({
             ...v,
             audit: !!(audit || feature),
             project: v.relayProject,
@@ -339,7 +342,7 @@ export function control({
             tester: v.chain ? v.tester : null,
             featureId: feature?.project === v.relayProject ? feature?.id : null,
           }),
-        )
+        })
         goto('job', v.relayProject)
         msg('Đã gửi chờ duyệt')
       },
@@ -353,6 +356,7 @@ export function control({
       }
     if (env.mode !== 'local')
       form.elements.platform.onchange = (e) =>
+        !db.destination(form.elements.os.value) &&
         (form.elements.os.value =
           e.target.value === 'Android' ? 'win32' : 'darwin')
   }
@@ -360,7 +364,7 @@ export function control({
     shown = j
     const step = current(j),
       pending = j.state === 'pending'
-    const local = j.os === os
+    const local = j.os === os && db.addressed(j)
     const action = (key, ico, title, cls = 'outline') =>
       btn('hub:' + key + ':' + j.id, ico, title, cls)
     const controls = pending
@@ -485,7 +489,12 @@ export function control({
       shown.revision !== row.revision
     )
       throw Error('409')
-    if (cmd === 'answer' && row.os === os && row.state === 'ready') {
+    if (
+      cmd === 'answer' &&
+      db.addressed(row) &&
+      row.os === os &&
+      row.state === 'ready'
+    ) {
       const worker = {
         os,
         agent: current(row).agent,
