@@ -57,55 +57,156 @@ function selectAsset(assets, platform, arch) {
     assets?.some((asset) => asset.name === name && asset.state === 'uploaded'),
   )
 }
-async function check(current) {
+const releases = 'https://github.com/' + repo + '/releases/'
+const maxSize = 512 * 1024 * 1024
+function validAsset(asset) {
+  return (
+    Number.isSafeInteger(asset?.size) &&
+    asset.size > 0 &&
+    asset.size <= maxSize &&
+    /^sha256:[a-f0-9]{64}$/.test(asset.digest)
+  )
+}
+function publicFile(response) {
+  const url = new URL(response.url)
+  return (
+    response.status === 200 &&
+    url.protocol === 'https:' &&
+    [
+      'github.com',
+      'release-assets.githubusercontent.com',
+      'objects.githubusercontent.com',
+    ].includes(url.hostname)
+  )
+}
+
+// The public release page has a separate quota from api.github.com. Resolve
+// latest once, then pin both the checksum and the installer to that tag.
+async function publicRelease(current, request, failure) {
+  const signal = AbortSignal.timeout(15000)
+  let tag
+  try {
+    const response = await request(releases + 'latest', {
+      redirect: 'manual',
+      signal,
+    })
+    const location = response.headers.get('location') || ''
+    if (
+      ![301, 302, 303, 307, 308].includes(response.status) ||
+      !location.startsWith(releases + 'tag/')
+    )
+      return { error: failure }
+    tag = location.slice((releases + 'tag/').length)
+    if (!pattern.test(tag)) return { error: 'release' }
+  } catch {
+    return { error: failure }
+  }
+  if (!newer(tag, current)) return { current }
+  const release = {
+    current,
+    tag,
+    version: tag.replace(/^v/, ''),
+    ready: false,
+    restricted: false,
+    url: releases + 'tag/' + tag,
+  }
+  const name =
+    process.platform === 'darwin'
+      ? 'BuildRelay-macOS-' + process.arch + '.dmg'
+      : 'BuildRelay-Windows-x64.exe'
+  const base = releases + 'download/' + tag + '/'
+  try {
+    const sums = await request(base + 'SHA256SUMS.txt', { signal })
+    if (!publicFile(sums) || Number(sums.headers.get('content-length')) > 8192)
+      return release
+    let text = ''
+    for await (const chunk of sums.body) {
+      if (text.length + chunk.length > 8192) return release
+      text += Buffer.from(chunk).toString('latin1')
+    }
+    const matches = text
+      .split(/\r?\n/)
+      .map((line) => /^([a-f0-9]{64}) [ *](\S+)$/.exec(line))
+      .filter((m) => m?.[2] === name)
+    if (matches.length !== 1) return release
+    const url = base + name
+    const head = await request(url, { method: 'HEAD', signal })
+    const asset = {
+      name,
+      size: Number(head.headers.get('content-length')),
+      digest: 'sha256:' + matches[0][1],
+    }
+    if (!publicFile(head) || !validAsset(asset)) return release
+    return { ...release, ready: true, url, asset }
+  } catch {
+    // A browser link is still useful. Never enable staging without metadata.
+    return release
+  }
+}
+
+async function check(current, request = fetch) {
   let release,
     restricted = false
   try {
-    const response = await fetch('https://api.github.com' + endpoint, {
+    const response = await request('https://api.github.com' + endpoint, {
       headers: {
         Accept: 'application/vnd.github+json',
         'User-Agent': 'BuildRelay/' + current,
       },
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(8000),
     })
     if (response.ok) release = await response.json()
-    else if ([403, 404, 429].includes(response.status)) {
+    else {
+      const limited =
+        response.status === 429 ||
+        (response.status === 403 &&
+          (response.headers.get('x-ratelimit-remaining') === '0' ||
+            response.headers.has('retry-after')))
+      const reason = limited
+        ? 'rate'
+        : response.status === 404
+          ? 'missing'
+          : response.status === 403
+            ? 'access'
+            : 'network'
+      const fallback = await publicRelease(current, request, reason)
+      if (!fallback.error || response.status !== 404) return fallback
       try {
         release = await privateRelease()
         restricted = true
       } catch {
-        return { error: 'access' }
+        return fallback
       }
-    } else return { error: 'network' }
-    const tag = release.tag_name
-    if (release.draft || release.prerelease || !pattern.test(tag))
-      return { error: 'release' }
-    if (!newer(tag, current)) return { current }
-    const filename = selectAsset(release.assets, process.platform, process.arch)
-    const ready = Boolean(filename)
-    const url =
-      'https://github.com/' +
-      repo +
-      '/releases/' +
-      (ready ? 'download/' + tag + '/' + filename : 'tag/' + tag)
-    const asset = release.assets?.find(
-      (a) => a.name === filename && a.state === 'uploaded',
-    )
-    return {
-      current,
-      version: tag.replace(/^v/, ''),
-      url,
-      ready,
-      tag,
-      restricted,
-      asset: asset && {
-        name: asset.name,
-        size: asset.size,
-        digest: asset.digest,
-      },
     }
   } catch {
-    return { error: 'network' }
+    return publicRelease(current, request, 'network')
+  }
+  const tag = release?.tag_name
+  if (
+    release?.draft ||
+    release?.prerelease ||
+    typeof tag !== 'string' ||
+    !pattern.test(tag) ||
+    !Array.isArray(release.assets)
+  )
+    return { error: 'release' }
+  if (!newer(tag, current)) return { current }
+  const filename = selectAsset(release.assets, process.platform, process.arch)
+  const asset = release.assets.find(
+    (a) => a.name === filename && a.state === 'uploaded',
+  )
+  const ready = !!filename && !filename.endsWith('.zip') && validAsset(asset)
+  return {
+    current,
+    version: tag.replace(/^v/, ''),
+    ready,
+    tag,
+    restricted,
+    url:
+      releases + (filename ? 'download/' + tag + '/' + filename : 'tag/' + tag),
+    asset: ready
+      ? { name: asset.name, size: asset.size, digest: asset.digest }
+      : undefined,
   }
 }
 
@@ -134,10 +235,8 @@ function verify(file, asset) {
 async function stage(dir, release) {
   const { asset, tag, url, restricted } = release
   if (
-    !asset ||
+    !validAsset(asset) ||
     !pattern.test(tag) ||
-    !/^sha256:[a-f0-9]{64}$/.test(asset.digest) ||
-    asset.size > 512 * 1024 * 1024 ||
     ![
       'BuildRelay-Windows-x64.exe',
       'BuildRelay-macOS-arm64.dmg',

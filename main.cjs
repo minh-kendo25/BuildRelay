@@ -609,6 +609,10 @@ const handlers = {
     }
   },
   async openUpdate(version) {
+    if (version === 'latest')
+      return shell.openExternal(
+        'https://github.com/minh-kendo25/BuildRelay/releases/latest',
+      )
     if (!available || available.version !== version)
       throw Error('Check for updates first')
     await shell.openExternal(available.url)

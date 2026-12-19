@@ -629,12 +629,21 @@ async function checkUpdates(manual = false) {
     return
   }
   if (line) {
-    line.textContent =
-      result.error === 'access'
-        ? 'Repo riêng cần GitHub CLI đã đăng nhập và quyền đọc BuildRelay.'
-        : result.error
-          ? 'Chưa kiểm tra được. Vui lòng thử lại.'
-          : 'Bạn đang dùng bản mới nhất.'
+    const errors = {
+      rate: 'GitHub đang giới hạn lượt kiểm tra. Vui lòng thử lại sau.',
+      missing: 'Chưa tìm thấy bản phát hành trên GitHub.',
+      access: 'GitHub từ chối truy cập. Vui lòng thử lại sau.',
+      release: 'Thông tin bản phát hành không hợp lệ.',
+      network: 'Không kết nối được GitHub. Kiểm tra mạng và thử lại.',
+    }
+    line.textContent = result.error
+      ? errors[result.error] || 'Chưa kiểm tra được cập nhật.'
+      : 'Bạn đang dùng bản mới nhất.'
+    if (result.error)
+      line.insertAdjacentHTML(
+        'beforeend',
+        btn('download:latest', '', 'Mở GitHub', 'outline'),
+      )
   }
 }
 dialog.addEventListener('close', () => {

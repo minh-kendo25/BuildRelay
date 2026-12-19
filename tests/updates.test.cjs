@@ -2,6 +2,95 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { selectAsset } = require('../updates.cjs')
 
+function mockRelease(code, options = {}) {
+  const base = 'https://github.com/minh-kendo25/BuildRelay/releases/'
+  const name =
+    process.platform === 'darwin'
+      ? 'BuildRelay-macOS-' + process.arch + '.dmg'
+      : 'BuildRelay-Windows-x64.exe'
+  const digest = 'a'.repeat(64)
+  const download = base + 'download/v2.0.0/'
+  const calls = []
+  const request = async (url, opts) => {
+    calls.push([url, opts.method])
+    if (url.startsWith('https://api.github.com/')) {
+      if (!code) throw Error('offline')
+      return new Response(null, {
+        status: code,
+        headers: { 'x-ratelimit-remaining': '0' },
+      })
+    }
+    if (url === base + 'latest')
+      return new Response(null, {
+        status: 302,
+        headers: { location: options.location ?? base + 'tag/v2.0.0' },
+      })
+    const response =
+      url === download + 'SHA256SUMS.txt'
+        ? new Response(options.sums ?? digest + '  ' + name + '\r\n')
+        : new Response(null, {
+            headers: { 'Content-Length': options.size ?? '12345' },
+          })
+    Object.defineProperty(response, 'url', {
+      value:
+        options.host ?? 'https://release-assets.githubusercontent.com/test',
+    })
+    return response
+  }
+  return { request, calls, download, digest, name }
+}
+
+test('public release fallback pins one tag for the checksum and installer without GitHub CLI', async () => {
+  const u = require('../updates.cjs')
+  for (const code of [403, 429, 404, 502, 0]) {
+    const { request, calls, download, digest, name } = mockRelease(code)
+    const result = await u.check('1.0.0', request)
+    assert.equal(result.ready, true)
+    assert.equal(result.restricted, false)
+    assert.equal(result.url, download + name)
+    assert.deepEqual(result.asset, {
+      name,
+      size: 12345,
+      digest: 'sha256:' + digest,
+    })
+    assert.deepEqual(calls.slice(2), [
+      [download + 'SHA256SUMS.txt', undefined],
+      [download + name, 'HEAD'],
+    ])
+  }
+})
+test('no download metadata needed when current, malformed redirects never select another repository', async () => {
+  const { check } = require('../updates.cjs')
+  const { request, calls } = mockRelease(403)
+  assert.deepEqual(await check('2.0.0', request), { current: '2.0.0' })
+  assert.equal(calls.length, 2)
+  const bad = mockRelease(429, {
+    location: 'https://github.com/other/repo/releases/tag/v3.0.0',
+  })
+  assert.deepEqual(await check('1.0.0', bad.request), { error: 'rate' })
+  assert.equal(bad.calls.length, 2)
+})
+test('missing, oversized, ambiguous or untrusted metadata allows only the release page', async () => {
+  const { check, stage } = require('../updates.cjs')
+  const { digest, name } = mockRelease(403)
+  for (const options of [
+    { sums: 'invalid' },
+    { sums: digest + '  wrong.exe' },
+    { sums: (digest + '  ' + name + '\n').repeat(2) },
+    { size: '0' },
+    { size: '536870913' },
+    { host: 'https://example.org/download' },
+  ]) {
+    const result = await check('1.0.0', mockRelease(403, options).request)
+    assert.equal(result.ready, false)
+    assert.equal(
+      result.url,
+      'https://github.com/minh-kendo25/BuildRelay/releases/tag/v2.0.0',
+    )
+    await assert.rejects(stage('', result), /Unverified release/)
+  }
+})
+
 const assets = [
   'BuildRelay-macOS-arm64.zip',
   'BuildRelay-macOS-x64.dmg',

@@ -489,6 +489,20 @@ module.exports = async (win, app) => {
   await historical()
   // Run the real loopback and renderer transitions with an isolated fake identity.
   const updates = require('./updates.cjs')
+  updates.check = async () => ({ error: 'rate' })
+  await click('settings')
+  await click('checkUpdates')
+  assert.match(
+    await run('document.querySelector("#updateStatus").innerText'),
+    /giới hạn/,
+  )
+  assert.equal(
+    await run(
+      'document.querySelectorAll("[data-act=\\\"download:latest\\\"]").length',
+    ),
+    1,
+  )
+  await click('cancel')
   updates.check = async (current) => ({
     current,
     version: '1.2.4',
