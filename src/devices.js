@@ -72,7 +72,17 @@ export function devicePage({
    ['old', 'Chưa phản hồi'],
  ]
    .map(([k, t]) => button('filter:' + k, '', t, filter === k ? 'active' : ''))
-   .join('')}</div>
+   .join('')}${
+   selected()
+     ? `<label class="deviceScope flex end">Dự án <select id="deviceProject">${db.rows
+         .filter((p) => p.type === 'project')
+         .map(
+           (p) =>
+             `<option value="${esc(p.id)}" ${selected().id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`,
+         )
+         .join('')}</select></label>`
+     : ''
+ }</div>
  <div class="deviceGrid">${cards || '<p>Không có máy phù hợp.</p>'}</div>
  <details><summary>Cách kiểm tra kết nối</summary><p>LAN cập nhật mỗi 3 giây. Trên Firebase, bấm Kiểm tra để các máy đang mở phản hồi. Sau một phút, trạng thái cần được xác nhận lại. MCP báo kết nối của máy. Trợ lý cần lắng nghe đúng dự án để nhận việc.</p></details></div>`
   }

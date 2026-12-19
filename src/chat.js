@@ -45,7 +45,7 @@ export function chatPanel({
             !localStorage.getItem(readKey(r)))),
     )
   }
-  const pending = () => mail().length
+  const pending = () => mail().filter((r) => r.project === project()).length
   const inboxButton = () =>
     button(
       'inbox',
@@ -153,7 +153,9 @@ export function chatPanel({
       msg(
         (next.answer ? 'Có trả lời từ ' : 'Có tin đến cho ') +
           next.agent +
-          ' · Trạm AI → Hộp thư',
+          ' · ' +
+          (db.rows.find((p) => p.id === next.project)?.name || '') +
+          ' → Trạm AI → Hộp thư',
       )
     known = new Set(letters.map((r) => r.id))
   }
@@ -335,19 +337,21 @@ export function chatPanel({
       return draw()
     }
     if (op === 'inbox') {
-      const entries = mail().map((r) => {
-        const p = db.rows.find(
-          (p) => p.type === 'project' && p.id === r.project,
-        )
-        return button(
-          'letter:' + r.id,
-          'Send',
-          `${r.answer ? 'Phản hồi' : 'Tin đến'} · ${p?.name} · ${r.platform} · ${r.agent} · ${label(r)}\n${(r.answer || r.name).slice(0, 80)}`,
-          'outline st-letter',
-        )
-      })
+      const entries = mail()
+        .filter((r) => r.project === project())
+        .map((r) => {
+          const p = db.rows.find(
+            (p) => p.type === 'project' && p.id === r.project,
+          )
+          return button(
+            'letter:' + r.id,
+            'Send',
+            `${r.answer ? 'Phản hồi' : 'Tin đến'} · ${p?.name} · ${r.platform} · ${r.agent} · ${label(r)}\n${(r.answer || r.name).slice(0, 80)}`,
+            'outline st-letter',
+          )
+        })
       return modal(
-        'Hộp thư',
+        'Hộp thư · ' + selected().name,
         `<div class="stack st-mail">${entries.join('') || '<p>Không có tin chờ hoặc phản hồi mới.</p>'}</div>`,
       )
     }
@@ -512,7 +516,7 @@ export function chatPanel({
       'manual',
     ],
     target,
-    pending,
+    mail,
     inboxButton,
     remember,
     render,

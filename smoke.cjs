@@ -153,6 +153,18 @@ module.exports = async (win, app) => {
     )?.revision,
     2,
   )
+  await click('new:project')
+  await submit('Relay QA')
+  await click('nav:studio')
+  await click('studio:inbox')
+  assert.equal(await run('document.querySelectorAll(".st-letter").length'), 0)
+  assert.equal(
+    await run('document.querySelectorAll("#projectTabs .count").length'),
+    0,
+  )
+  await click('cancel')
+  await click('go:' + project.id)
+  await click('nav:studio')
   await click('studio:inbox')
   await click('studio:letter:' + incoming.id)
   assert.equal(
@@ -160,6 +172,7 @@ module.exports = async (win, app) => {
     incoming.threadId,
   )
   assert.match(await run('document.body.innerText'), /Hello from Mac/)
+  await wait(4100)
   win.webContents.invalidate()
   await wait(550)
   await screenshot('incoming')
@@ -290,7 +303,6 @@ module.exports = async (win, app) => {
   console.log(
     'Three LAN devices, isolated workspace, directed job/chat and exit OK',
   )
-  await click('nav:home')
   await click('new:project')
   await submit('BuildRelay')
   assert.equal(await run('document.querySelectorAll(".card").length'), 2)
@@ -306,15 +318,15 @@ module.exports = async (win, app) => {
       `document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-checked')`,
     )
   const quick = await run(
-    'document.querySelector("aside [role=switch]").dataset.act',
+    'document.querySelector("header [role=switch]").dataset.act',
   )
-  assert.equal(await switchState('aside [role=switch]'), 'false')
+  assert.equal(await switchState('header [role=switch]'), 'false')
   await click(quick)
-  assert.equal(await switchState('aside [role=switch]'), 'true')
+  assert.equal(await switchState('header [role=switch]'), 'true')
   assert.equal(await run('document.querySelector("dialog").open'), false)
   assert.match(
     await run('document.querySelector(".aiSettings").innerText'),
-    /Bật · Đọc và ghi/,
+    /AI · Đọc và ghi/,
   )
   assert.deepEqual(await run('relay.init().then(e=>e.writable)'), [
     quick.split(':')[1],
@@ -350,7 +362,7 @@ module.exports = async (win, app) => {
   await click('writes')
   assert.match(
     await run('document.querySelector(".aiSettings").innerText'),
-    /Bật · Chỉ đọc/,
+    /AI · Chỉ đọc/,
   )
   await click('toggle')
   assert.equal(await switchState('dialog [data-act=writes]'), 'false')
@@ -545,11 +557,17 @@ module.exports = async (win, app) => {
   await click('studio:tab:build')
   await click('studio:allow')
   await click('cancel')
-  await click('studio:tab:push')
+  await click('settings')
+  await click('studio:notifications')
+  assert.match(
+    await run('document.querySelector("#notifications").innerText'),
+    /mọi dự án/,
+  )
+  await click('cancel')
   await click('nav:home')
   await win.reload()
   await wait(1500)
-  assert.equal(await switchState('aside [role=switch]'), 'true')
+  assert.equal(await switchState('header [role=switch]'), 'true')
   assert.deepEqual(await run('relay.init().then(e=>e.writable)'), config.shared)
   assert.match(await run('document.body.innerText'), /Check/)
   // Run the real loopback and renderer transitions with an isolated fake identity.
@@ -679,6 +697,91 @@ module.exports = async (win, app) => {
   await click('toggle')
   assert.ok(fs.existsSync(config.args[1]))
   await require('./tests/commands.cjs')({ config, click, run, screenshot })
+  await click('cancel')
+  await click('nav:home')
+  const initial = await run(
+    'document.querySelector(".projects .current").dataset.act',
+  )
+  await click('new:project')
+  await submit('Nori Studio')
+  await click('new:task')
+  await submit('Thiết kế màn hình đăng nhập')
+  await click('new:task')
+  await submit('Kiểm tra đồng bộ trên hai máy')
+  await click('build:Android')
+  await run("document.querySelector('[name=detail]').value='42'")
+  await submit('1.2.3')
+  await click('new:note')
+  await submit('Quy ước đặt tên nhánh')
+  const other = await run(
+    'document.querySelector(".projects .current").dataset.act',
+  )
+  assert.equal(await switchState('header [role=switch]'), 'false')
+  await click('nav:hub')
+  assert.equal(
+    await run("document.querySelectorAll('.jobRow,.hub .session').length"),
+    0,
+  )
+  await click('hub:tab:memory')
+  assert.doesNotMatch(
+    await run('document.querySelector("main").innerText'),
+    /Giữ riêng/,
+  )
+  await click('nav:studio')
+  await click('studio:tab:chat')
+  assert.equal(await run("document.querySelector('#st-input').value"), '')
+  await click('new:project')
+  await submit('Atlas')
+  await click('new:project')
+  await submit('Orbit Labs')
+  await click(other)
+  await wait(4200)
+  win.webContents.invalidate()
+  await wait(1100)
+  await screenshot('workspace')
+  await win.setContentSize(1000, 690)
+  await wait(350)
+  await screenshot('small-home')
+  for (const tab of ['home', 'task', 'note', 'build', 'hub', 'studio']) {
+    await click('nav:' + tab)
+    assert.equal(
+      await run(`document.querySelector("header h1").innerText`),
+      'Nori Studio',
+    )
+    assert.equal(
+      await run(
+        `document.querySelector("#projectTabs [aria-current]").dataset.act`,
+      ),
+      'nav:' + tab,
+    )
+    assert.equal(
+      await run(
+        `['main','header','#projectTabs'].some(s=>{const el=document.querySelector(s);return el.scrollWidth>el.clientWidth})`,
+      ),
+      false,
+      tab,
+    )
+  }
+  await click('nav:devices')
+  assert.equal(
+    await run('document.querySelector("#projectTabs").childElementCount'),
+    0,
+  )
+  assert.equal(
+    await run('document.querySelector("#deviceProject").value'),
+    other.slice(3),
+  )
+  await click(initial)
+  assert.doesNotMatch(
+    await run('document.querySelector("main").innerText'),
+    /Thiết kế màn hình/,
+  )
+  await click('nav:hub')
+  await click('hub:tab:live')
+  assert.ok(await run('document.querySelectorAll(".hub .session").length>=2'))
+  console.log(
+    'Project navigation, scoped AI, devices, draft and compact layout OK',
+  )
   console.log(
     'Update prompt, Google callback, persisted session, logout and local project verified',
   )

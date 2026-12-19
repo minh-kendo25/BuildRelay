@@ -61,9 +61,9 @@ export function control({
   connect,
 }) {
   let tab = 'live',
-    all = true,
     focus = '',
-    shown
+    shown,
+    context
   const projects = () => db.rows.filter((p) => p.type === 'project')
   const name = (id) => projects().find((p) => p.id === id)?.name || ''
   const badge = (text, state) =>
@@ -77,23 +77,17 @@ export function control({
       .join('')}</select></label>`
   const detail = (label, text = '', max = 1200, required = false) =>
     `<label>${esc(label)}<textarea name="detail" maxlength="${max}" ${required ? 'required' : ''}>${esc(text)}</textarea></label>`
-  const picker = (value, allowAll = false) =>
+  const picker = (value) =>
     pick(
       'Dự án',
       'relayProject',
-      Object.fromEntries([
-        ...(allowAll ? [['*', 'Tất cả dự án']] : []),
-        ...projects().map((p) => [p.id, p.name]),
-      ]),
+      Object.fromEntries([...projects().map((p) => [p.id, p.name])]),
       value,
     )
   const goto = (key, id) => {
     tab = key
     focus = ''
-    if (id) {
-      all = false
-      choose(id)
-    }
+    if (id) choose(id)
     dialog.close()
     draw()
   }
@@ -131,9 +125,11 @@ export function control({
   }
   function render(project) {
     const global = tab === 'live' || tab === 'job'
-    const set = db.rows.filter(
-      (r) => (global && all) || r.project === project.id,
-    )
+    if (context !== project.id) {
+      context = project.id
+      focus = ''
+    }
+    const set = db.rows.filter((r) => r.project === project.id)
     const sessions = set.filter((r) => r.type === 'session')
     const jobs = set.filter((r) => r.type === 'job')
     const waiting = jobs.filter((j) => j.state === 'pending')
@@ -210,12 +206,11 @@ export function control({
       : tab === 'feature'
         ? ['hub:feature', 'Thêm tính năng']
         : ['hub:memory', 'Thêm ký ức']
-    return `<div class="hub"><div class="title flex"><b class="projectIcon">${icon('Radio')}</b><h1>Điều phối AI</h1>${btn('hub:help', 'Info', '', '', 'Cách hoạt động')}${btn('hub:phone', 'Smartphone', 'Điện thoại', 'end outline')}${btn(create[0], 'Plus', create[1], 'primary')}</div>
-  <div class="hubNav flex">${Object.entries(tabs)
-    .map(([k, v]) => btn('hub:tab:' + k, '', v, k === tab ? 'active' : ''))
-    .join(
-      '',
-    )}<div class="end">${picker(global && all ? '*' : project.id, global)}</div></div>
+    return `<div class="hub"><div class="hubNav flex">${Object.entries(tabs)
+      .map(([k, v]) => btn('hub:tab:' + k, '', v, k === tab ? 'active' : ''))
+      .join(
+        '',
+      )}${btn('hub:help', 'Info', '', 'end', 'Cách hoạt động')}${btn('hub:phone', 'Smartphone', '', 'outline', 'Mở trên điện thoại')}${btn(create[0], 'Plus', create[1], 'primary')}</div>
   ${env.mode === 'local' && global ? `<div class="localHint flex">${icon('HardDrive')}Chỉ trên máy này. Đồng bộ để giao việc sang máy khác.${btn('settings', 'Cloud', 'Kết nối', 'end')}</div>` : ''}${body}</div>`
   }
   function memory(r) {
@@ -567,11 +562,6 @@ export function control({
       )
     }
   }
-  function filter(value) {
-    all = value === '*'
-    if (!all) choose(value)
-    draw()
-  }
   function refresh() {
     if (dialog.open && dialog.querySelector('[data-job]')) {
       const updated = db.rows.find((j) => j.id === shown.id)
@@ -579,5 +569,5 @@ export function control({
       else if (shown.revision !== updated.revision) open(updated)
     }
   }
-  return { render, handle, filter, refresh }
+  return { render, handle, refresh }
 }

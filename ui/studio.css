@@ -1,7 +1,3 @@
-.st-heading {
-  gap: 15px;
-  margin-bottom: 22px;
-}
 .st-tabs {
   gap: 7px;
   border-bottom: 1px solid var(--line);
@@ -17,11 +13,21 @@
   background: linear-gradient(118deg, #191c25, #17191f 65%);
   margin-bottom: 16px;
 }
+main:has(.conversation) {
+  flex: 1;
+  padding-bottom: 20px;
+}
+.st:has(.conversation) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 .st .conversation {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 272px);
-  min-height: 500px;
+  flex: 1;
+  min-height: 420px;
+  margin: 0;
 }
 .st-bar {
   border-bottom: 1px solid var(--line);
@@ -223,13 +229,12 @@
   .st-tabs {
     margin-bottom: 12px;
   }
-  .st-heading {
-    margin-bottom: 14px;
-  }
 }
 @media (max-width: 1120px) {
   .st-tabs button {
-    padding-inline: 9px;
+    padding-inline: 7px;
+    font-size: 13px;
+    gap: 6px;
   }
   .st-bar {
     flex-wrap: wrap;

@@ -12,7 +12,6 @@ const tabs = {
   build: ['Monitor', 'Build & log'],
   skills: ['SlidersHorizontal', 'Năng lực'],
   stats: ['Activity', 'Sử dụng'],
-  push: ['Smartphone', 'Báo tin'],
 }
 export function studioPage({
   aiSwitch,
@@ -111,24 +110,37 @@ export function studioPage({
       .map((r) => r.subscription)
   const enabled = () => !!publicKey && publicKey === keyRow()?.publicKey
   const notify = (kind) => relay.sendPush(db.scope, publicKey, devices(), kind)
-  function push() {
-    return `<section class="st-card"><div class="flex"><h2>Báo tin khi đóng trang</h2>
- ${env.mode === 'cloud' ? button('push', enabled() ? 'Check' : 'Smartphone', enabled() ? 'Đang bật · Tắt' : 'Bật trên máy này', 'end ' + (enabled() ? 'active' : 'outline')) : btn('settings', 'Cloud', 'Đăng nhập Google', 'end outline')}</div>
- <p>Chỉ cần một máy tính mở BuildRelay để gửi báo tin cho các dự án trong tài khoản.</p>
- ${!enabled() && keyRow()?.publicKey ? '<p>Bật ở đây sẽ thay máy gửi. Hãy tắt và bật lại báo tin trên điện thoại.</p>' : ''}
- <div class="flex">${btn('hub:phone', 'Smartphone', 'Mở trên điện thoại', 'outline')}${enabled() ? button('test', 'Send', 'Gửi thử · ' + devices().length + ' thiết bị') : ''}</div>
- <p>Trên điện thoại, chọn Bật báo tin. Với iPhone, thêm trang vào Màn hình chính trước.</p></section>`
+  function notifications() {
+    const action =
+      env.mode !== 'cloud'
+        ? btn('settings', 'Cloud', 'Đăng nhập Google', 'outline')
+        : !selected()
+          ? btn('new:project', 'Plus', 'Tạo dự án', 'outline')
+          : button(
+              'push',
+              enabled() ? 'Check' : 'Smartphone',
+              enabled() ? 'Đang bật · Tắt' : 'Bật trên máy này',
+              enabled() ? 'active' : 'outline',
+            )
+    modal(
+      'Báo tin trên điện thoại',
+      `<div class="stack" id="notifications">
+    <p>Dùng chung cho mọi dự án trong tài khoản. Giữ BuildRelay mở trên một máy để gửi thông báo.</p>
+    ${action}
+    ${!enabled() && keyRow()?.publicKey ? '<p>Bật ở đây sẽ thay máy gửi. Hãy tắt và bật lại báo tin trên điện thoại.</p>' : ''}
+    ${btn('hub:phone', 'Smartphone', 'Mở trên điện thoại', 'outline')}${enabled() ? button('test', 'Send', 'Gửi thử · ' + devices().length + ' thiết bị') : ''}
+    <p>Trên điện thoại, chọn Bật báo tin. Với iPhone, thêm trang vào Màn hình chính trước.</p></div>`,
+    )
   }
   const edits = new Map()
   function render(project, restore) {
-    $('main').innerHTML =
-      `<div class="st"><div class="flex st-heading"><h1>Trạm AI</h1><small>${esc(project.name)}</small></div>
+    $('main').innerHTML = `<div class="st">
  <div class="flex st-tabs">${Object.entries(tabs)
    .map(([k, [ico, label]]) =>
      button('tab:' + k, ico, label, tab === k ? 'active' : ''),
    )
    .join('')}${chat.inboxButton()}</div>
- ${{ chat: chat.render, build: builds, skills, stats, push }[tab]()}</div>`
+ ${{ chat: chat.render, build: builds, skills, stats }[tab]()}</div>`
     if (tab === 'skills') {
       for (const box of document.querySelectorAll('.st input[type=checkbox]')) {
         const key = project.id + box.id
@@ -142,6 +154,7 @@ export function studioPage({
   }
   async function handle(action) {
     const [, op, id] = action.split(':')
+    if (op === 'notifications') return notifications()
     const project = selected()?.id
     if (!project) return
     if (op === 'tab') {
@@ -222,6 +235,7 @@ export function studioPage({
           publicKey,
         })
       }
+      if (dialog.open && $('#notifications')) notifications()
       return draw()
     }
     if (op === 'test')
@@ -243,7 +257,7 @@ export function studioPage({
         .pushKey(db.scope)
         .then((key) => {
           publicKey = key
-          if ($('.st') && tab === 'push') draw()
+          if (dialog.open && $('#notifications')) notifications()
         })
         .catch(() => {})
     }
@@ -267,7 +281,7 @@ export function studioPage({
       tab = 'chat'
       chat.target(d)
     },
-    pending: chat.pending,
+    mail: chat.mail,
     render,
     remember: chat.remember,
     handle,

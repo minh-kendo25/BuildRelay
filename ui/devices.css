@@ -64,6 +64,16 @@
 .devices .deviceActions {
   min-height: 72px;
 }
+.deviceScope.flex {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  white-space: nowrap;
+}
+.deviceScope select {
+  max-width: clamp(150px, 20vw, 300px);
+  color: var(--text);
+}
 .deviceFilters {
   padding: 14px 0;
   border-top: 1px solid var(--line);
