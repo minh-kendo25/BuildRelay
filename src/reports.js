@@ -151,11 +151,11 @@ export function reportPage({
       const receiving = runningByDevice.get(d.id) || 0
       const capability = sides.length
         ? (!project && linked.length
-            ? 'Chat Codex × ' + linked.length + ' · '
+            ? 'Dự án Codex × ' + linked.length + ' · '
             : 'Codex · ') +
           (project
             ? [...new Set(sides)]
-                .map((s) => (linked.includes(s) ? s + ' (chat)' : s))
+                .map((s) => (linked.includes(s) ? s + ' (chạy nền)' : s))
                 .join(' / ')
             : sides.length + ' kết nối tự nhận')
         : 'Chưa bật tự nhận'

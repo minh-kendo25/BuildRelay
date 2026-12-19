@@ -561,7 +561,7 @@ function projectSetup() {
      return `<div class="aiSetting"><div><b>${esc(side)}</b><small>${esc(folder || 'Chưa liên kết thư mục')}</small></div>
  ${btn('choose:' + side, 'FolderOpen', '', 'outline', 'Liên kết thư mục ' + side)}
  ${allowed && ['cloud', 'lan'].includes(env.mode) ? aiSwitch('receiver:' + side, 'Tự nhận ' + side, on, 'Tự nhận báo cáo') : ''}</div>
- ${on && allowed ? `<div class="aiSetting">${icon('Command')}<div><b>Chạy trong Codex · ${side}</b><small>${inCodex ? esc(env.autoReports[key(side)].projectName || 'Codex') + ' · Chat mới cho từng việc đã duyệt' : 'Dùng dự án Codex có sẵn trong thư mục trên'}</small></div>${aiSwitch('project-mode:' + side, 'Chạy trong Codex ' + side, inCodex, 'Chạy prompt trong đúng dự án Codex')}</div>` : ''}`
+ ${on && allowed ? `<div class="aiSetting">${icon('Command')}<div><b>Chạy trong Codex · ${side}</b><small>${inCodex ? esc(env.autoReports[key(side)].projectName || 'Codex') + ' · Chạy nền · Không lưu chat' : 'Dùng dự án Codex có sẵn trong thư mục trên'}</small></div>${aiSwitch('project-mode:' + side, 'Chạy trong Codex ' + side, inCodex, 'Chạy prompt trong đúng dự án Codex')}</div>` : ''}`
    })
    .join('')}
  <small>${!allowed ? 'Cần quyền đọc và ghi để tự nhận.' : !['cloud', 'lan'].includes(env.mode) ? 'Tự nhận cần LAN hoặc Google.' : platforms.some((side) => env.autoReports?.[key(side)]?.projectSince) ? 'Chỉ sửa mã sau khi bạn duyệt việc.' : 'Bật tự nhận trước để kết nối dự án Codex.'}</small>`,

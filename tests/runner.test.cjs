@@ -598,7 +598,9 @@ test('Codex project API validates thread, model, scope and turn before reporting
     'policy',
     'ok',
     'failed',
-    'noWindow',
+    'persistent',
+    'unconfirmed',
+    'approvedEdit',
   ]) {
     let sent = 0,
       shown = 0,
@@ -615,12 +617,15 @@ test('Codex project API validates thread, model, scope and turn before reporting
           return { config: { mcp_servers: { example: {} } } }
         if (method === 'thread/start') {
           assert.equal(p.projectId, projectId)
-          assert.equal(p.ephemeral, false)
+          assert.equal(p.ephemeral, true)
+          assert.equal(p.config.features.shell_tool, mode === 'approvedEdit')
           assert.equal(p.config.mcp_servers.example.enabled, false)
           assert.deepEqual(p.runtimeWorkspaceRoots, [folder])
           return {
             thread: {
               id: threadId,
+              ephemeral:
+                mode === 'unconfirmed' ? undefined : mode !== 'persistent',
               projectId: mode === 'wrong' ? randomUUID() : projectId,
               cwd: folder,
             },
@@ -628,7 +633,11 @@ test('Codex project API validates thread, model, scope and turn before reporting
             approvalPolicy: 'never',
             cwd: folder,
             runtimeWorkspaceRoots: mode === 'root' ? [] : [folder],
-            sandbox: { type: 'readOnly', networkAccess: mode === 'policy' },
+            sandbox: {
+              type: mode === 'approvedEdit' ? 'workspaceWrite' : 'readOnly',
+              writableRoots: [],
+              networkAccess: mode === 'policy',
+            },
           }
         }
         assert.equal(method, 'turn/start')
@@ -662,23 +671,21 @@ test('Codex project API validates thread, model, scope and turn before reporting
     const result = await runProject({
       folder,
       projectId,
-      write: false,
+      write: mode === 'approvedEdit',
       valid: () => true,
       failures,
       verify: async () => (mode === 'quota' ? 'limit' : 'ok'),
       dial: async () => api,
       prompt: 'Test',
       progress: () => {},
-      open: async (url) => {
-        assert.equal(url, 'codex://threads/' + threadId)
+      open: async () => {
         shown++
-        if (mode === 'noWindow') throw Error('blocked')
       },
     })
-    assert.equal(sent, ['failed', 'ok', 'noWindow'].includes(mode) ? 1 : 0)
-    assert.equal(shown, sent)
+    assert.equal(sent, ['failed', 'ok', 'approvedEdit'].includes(mode) ? 1 : 0)
+    assert.equal(shown, 0)
     assert.equal(closed, mode === 'quota' ? 0 : 1)
-    assert.equal(result.ok, ['ok', 'noWindow'].includes(mode))
+    assert.equal(result.ok, ['ok', 'approvedEdit'].includes(mode))
     if (result.ok) assert.match(result.answer, /Report$/)
   }
 })

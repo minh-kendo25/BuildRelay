@@ -142,7 +142,8 @@ function startParams(projectId, folder, write, config = {}) {
     projectId,
     cwd: folder,
     runtimeWorkspaceRoots: [folder],
-    ephemeral: false,
+    // The app-server owns the turn. A desktop deep link would race its lock.
+    ephemeral: true,
     sandbox: write ? 'workspace-write' : 'read-only',
     approvalPolicy: 'never',
     modelProvider: 'openai',
@@ -177,6 +178,7 @@ function confirmed(start, projectId, folder, write) {
   const s = start?.sandbox
   return (
     uuid.test(start?.thread?.id) &&
+    start.thread.ephemeral === true &&
     start.thread.projectId === projectId &&
     same(start.cwd, folder) &&
     same(start.thread.cwd, folder) &&
@@ -192,15 +194,12 @@ function confirmed(start, projectId, folder, write) {
   )
 }
 
-async function runTurn(api, threadId, prompt, open, progress) {
-  let turnId,
-    answer,
-    finish,
-    opened = false
+async function runTurn(api, threadId, prompt, progress) {
+  let turnId, answer, finish
   const failure = {
     ok: false,
     answer:
-      'Phiên Codex bị gián đoạn hoặc chưa trả kết quả hợp lệ. Kiểm tra trong dự án Codex.',
+      'Phiên Codex bị gián đoạn hoặc chưa trả kết quả hợp lệ. Kiểm tra kết nối và trạng thái trong BuildRelay.',
   }
   const completed = new Promise((resolve) => {
     finish = resolve
@@ -264,24 +263,9 @@ async function runTurn(api, threadId, prompt, open, progress) {
     })
     if (!turn?.id) return failure
     turnId = turn.id
-    progress('Codex đã nhận prompt trong dự án')
-    const showing = Promise.resolve()
-      .then(() => open('codex://threads/' + threadId))
-      .then(
-        () => {
-          opened = true
-        },
-        () => {},
-      )
+    progress('Codex đang chạy nền trong dự án')
     for (const event of early) handle(...event)
-    const result = await completed
-    await Promise.race([
-      showing,
-      new Promise((resolve) => setTimeout(resolve, 1500)),
-    ])
-    return opened
-      ? result
-      : { ...result, answer: 'Không mở được cửa sổ Codex. ' + result.answer }
+    return await completed
   } finally {
     clearTimeout(timer)
     api.event = api.onClose = undefined
@@ -297,7 +281,6 @@ async function runProject({
   prompt,
   verify,
   failures,
-  open,
   progress,
   valid,
   dial = connect,
@@ -321,9 +304,15 @@ async function runProject({
       'thread/start',
       startParams(projectId, folder, write, config),
     )
+    if (start?.thread?.ephemeral !== true)
+      return {
+        ok: false,
+        answer:
+          'Codex chưa xác nhận phiên tạm. Đã dừng trước khi gửi việc. Hãy cập nhật Codex trên máy nhận.',
+      }
     if (!confirmed(start, projectId, folder, write) || !valid())
       return { ok: false, answer: invalid }
-    return await runTurn(api, start.thread.id, prompt, open, progress)
+    return await runTurn(api, start.thread.id, prompt, progress)
   } finally {
     api.close()
   }

@@ -83,7 +83,6 @@ const reports = require('./runner.cjs').receiver({
           if (!pick.canceled) return pick.filePaths[0]
         }
       : undefined,
-  openThread: (url) => shell.openExternal(url),
   progress: (id, token, note) =>
     win?.webContents.send('codexProgress', { id, token, note }),
   ask: async (detail, projectMode = false) =>

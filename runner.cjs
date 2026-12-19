@@ -434,7 +434,6 @@ function receiver({
   find = executable,
   pickCLI,
   invoke = report,
-  openThread,
   progress = () => {},
   resolveProject = projects.resolveProject,
   executeProject = projects.runProject,
@@ -565,7 +564,7 @@ function receiver({
         [
           project.name + ' · ' + JSON.parse(key)[2],
           ticket.folder,
-          'Mỗi việc mới sẽ mở một chat trong dự án này. Codex được đọc mã, sửa tệp và chạy kiểm thử trong thư mục trên cho việc sửa mã đã được duyệt. Báo cáo chỉ có quyền đọc.',
+          'Codex chạy nền bằng phiên tạm. Tiến độ và kết quả hiện trong BuildRelay. Codex được đọc mã, sửa tệp và chạy kiểm thử trong thư mục trên cho việc sửa mã đã được duyệt. Báo cáo chỉ có quyền đọc.',
           'Chỉ bật nếu tin cậy mọi máy trong tài khoản hoặc phòng LAN. Máy khác có thể duyệt việc. Nội dung sẽ lưu trong Codex, kết quả gửi về BuildRelay. Dùng hạn mức ChatGPT hiện có.',
         ].join('\n\n'),
         true,
@@ -687,7 +686,6 @@ function receiver({
           prompt,
           verify: probe,
           failures,
-          open: openThread,
           valid,
           progress: (note) => {
             if (valid()) progress(row.id, row.autoId, note)
