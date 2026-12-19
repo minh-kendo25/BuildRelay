@@ -344,6 +344,28 @@ function lastAttempt(dir, current, now = Date.now()) {
   }
 }
 
+// Only confirm a successful install once this exact version has launched.
+function lastSuccess(dir, current) {
+  try {
+    const { tag, started } = JSON.parse(
+      fs.readFileSync(path.join(dir, 'updates', 'attempt.json'), 'utf8'),
+    )
+    if (
+      typeof tag !== 'string' ||
+      !pattern.test(tag) ||
+      tag.replace(/^v/, '') !== current ||
+      !Number.isSafeInteger(started)
+    )
+      return null
+    const status = fs
+      .readFileSync(path.join(dir, 'updates', tag, 'result.txt'), 'utf8')
+      .trim()
+    return status === 'installed' ? { version: current, started } : null
+  } catch {
+    return null
+  }
+}
+
 function deferLaunch(dir, current) {
   const attempt = lastAttempt(dir, current)
   if (!attempt?.pending) return false
@@ -405,7 +427,7 @@ function onQuit(
         asset.digest.slice(7),
         restart ? 'restart' : 'quit',
       ],
-      { detached: true, windowsHide: true, stdio: 'ignore', cwd: root },
+      { detached: true, windowsHide: false, stdio: 'ignore', cwd: root },
     )
     child.on('error', () => {
       try {
@@ -431,5 +453,6 @@ module.exports = {
   stage,
   onQuit,
   lastAttempt,
+  lastSuccess,
   deferLaunch,
 }

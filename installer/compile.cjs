@@ -27,6 +27,9 @@ execFileSync(
   [
     '/nologo',
     '/target:winexe',
+    '/codepage:65001',
+    '/reference:System.Windows.Forms.dll',
+    '/reference:System.Drawing.dll',
     '/platform:x64',
     '/optimize+',
     '/out:' + path.resolve('build', 'ApplyUpdate.exe'),

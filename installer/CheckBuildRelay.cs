@@ -5,6 +5,7 @@ using System.IO;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Text;
 
 // Installer exit codes: 0 ready, 10 app/CLI busy, 11 legacy MCP only,
 // 12 no access or unable to check. Never terminate the desktop application.
@@ -15,6 +16,27 @@ internal static class CheckBuildRelay {
     static extern IntPtr CommandLineToArgvW(string command, out int count);
     [DllImport("kernel32.dll")]
     static extern IntPtr LocalFree(IntPtr memory);
+
+    // Reading MainModule requires more rights than querying the image path.
+    // A Codex bridge can be in another app container, from another installation.
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int length);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+
+    static string ImagePath(Process process) {
+        IntPtr handle = OpenProcess(0x1000, false, process.Id);
+        if (handle == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+        try {
+            int size = 32768;
+            var path = new StringBuilder(size);
+            if (!QueryFullProcessImageName(handle, 0, path, ref size))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            return path.ToString();
+        } finally { CloseHandle(handle); }
+    }
 
     static bool SamePath(string a, string b) {
         return String.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
@@ -51,7 +73,7 @@ internal static class CheckBuildRelay {
         foreach (var process in Process.GetProcessesByName("BuildRelay")) {
             using (process) {
                 try {
-                    if (!SamePath(process.MainModule.FileName, exe)) continue;
+                    if (!SamePath(ImagePath(process), exe)) continue;
                     if (!IsBridge(process, exe)) return Busy;
                     if (!disconnect) {
                         result = Legacy;

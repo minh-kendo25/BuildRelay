@@ -243,6 +243,14 @@ test('an interrupted or failed upgrade is visible until the target is running', 
     reason: 'setup:2',
   })
   assert.equal(u.lastAttempt(dir, '2.0.0'), null)
+  assert.equal(u.lastSuccess(dir, '2.0.0'), null)
+  fs.writeFileSync(path.join(root, 'result.txt'), 'installed')
+  assert.equal(u.lastSuccess(dir, '1.0.0'), null)
+  assert.equal(u.lastSuccess(dir, '2.0.1'), null)
+  assert.deepEqual(u.lastSuccess(dir, '2.0.0'), {
+    version: '2.0.0',
+    started: JSON.parse(fs.readFileSync(attempt, 'utf8')).started,
+  })
 })
 
 test(
@@ -278,6 +286,8 @@ test(
         [
           '/nologo',
           '/target:winexe',
+          '/codepage:65001',
+          '/define:UPDATE_TEST',
           '/out:' + path.join(dir, name + '.exe'),
           src,
         ],
@@ -295,7 +305,7 @@ test(
     // This fixture touches only files in its own temp tree. It never runs a real installer.
     compile(
       'Fixture',
-      'using System;using System.IO;class Setup{static int Main(string[] args){var dir=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../.."));File.WriteAllText(Path.Combine(dir,"invoked"),string.Join(" ",args));var mode=File.ReadAllText(Path.Combine(dir,"mode"));if(mode=="error")return 2;if(mode=="replace")File.Copy(Path.Combine(dir,"Next.exe"),Path.Combine(dir,"BuildRelay.exe"),true);return 0;}}',
+      'using System;using System.IO;class Setup{static int Main(string[] args){var dir=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../.."));File.WriteAllText(Path.Combine(dir,"invoked"),string.Join(" ",args));var mode=File.ReadAllText(Path.Combine(dir,"mode"));if(mode=="error")return 2;if(mode=="bridge")return 11;if(mode=="check")return 12;if(mode=="replace")File.Copy(Path.Combine(dir,"Next.exe"),Path.Combine(dir,"BuildRelay.exe"),true);return 0;}}',
     )
     const root = path.join(dir, 'updates', 'v2.0.0'),
       name = 'BuildRelay-Windows-x64.exe'
@@ -330,16 +340,29 @@ test(
     for (const [mode, result] of [
       ['tamper', 'checksum'],
       ['error', 'setup:2'],
+      ['bridge', 'setup:11'],
+      ['check', 'setup:12'],
       ['unchanged', 'unchanged'],
       ['replace', 'installed'],
+      ['quit', 'installed'],
+      ['restart', 'installed'],
     ]) {
       fs.writeFileSync(file, bytes)
-      fs.writeFileSync(path.join(dir, 'mode'), mode)
+      for (const f of [
+        path.join(dir, 'started'),
+        path.join(root, 'preview.png'),
+      ])
+        fs.rmSync(f, { force: true })
+      fs.writeFileSync(exe, 'original')
+      fs.writeFileSync(
+        path.join(dir, 'mode'),
+        ['quit', 'restart'].includes(mode) ? 'replace' : mode,
+      )
       const child = cp.spawn(
         process.execPath,
         [
           '-e',
-          "const [moduleName,staged,exe,dir,mode]=process.argv.slice(1);if(!require(moduleName).onQuit(JSON.parse(staged),false,exe,dir))process.exit(1);if(mode==='tamper')require('fs').appendFileSync(JSON.parse(staged).file,'changed');setTimeout(()=>{},600)",
+          "const [moduleName,staged,exe,dir,mode]=process.argv.slice(1);if(!require(moduleName).onQuit(JSON.parse(staged),mode==='restart',exe,dir))process.exit(1);if(mode==='tamper')require('fs').appendFileSync(JSON.parse(staged).file,'changed');setTimeout(()=>{},600)",
           require.resolve('../updates.cjs'),
           JSON.stringify(staged),
           exe,
@@ -361,7 +384,16 @@ test(
       assert.equal(fs.readFileSync(receipt, 'utf8'), result)
       if (mode === 'tamper')
         assert.ok(!fs.existsSync(path.join(dir, 'invoked')))
-      await wait(250)
+      const preview = path.join(root, 'preview.png')
+      await until(
+        () => fs.existsSync(preview) && fs.statSync(preview).size > 1000,
+      )
+      await wait(240)
+      if (process.env.BR_UPDATE_PREVIEW === '1')
+        fs.copyFileSync(preview, path.join('work', 'update-' + mode + '.png'))
+      if (mode === 'replace' || mode === 'restart')
+        await until(() => fs.existsSync(path.join(dir, 'started')))
+      else assert.equal(fs.existsSync(path.join(dir, 'started')), false)
     }
     await until(() => fs.existsSync(path.join(dir, 'started')))
     assert.equal(

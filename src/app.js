@@ -769,6 +769,10 @@ function issueText(issue) {
     {
       busy: 'Ứng dụng chưa đóng hẳn.',
       'setup:2': 'Bộ cài đã dừng. Kiểm tra tiến trình BuildRelay còn mở.',
+      'setup:10': 'BuildRelay hoặc CLI vẫn đang chạy. Hãy chờ lệnh hoàn tất.',
+      'setup:11':
+        'Kết nối AI đang giữ tệp. Hãy mở bộ cài thủ công để ngắt kết nối.',
+      'setup:12': 'Không kiểm tra được tiến trình. Hãy mở bộ cài thủ công.',
       unchanged: 'Bộ cài đã kết thúc nhưng phiên bản chưa đổi.',
       interrupted: 'Quá trình cập nhật bị gián đoạn.',
       portable: 'Bản chạy trực tiếp cần cài thủ công.',
@@ -798,8 +802,9 @@ function showUpdate() {
   const windows = !env.mac && release.ready
   const detail = windows
     ? release.staged
-      ? 'Đã kiểm tra SHA-256. Bạn có thể cài ngay hoặc cài khi thoát.'
-      : release.issue || 'BuildRelay sẽ tải và kiểm tra bộ cài trước khi đóng.'
+      ? 'Cài ngay để tự mở lại. Nếu chọn cài khi thoát, bạn sẽ thấy kết quả và có thể mở lại sau.'
+      : release.issue ||
+        'Sau khi BuildRelay đóng, cửa sổ cập nhật sẽ hiện tiến trình và tự mở lại ứng dụng khi cài xong.'
     : env.mac && release.url?.endsWith('.dmg')
       ? 'Mở tệp DMG, kéo BuildRelay vào Applications rồi mở app từ đó.'
       : 'Mở GitHub để xem các gói cài đặt.'
@@ -1024,7 +1029,7 @@ async function act(action) {
     ${btn('new:project', 'Plus', 'Tạo dự án', 'outline')}</div>
     ${modes()}
     <details><summary>Chi phí và hạn mức</summary><p>Tự nhận sử dụng hạn mức Codex hiện có. Khi Firestore hết hạn mức, ứng dụng tạm dừng đồng bộ.</p></details>
-    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi dự án trên máy tự đồng bộ vào tài khoản Google đầu tiên. Đổi tài khoản sẽ không chuyển dự án đã liên kết. Đăng xuất để xem bản cục bộ. Mã nguồn và thư mục Android, iOS vẫn ở riêng trên từng máy.</p></details>${btn('studio:notifications', 'Smartphone', 'Báo tin trên điện thoại', 'outline')}<label class="flex"><input id="autoUpdate" type="checkbox" ${env.autoUpdate ? 'checked' : ''}>${env.mac ? 'Tự tải và mở bộ cài DMG' : 'Tự tải và cài khi thoát'} · GitHub</label>${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
+    <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi dự án trên máy tự đồng bộ vào tài khoản Google đầu tiên. Đổi tài khoản sẽ không chuyển dự án đã liên kết. Đăng xuất để xem bản cục bộ. Mã nguồn và thư mục Android, iOS vẫn ở riêng trên từng máy.</p></details>${btn('studio:notifications', 'Smartphone', 'Báo tin trên điện thoại', 'outline')}<label class="flex"><input id="autoUpdate" type="checkbox" ${env.autoUpdate ? 'checked' : ''}>${env.mac ? 'Tự tải và mở bộ cài DMG' : 'Tự tải và cài khi thoát'} · GitHub</label>${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay v${esc(env.version)} · ${env.updateSuccess ? 'Đã cập nhật thành công' : env.updateIssue?.reason ? esc(issueText(env.updateIssue)) : 'The Ocean Dev'}</small>`,
     )
   if (cmd === 'retrySync') return location.reload()
   if (cmd === 'login') beginLogin()
@@ -1145,6 +1150,13 @@ document.addEventListener('keydown', (e) => {
 document.body.classList.toggle('mac', env.mac)
 draw()
 if (env.updateIssue?.reason) msg(issueText(env.updateIssue))
+else if (env.updateSuccess) {
+  const marker = env.version + '/' + env.updateSuccess.started
+  if (localStorage.getItem('updateConfirmed') !== marker) {
+    localStorage.setItem('updateConfirmed', marker)
+    msg('Đã cập nhật BuildRelay v' + env.version)
+  }
+}
 setTimeout(() => checkUpdates(), 3500)
 setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {

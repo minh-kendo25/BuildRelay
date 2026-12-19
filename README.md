@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Giao việc cho AI ở một máy. Nhận báo cáo từ máy kia ngay trong cuộc trò chuyện.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.9</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.10</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,7 +11,7 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-## Giám sát AI · v0.12.9
+## Giám sát AI · v0.12.10
 
 ![Dashboard BuildRelay trong bài kiểm thử LAN với ba máy mô phỏng](docs/reports.png)
 
@@ -102,6 +102,8 @@ BuildRelay kiểm tra GitHub Releases khi khởi động và mỗi 6 giờ. Bạ
 
 Từ v0.12.4, chọn **Cài và mở lại** trên Windows hoặc **Tải bản mới** trên Mac để tải phần thay đổi. Ứng dụng tìm bộ cài cũ trong bộ nhớ đệm hoặc thư mục Tải về theo tên gốc. Khi không thể dùng lại, BuildRelay tự tải trọn gói. Bản cũ hơn v0.12.4 cần tải đầy đủ một lần. Trình duyệt luôn tải nguyên bộ cài. Chỉ cần tải EXE hoặc DMG, ứng dụng tự xử lý tệp `.brmap`.
 
+Từ **v0.12.10** trên Windows, sau khi đóng app bạn có thể theo dõi từng bước trong cửa sổ cập nhật riêng. Cài xong, cửa sổ hiển thị số phiên bản và nút **Mở BuildRelay** nếu bạn chọn cài khi thoát. Nếu cài thất bại, cửa sổ hiển thị mã lỗi và hướng dẫn cho đến khi bạn đóng. Khi nâng cấp từ bản cũ lên v0.12.10, bạn vẫn dùng trình cập nhật cũ cho lần đó.
+
 Vào **Cài đặt** để bật tự cập nhật. BuildRelay xác minh kích thước và SHA-256 của bộ cài từ GitHub Releases. Trên Windows, từ **v0.9.3**, chọn **Cài và mở lại** để cập nhật ngay hoặc **Cài khi thoát** khi đã bật tự cập nhật. Nếu mở ứng dụng trong lúc đang cài, trình cập nhật sẽ mở lại sau khi xác nhận phiên bản mới. Nếu thất bại, lần mở tiếp theo sẽ hiện thông báo và tùy chọn tải thủ công. Tắt tự cập nhật trước khi thoát để hủy lượt cài tự động. Trên Mac, mở DMG đã tải rồi kéo BuildRelay vào Applications.
 
 BuildRelay kiểm tra bản mới công khai mà không cần đăng nhập GitHub. Khi API bị giới hạn, app tự chuyển sang trang phát hành và kiểm tra kích thước cùng mã SHA-256 trước khi cài tự động.
@@ -152,7 +154,7 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.9/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.10/`.
 
 Trước khi phát hành, chạy `npm run maps -- <đường-dẫn-bộ-cài>` cho từng EXE và DMG cuối cùng. Đăng tệp `.brmap` cạnh từng bộ cài trên GitHub Releases, kèm `SHA256SUMS.txt`. Tạo lại bản đồ nếu thay đổi hoặc ký lại bộ cài.
 

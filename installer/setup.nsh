@@ -17,15 +17,30 @@
     StrCmp $R0 11 brAsk
     StrCmp $R0 10 brBusy brUnable
   brAsk:
+    IfSilent brMcpBlocked
     MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Có kết nối AI đang dùng phiên bản cũ. Chọn OK để ngắt kết nối BuildRelay trong thư mục này và tiếp tục. Codex và các cửa sổ chat vẫn mở." /SD IDCANCEL IDCANCEL brCancel
     nsExec::Exec /TIMEOUT=20000 '"$PLUGINSDIR\CheckBuildRelay.exe" "$INSTDIR\BuildRelay.exe" disconnect'
     Pop $R0
     StrCmp $R0 0 brReady
     StrCmp $R0 10 brBusy brUnable
   brBusy:
+    IfSilent brAppBlocked
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "BuildRelay vẫn đang mở. Hãy lưu công việc, đóng cửa sổ BuildRelay hoặc chờ lệnh CLI chạy xong, rồi chọn Thử lại." /SD IDCANCEL IDRETRY brCheck IDCANCEL brCancel
   brUnable:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Chưa thể xác nhận BuildRelay đã đóng. Hãy ngắt kết nối BuildRelay trong trợ lý AI rồi chọn Thử lại." /SD IDCANCEL IDRETRY brCheck
+    IfSilent brCheckFailed
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Chưa thể xác nhận BuildRelay đã đóng. Hãy ngắt kết nối BuildRelay trong trợ lý AI rồi chọn Thử lại." /SD IDCANCEL IDRETRY brCheck IDCANCEL brCancel
+  brMcpBlocked:
+    Pop $R0
+    SetErrorLevel 11
+    Quit
+  brAppBlocked:
+    Pop $R0
+    SetErrorLevel 10
+    Quit
+  brCheckFailed:
+    Pop $R0
+    SetErrorLevel 12
+    Quit
   brCancel:
     Pop $R0
     SetErrorLevel 2

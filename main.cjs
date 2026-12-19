@@ -530,6 +530,9 @@ const handlers = {
           : undefined,
       roomId: settings.roomId,
       autoUpdate: !!settings.autoUpdate,
+      updateSuccess: windowsUpdate
+        ? updates.lastSuccess(app.getPath('userData'), app.getVersion())
+        : null,
       updateIssue: windowsUpdate
         ? updates.lastAttempt(app.getPath('userData'), app.getVersion())
         : null,
