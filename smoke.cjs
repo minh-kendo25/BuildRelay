@@ -122,6 +122,127 @@ module.exports = async (win, app) => {
     (r) => r.type === 'chat',
   )
   assert.equal(chats[0]?.deviceId, mac.id)
+  assert.ok(chats[0].threadId)
+  assert.equal(chats[0].receivedAt, undefined)
+  const pc = await run('relay.init().then(e=>e.device)')
+  const incoming = {
+    ...chats[0],
+    id: require('node:crypto').randomUUID(),
+    threadId: require('node:crypto').randomUUID(),
+    threadName: 'QA',
+    senderId: mac.id,
+    senderName: mac.name,
+    deviceId: pc.id,
+    deviceName: pc.name,
+    os: pc.os,
+    name: 'Hello from Mac',
+  }
+  await lan.exchange(remote, { device: mac, item: incoming })
+  for (let j = 0; j < 30; j++) {
+    if (
+      (await lan.exchange(remote, { device: mac })).result.find(
+        (r) => r.id === incoming.id,
+      )?.receivedAt
+    )
+      break
+    await wait(300)
+  }
+  assert.equal(
+    (await lan.exchange(remote, { device: mac })).result.find(
+      (r) => r.id === incoming.id,
+    )?.revision,
+    2,
+  )
+  await click('studio:inbox')
+  await click('studio:letter:' + incoming.id)
+  assert.equal(
+    await run("document.querySelector('#st-thread').value"),
+    incoming.threadId,
+  )
+  assert.match(await run('document.body.innerText'), /Hello from Mac/)
+  win.webContents.invalidate()
+  await wait(550)
+  await screenshot('incoming')
+  await click('studio:manual:' + incoming.id)
+  await run(
+    "document.querySelector('textarea[name=answer]').value='Windows received';document.querySelector('dialog form').requestSubmit();true",
+  )
+  await wait(600)
+  const answer = (await lan.exchange(remote, { device: mac })).result.find(
+    (r) => r.id === incoming.id,
+  )
+  assert.equal(answer.answer, 'Windows received')
+  assert.equal(answer.manual, true)
+  {
+    const legacy = {
+      id: require('node:crypto').randomUUID(),
+      type: 'chat',
+      state: 'ready',
+      agent: 'Codex',
+      os: pc.os,
+      platform: 'iOS',
+      deviceId: pc.id,
+      project: project.id,
+      name: 'Old request',
+      revision: 1,
+      time: Date.now(),
+      sent: Date.now(),
+    }
+    await lan.exchange(remote, { device: mac, item: legacy })
+    await click('quickAI:' + project.id)
+    await wait(4300)
+    await click('studio:inbox')
+    await click('studio:letter:' + legacy.id)
+    assert.match(await run('document.body.innerText'), /Ghép tin cũ/)
+    const clipboard = require('electron').clipboard
+    const originalCopy = clipboard.writeText
+    let prompt
+    try {
+      clipboard.writeText = (text) => {
+        prompt = text
+      }
+      assert.notEqual(clipboard.writeText, originalCopy)
+      await click('studio:prompt')
+      await wait(600)
+    } finally {
+      clipboard.writeText = originalCopy
+    }
+    const pairing = JSON.parse(prompt.match(/connect_chat .*?({.*?})/)[1])
+    assert.equal(pairing.sessionId, legacy.id)
+    assert.equal(pairing.deviceId, pc.id)
+    const snapshot = await run('relay.init().then(e=>e.args[1])')
+    const { write, waitChat } = await import('./src/relay-client.mjs')
+    assert.ok(
+      (await write(snapshot, project.id, 'connect_chat', pairing)).saved,
+    )
+    const { label, deviceId, ...route } = pairing
+    const { next } = await waitChat(snapshot, project.id, route)
+    assert.equal(next.text, legacy.name)
+    const claim = {
+      ...route,
+      messageId: next.messageId,
+      revision: next.revision,
+    }
+    const claimedChat = await write(snapshot, project.id, 'claim_chat', claim)
+    await write(snapshot, project.id, 'reply_chat', {
+      ...claim,
+      revision: claimedChat.revision,
+      answer: 'Reply to old request',
+    })
+    assert.equal(
+      (await lan.exchange(remote, { device: mac })).result.find(
+        (r) => r.id === legacy.id,
+      ).answer,
+      'Reply to old request',
+    )
+    await click('quickAI:' + project.id)
+    console.log(
+      'Legacy message paired via UI prompt, claimed and answered across LAN',
+    )
+  }
+  console.log(
+    'Directed delivery, inbox, manual response and acknowledgement OK',
+  )
   await click('nav:devices')
   await click('device:leave')
   await run("document.querySelector('dialog form').requestSubmit();true")

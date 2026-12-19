@@ -103,6 +103,7 @@ const types = [
   'build',
   'job',
   'chat',
+  'channel',
   'ability',
   'pipeline',
   'wire',

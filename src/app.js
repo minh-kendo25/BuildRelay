@@ -256,7 +256,11 @@ function draw() {
       btn(
         'nav:' + k,
         ico,
-        k === 'hub' && pending ? label + ' · ' + pending : label,
+        k === 'hub' && pending
+          ? label + ' · ' + pending
+          : k === 'studio' && studio.pending()
+            ? label + ' · ' + studio.pending()
+            : label,
         k === page ? 'active' : '',
       ),
     )
@@ -410,7 +414,8 @@ function projectSignals(id) {
   const active = recent.filter((p) => p.state === 'online')
   const state = active.length ? 'online' : recent[0]?.state || 'waiting'
   const label =
-    signalNames[state] + (active.length > 1 ? ' · ' + active.length : '')
+    (state === 'online' ? 'Máy này · MCP' : signalNames[state]) +
+    (active.length > 1 ? ' · ' + active.length : '')
   const groups = new Map()
   for (const row of [
     ...active,

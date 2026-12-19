@@ -43,9 +43,21 @@ const chat = {
   platform: side,
 }
 export const actions = {
+  connect_chat: {
+    description:
+      'Confirm the device and session from a BuildRelay pairing prompt once. This does not claim a message.',
+    inputSchema: {
+      projectId: id,
+      deviceId: id,
+      sessionId: id,
+      agent: z.enum(workers),
+      platform: side,
+      label: text(48),
+    },
+  },
   claim_chat: {
     description:
-      'Reserve a waiting message on this machine. Generate a UUID sessionId. Wait for saved=true.',
+      'Reserve a waiting message on this machine. Use the pairing sessionId, or generate a UUID for legacy messages only. Wait for saved=true.',
     inputSchema: chat,
   },
   reply_chat: {
@@ -149,7 +161,7 @@ export function validate(action, input) {
 
 // Validate again in the desktop app. Never allow callers to supply an item,
 // choose the owner, delete data or change the type/platform of an existing row.
-export function prepare(rows, project, action, input, eventId, os) {
+export function prepare(rows, project, action, input, eventId, os, deviceId) {
   const data = validate(action, input)
   if (
     data.projectId !== project ||
@@ -160,6 +172,38 @@ export function prepare(rows, project, action, input, eventId, os) {
     throw Error('Project mismatch')
   const scoped = (type) =>
     rows.filter((r) => r.project === project && r.type === type && !r.deleted)
+  if (action === 'connect_chat') {
+    if (deviceId !== data.deviceId) throw Error('Wrong destination device')
+    const matches = rows.filter(
+      (r) => !r.deleted && r.threadId === data.sessionId,
+    )
+    if (
+      matches.some(
+        (r) =>
+          r.project !== project ||
+          r.deviceId !== deviceId ||
+          r.os !== os ||
+          r.agent !== data.agent ||
+          r.platform !== data.platform,
+      )
+    )
+      throw Error('Conversation mismatch')
+    const existing = matches.find((r) => r.type === 'channel')
+    if (existing) return { existing }
+    return {
+      item: {
+        type: 'channel',
+        id: eventId,
+        project,
+        deviceId,
+        os,
+        agent: data.agent,
+        platform: data.platform,
+        threadId: data.sessionId,
+        name: data.label,
+      },
+    }
+  }
   if (action === 'claim_chat' || action === 'reply_chat')
     return {
       item: chatAction(

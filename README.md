@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.1</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.2</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -10,6 +10,31 @@
   </p>
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
+
+## Hộp thư và ghép phiên AI · v0.9.2
+
+**Hai máy có thể dùng hai tài khoản Codex khác nhau.** Cập nhật cả hai máy, khởi động lại MCP BuildRelay và mở đúng dự án trong cùng phòng LAN, cùng tài khoản Google trên BuildRelay hoặc cùng máy chủ riêng.
+
+1. **Máy gửi** mở **Thiết bị → Nhắn AI**, chọn trợ lý và nền tảng. Dùng **Phiên mới** để đặt tên, rồi gửi tin.
+2. **Máy nhận** mở **Trạm AI → Hộp thư** và chọn tin. Có thể **Trả lời tay** ngay để kiểm tra kết nối.
+3. Để AI trả lời, bật **Kết nối AI → Ghi và điều phối** cho dự án trên máy nhận. Bấm **Prompt ghép phiên** và dán vào đúng một cuộc trò chuyện của trợ lý có MCP BuildRelay. Với tin đang chờ từ bản cũ, chọn **Ghép tin cũ**.
+4. **Máy gửi** chọn lại tên và mã phiên đó cho các tin sau. Khi AI dừng lắng nghe, dán lại prompt trong cùng cuộc trò chuyện.
+
+| Trạng thái | Ý nghĩa |
+| --- | --- |
+| Chờ máy xác nhận | Đã lưu vào hàng đợi. Kiểm tra thiết bị và không gian làm việc nếu chờ lâu. |
+| Máy đã nhận | BuildRelay trên thiết bị đích đã nhận tin. AI có thể chưa mở. |
+| Đã ghép | Trợ lý từng xác nhận đúng mã phiên. Trạng thái này vẫn còn khi trợ lý dừng lắng nghe. |
+| AI đã nhận | Phiên đã nhận xử lý. Phản hồi sẽ hiện trong luồng tin và Hộp thư của máy gửi. |
+
+Tên phiên do bạn đặt. BuildRelay không đọc danh sách hội thoại cá nhân và không tự đánh thức Codex. Chỉ dán mỗi prompt vào một cuộc trò chuyện. Các máy cùng không gian làm việc vẫn chia sẻ dữ liệu dự án. Mã phiên giúp chuyển tin đúng nơi, không phải mật khẩu.
+
+<details>
+<summary>Xem một tin đến từ máy khác</summary>
+
+![Tin thử nghiệm từ Mac trong Hộp thư trên Windows](docs/inbox.png)
+
+</details>
 
 ## Thiết bị · v0.9.0
 
@@ -22,7 +47,7 @@ Cập nhật **tất cả máy** lên v0.9.0 trước khi giao việc cho một 
 | **Chung mạng LAN** | Một máy chọn **Tạo phòng**, chọn địa chỉ Wi-Fi hoặc Ethernet và **Sao chép mã mời**. Những máy khác chọn **Nhập mã mời**. | Danh sách cập nhật mỗi 3 giây qua mạng nội bộ. Chỉ tải lại danh sách dự án khi dữ liệu đổi. |
 | **Khác mạng** | Đăng nhập cùng tài khoản Google trên từng máy. | Firebase nhận trạng thái khi mở app và khi có yêu cầu kiểm tra. Mở **Thiết bị** hoặc bấm **Kiểm tra** để làm mới. |
 
-Chọn dự án rồi mở thẻ máy đích và bấm **Giao việc** hoặc **Nhắn AI**. Chọn tên máy kèm mã trong danh sách để gửi đích danh. Chọn Windows hoặc Mac chung sẽ cho phép máy phù hợp nhận trước. Tín hiệu MCP cho biết trợ lý đang kết nối ở máy đó. Để xử lý yêu cầu, phiên AI vẫn cần lắng nghe đúng dự án.
+Chọn dự án rồi mở thẻ máy đích và bấm **Giao việc** hoặc **Nhắn AI**. Chọn tên máy kèm mã trong danh sách để gửi đích danh. Khi giao việc, chọn Windows hoặc Mac chung để máy phù hợp nhận trước. Tin nhắn mới luôn gửi tới một thiết bị cụ thể. Tín hiệu MCP cho biết trợ lý đang kết nối ở máy đó. Để xử lý yêu cầu, phiên AI vẫn cần lắng nghe đúng dự án.
 
 <details>
 <summary>Dữ liệu, mã mời và hạn mức</summary>
@@ -41,7 +66,7 @@ Chọn dự án rồi mở thẻ máy đích và bấm **Giao việc** hoặc **
 
 | Muốn làm gì? | Mở ở đâu? |
 | --- | --- |
-| Nhắn cho Codex, Claude Code hoặc Antigravity | Trong **Trò chuyện**, chọn trợ lý, Android hoặc iOS và máy nhận. Trên máy nhận, bật **Kết nối AI** và quyền ghi cho đúng dự án. Dán **Prompt lắng nghe** vào phiên MCP đang mở. |
+| Nhắn cho Codex, Claude Code hoặc Antigravity | Trong **Trò chuyện**, chọn trợ lý, Android hoặc iOS và máy nhận. Trên máy nhận, bật **Kết nối AI** và quyền ghi cho đúng dự án. Dán **Prompt ghép phiên** vào phiên MCP đang mở. |
 | Chia việc cho nhiều trợ lý | Chọn vai trò trong **Năng lực**. Mở **Điều phối AI → Giao việc → Tự phân công**. Bật thêm review và kiểm thử nếu cần. Thuật toán xét vai trò được chọn, công việc đang chạy và kết quả trước đó. Kiểm tra tên từng trợ lý trước khi duyệt. |
 | Chạy build hoặc xem log | Trên máy có mã nguồn, chọn thư mục tại **Tổng quan**, sau đó **Build & log → Cấp quyền một lượt**. Từ máy còn lại hoặc mục **Build** trên điện thoại, bấm **Bắt đầu** trong 30 phút. |
 | Nhận thông báo khi đóng trang | Chọn một máy tính làm máy gửi trong **Báo tin**, rồi chọn **Bật báo tin** trên [điện thoại](https://buildrelay-oceandev.firebaseapp.com/mobile/). Giữ BuildRelay mở trên máy gửi. Dùng **Gửi thử** để kiểm tra. |
@@ -50,10 +75,10 @@ Chọn dự án rồi mở thẻ máy đích và bấm **Giao việc** hoặc **
 <details>
 <summary>Trò chuyện, cấp quyền và giới hạn của phiên AI</summary>
 
-Mỗi lượt gắn với dự án, hệ điều hành, trợ lý và nền tảng. Hai máy cùng hệ điều hành có thể cùng thấy yêu cầu, chỉ phiên nhận thành công được trả lời. Khi chưa có ai nhận, tin nằm trong hàng đợi. Tín hiệu kết nối chỉ xác nhận MCP hoạt động. Phiên AI cần gọi công cụ nhận tin. Khi hết phiên, mở lại và dán prompt. Hủy chặn việc ghi câu trả lời muộn. Để dừng tác vụ bên ngoài, kiểm tra trực tiếp trong trợ lý.
+Khi chưa có ai nhận, tin nằm trong hàng đợi. Hủy sẽ chặn việc ghi câu trả lời muộn. Để dừng tác vụ bên ngoài, hãy kiểm tra trực tiếp trong trợ lý.
 
-- MCP dùng `wait_for_chat`, `claim_chat`, `reply_chat`. Đọc tin và ghi trả lời cần quyền ghi. Mỗi lần chờ tối đa 45 giây, đọc từ máy cục bộ.
-- CLI có `messages`, `chat-claim` và `reply`. Dùng `--cli help` để xem tham số. Luôn dùng revision trả về sau khi nhận tin.
+- MCP dùng `connect_chat` một lần theo prompt, rồi `wait_for_chat`, `claim_chat` và `reply_chat` với cùng `sessionId`. Mỗi lần chờ tối đa 45 giây và chỉ đọc dữ liệu trên máy. Kết nối cần quyền ghi cho dự án đã chọn.
+- CLI dùng `messages --session UUID`, `chat-claim` và `reply`. Dùng mã từ prompt và revision mới sau khi nhận tin. Bỏ mã khi đọc hàng đợi cũ chưa ghép. Xem `--cli help` để biết các tham số còn lại.
 - Với `reply_chat` và `finish_job`, chỉ báo `usage` khi biết số token đầu vào, đầu ra của lượt đó. Trường `usd` là tùy chọn. Trên CLI dùng `--input`, `--output`, `--usd`.
 - BuildRelay không điều khiển cửa sổ hay tự mở phiên suy luận của dịch vụ bên ngoài. Hãy kiểm tra hạn mức của trợ lý trước khi sử dụng. Tin nhắn được lưu theo dự án. Tránh gửi mật khẩu hoặc mã nguồn nhạy cảm.
 
@@ -249,6 +274,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.1/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.2/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

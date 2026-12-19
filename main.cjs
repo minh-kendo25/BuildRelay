@@ -173,9 +173,15 @@ function publish(payload, access) {
       (!row.deviceId ||
         !['chat', 'job'].includes(row.type) ||
         row.deviceId === settings.deviceId) &&
-      !['device', 'pipeline', 'pushkey', 'pushsub', 'wire', 'ability'].includes(
-        row.type,
-      ) &&
+      ![
+        'channel',
+        'device',
+        'pipeline',
+        'pushkey',
+        'pushsub',
+        'wire',
+        'ability',
+      ].includes(row.type) &&
       ids.has(row.type === 'project' ? row.id : row.project),
   )
   const visible = items.filter((i) => i.type === 'project').map((i) => i.id)

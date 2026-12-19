@@ -27,7 +27,7 @@ const help = [
   'ping         [--agent NAME] Confirm a live round trip to BuildRelay',
   'status       [--platform Android|iOS] [--limit 1..50] [--agent NAME]',
   'handoff      --platform Android|iOS --os win32|darwin --agent NAME --title TEXT [--details TEXT] [--role work|inspect] [--reviewer NAME --tester NAME]',
-  'messages     --agent NAME --platform Android|iOS [--seconds 0..45]',
+  'messages     --agent NAME --platform Android|iOS [--session UUID] [--seconds 0..45]',
   'chat-claim   --agent NAME --platform Android|iOS --id UUID --session UUID --revision N',
   'reply        same as chat-claim plus --answer TEXT. reply and finish accept --input N --output N [--usd N]',
   'inbox        --agent NAME [--platform Android|iOS] [--seconds 0..45]',
@@ -116,7 +116,9 @@ export async function run(snapshot, argv) {
       (rest.platform !== undefined &&
         !['Android', 'iOS'].includes(rest.platform)) ||
       Object.keys(rest).some(
-        (k) => !['agent', 'platform', 'seconds'].includes(k),
+        (k) =>
+          !['agent', 'platform', 'seconds'].includes(k) &&
+          !(cmd === 'messages' && k === 'session'),
       )
     )
       throw Error(help)
@@ -126,6 +128,7 @@ export async function run(snapshot, argv) {
       project,
       {
         ...rest,
+        sessionId: rest.session,
         projectId: project,
         seconds,
       },

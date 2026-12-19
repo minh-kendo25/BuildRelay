@@ -31,6 +31,52 @@ const item = {
   id: messageId,
 }
 const project = { id, type: 'project' }
+test('two named conversations on one Mac isolate history, receipt and claims', () => {
+  const mac = randomUUID(),
+    senderId = randomUUID()
+  const row = {
+    ...item,
+    deviceId: mac,
+    senderId,
+    os: 'darwin',
+    platform: 'iOS',
+    threadId: sessionId,
+  }
+  const read = (records, session, device = mac) =>
+    chatInbox(records, id, 'darwin', 'Codex', 'iOS', session, device)
+  assert.equal(read([row], sessionId).next, null)
+  const delivered = { ...row, revision: 2, receivedAt: Date.now() }
+  const past = {
+    ...delivered,
+    id: randomUUID(),
+    state: 'done',
+    answer: 'ok',
+    sent: row.sent - 1,
+  }
+  const records = [
+    delivered,
+    past,
+    { ...past, threadId: randomUUID() },
+    { ...past, senderId: randomUUID() },
+  ]
+  assert.equal(read(records).next, null)
+  assert.equal(read(records, randomUUID()).next, null)
+  assert.equal(read(records, sessionId, randomUUID()).next, null)
+  assert.equal(read(records, sessionId).history.length, 1)
+  assert.equal(read(records, sessionId).next.messageId, messageId)
+  const claim = (session) =>
+    prepare(
+      [project, delivered],
+      id,
+      'claim_chat',
+      { ...data, platform: 'iOS', revision: 2, sessionId: session },
+      randomUUID(),
+      'darwin',
+      mac,
+    ).item
+  assert.throws(() => claim(randomUUID()))
+  assert.equal(claim(sessionId).state, 'running')
+})
 const data = {
   projectId: id,
   sessionId,

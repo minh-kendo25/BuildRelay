@@ -96,7 +96,34 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
     await signal('online')
     assert.equal((await command('projects')).writable, true)
     assert.equal((await value('project_status', {})).writable, true)
-    const target = { agent: 'Codex', platform: 'Android' }
+    const target = {
+      agent: 'Codex',
+      platform: 'Android',
+      sessionId: await run(
+        'relay.init().then(c=>c.local.find(r=>r.type==="chat").threadId)',
+      ),
+    }
+    const connect = {
+      ...target,
+      label: 'Test',
+      deviceId: await run('relay.init().then(c=>c.device.id)'),
+    }
+    assert.ok(
+      (await call('connect_chat', { ...connect, deviceId: randomUUID() }))
+        .isError,
+    )
+    assert.equal((await value('connect_chat', connect)).saved, true)
+    assert.equal((await value('connect_chat', connect)).unchanged, true)
+    assert.equal(
+      (await value('wait_for_chat', { ...target, sessionId: randomUUID() }))
+        .next,
+      null,
+    )
+    assert.equal(
+      (await command('messages', '--agent', 'Codex', '--platform', 'Android'))
+        .next,
+      null,
+    )
     const message = (await value('wait_for_chat', target)).next
     assert.equal(message.text, 'Kiểm tra phiên')
     assert.equal(
@@ -104,13 +131,21 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
       null,
     )
     assert.equal(
-      (await command('messages', '--agent', 'Codex', '--platform', 'Android'))
-        .next.messageId,
+      (
+        await command(
+          'messages',
+          '--agent',
+          'Codex',
+          '--platform',
+          'Android',
+          '--session',
+          target.sessionId,
+        )
+      ).next.messageId,
       message.messageId,
     )
     const claimArgs = {
       ...target,
-      sessionId: randomUUID(),
       messageId: message.messageId,
       revision: message.revision,
     }

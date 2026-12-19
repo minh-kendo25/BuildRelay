@@ -21,7 +21,7 @@
   display: flex;
   flex-direction: column;
   height: calc(100vh - 272px);
-  min-height: 406px;
+  min-height: 500px;
 }
 .st-bar {
   border-bottom: 1px solid var(--line);
@@ -35,6 +35,44 @@
 }
 .st-bar select {
   width: auto;
+  max-width: 230px;
+}
+.st-bar,
+.st-answer .flex,
+.st-compose .flex {
+  flex-wrap: wrap;
+}
+.st-thread {
+  padding: 8px 18px;
+  background: #151821;
+}
+.st-thread select {
+  color: #c7d3ff;
+}
+.st-thread button {
+  color: #a9bbff;
+}
+.st-compose .flex small {
+  flex: 1;
+  min-width: 120px;
+  line-height: 1.5;
+}
+.st-mail {
+  max-height: 58vh;
+  overflow: auto;
+}
+.st-mail .st-letter {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.6;
+  height: auto;
+  justify-content: flex-start;
+}
+.st-sent.st-incoming {
+  align-self: start;
+  border-radius: 16px 16px 16px 3px;
+  background: #1e3440;
 }
 .st-stream {
   overflow: auto;

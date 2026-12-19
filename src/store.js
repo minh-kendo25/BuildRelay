@@ -124,7 +124,12 @@ export function addressed(row) {
 }
 export function destinations() {
   return Object.fromEntries(
-    devices.map((d) => [d.id, d.name + ' · ' + d.id.slice(0, 5)]),
+    devices.map((d) => [
+      d.id,
+      d.name.endsWith(' · ' + d.id.slice(0, 5))
+        ? d.name
+        : d.name + ' · ' + d.id.slice(0, 5),
+    ]),
   )
 }
 function update(list, message) {
@@ -304,6 +309,7 @@ function executeCommand(event) {
       event.input,
       event.eventId,
       env.mac ? 'darwin' : 'win32',
+      env.device?.id,
     )
     const saved = existing || (await commit(item))
     // Firestore acknowledges the transaction before the listener necessarily
@@ -411,6 +417,7 @@ async function commit(input) {
           'job',
           'pipeline',
           'chat',
+          'channel',
           'ability',
           'wire',
           'pushsub',
@@ -433,6 +440,7 @@ async function commit(input) {
           'job',
           'pipeline',
           'chat',
+          'channel',
           'ability',
           'wire',
           'pushsub',

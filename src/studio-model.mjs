@@ -72,18 +72,24 @@ export function queueChat(project, agent, os, platform, text) {
     sent: Date.now(),
   }
 }
-export function chatInbox(items, id, os, agent, platform) {
+export function chatInbox(items, id, os, agent, platform, sessionId, deviceId) {
   const rows = items.filter(
     (c) =>
       c.type === 'chat' &&
       !c.deleted &&
       c.project === id &&
       c.os === os &&
+      (!c.deviceId || c.deviceId === deviceId) &&
+      (c.threadId || '') === (sessionId || '') &&
       c.agent === agent &&
       c.platform === platform,
   )
   const next = rows
-    .filter((c) => c.state === 'ready')
+    .filter(
+      (c) =>
+        c.state === 'ready' &&
+        (!c.threadId || !c.senderId || c.senderId === deviceId || c.receivedAt),
+    )
     .sort((a, b) => a.sent - b.sent)[0]
   return {
     next: next
@@ -91,7 +97,13 @@ export function chatInbox(items, id, os, agent, platform) {
       : null,
     history: next
       ? rows
-          .filter((c) => c.state === 'done' && c.sent < next.sent)
+          .filter(
+            (c) =>
+              c.state === 'done' &&
+              c.sent < next.sent &&
+              c.deviceId === next.deviceId &&
+              c.senderId === next.senderId,
+          )
           .sort((a, b) => b.sent - a.sent)
           .slice(0, 4)
           .reverse()
@@ -112,11 +124,17 @@ export function chatAction(row, os, action, data) {
     row.agent !== data.agent ||
     row.platform !== data.platform ||
     row.os !== os ||
+    (row.threadId && row.threadId !== data.sessionId) ||
     data.revision !== row.revision
   )
     throw Error('Wrong message, device or revision')
   if (action === 'claim_chat' && row.state === 'ready')
-    return { ...row, state: 'running', sessionId: data.sessionId }
+    return {
+      ...row,
+      state: 'running',
+      sessionId: data.sessionId,
+      claimedAt: Date.now(),
+    }
   if (
     action === 'reply_chat' &&
     row.state === 'running' &&
@@ -164,7 +182,7 @@ export function totals(rows, project) {
   }
   for (const item of rows) {
     if (item.project !== project || item.deleted) continue
-    if (item.type === 'chat' && item.state === 'done')
+    if (item.type === 'chat' && item.state === 'done' && !item.manual)
       add(item.agent, item.usage)
     if (item.type === 'job')
       for (const s of item.steps)
