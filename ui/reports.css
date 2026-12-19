@@ -31,7 +31,8 @@ header .sync {
 .reportPage [data-state='running'] {
   --tone: #95afff;
 }
-.reportPage [data-state='ready'] {
+.reportPage [data-state='ready'],
+.reportPage [data-state='pending'] {
   --tone: #ecc080;
 }
 .reportPage [data-state='done'] {
@@ -166,6 +167,9 @@ header .sync {
 }
 .reportItem + .reportItem {
   border-top: 1px solid var(--line);
+}
+.reportActions {
+  margin-top: 12px;
 }
 .reportMeta {
   margin-bottom: 9px;

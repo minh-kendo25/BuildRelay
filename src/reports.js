@@ -1,14 +1,27 @@
 import { phases, systems } from './workflow.mjs'
 
-export function reportPage({ db, project, projects, icon, esc, time, open }) {
+export function reportPage({
+  db,
+  project,
+  projects,
+  btn,
+  icon,
+  esc,
+  time,
+  open,
+}) {
   const { env, scope } = db
   const self = env.device
   const ids = new Map(
     (project ? [project] : projects).map((p) => [p.id, p.name]),
   )
-  const rows = db.rows.filter(
-    (r) => ids.has(r.project) && ['job', 'chat'].includes(r.type) && !r.deleted,
-  )
+  const pending = (r) => r.type === 'job' && r.state === 'pending'
+  const rows = db.rows
+    .filter(
+      (r) =>
+        ids.has(r.project) && ['job', 'chat'].includes(r.type) && !r.deleted,
+    )
+    .sort((a, b) => Number(pending(b)) - Number(pending(a)))
   const status = (r) => (r.autoFailed ? 'failed' : r.state)
   const metrics = [
     ['ready', 'Chờ nhận', 'Clock3'],
@@ -74,6 +87,7 @@ export function reportPage({ db, project, projects, icon, esc, time, open }) {
    <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
    ${result ? `<p>${esc(result)}</p>` : state === 'ready' && Date.now() - r.time > 60000 ? '<p>Chưa có phản hồi từ máy nhận.</p>' : ''}
    ${details.length ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>Chi tiết</summary><p>${esc(details.join('\n'))}</p></details>` : ''}
+   ${pending(r) && !db.waiting && !db.quotaPaused ? `<div class="reportActions">${btn('approve-job:' + r.id, 'Check', 'Duyệt', 'primary')}</div>` : ''}
    </article>`
   }
   return `<div class="reportPage">

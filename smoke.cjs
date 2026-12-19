@@ -42,7 +42,7 @@ module.exports = async (win, app) => {
     assert.ok(await run('!!document.querySelector(".reportPage")'))
     assert.equal(
       await run(
-        'document.querySelectorAll("main button,main input,main select,header [role=switch]").length',
+        `document.querySelectorAll('main button:not(.reportItem[data-state="pending"] button[data-act^="approve-job:"]), main input, main select, header [role=switch]').length`,
       ),
       0,
     )
@@ -134,6 +134,43 @@ module.exports = async (win, app) => {
   )
   await click('go:' + project.id)
   await observe()
+  {
+    const { makeJob } = await import('./src/workflow.mjs')
+    const id = require('node:crypto').randomUUID()
+    const request = {
+      ...makeJob({
+        project: project.id,
+        platform: 'iOS',
+        os: 'darwin',
+        agent: 'Codex',
+        role: 'work',
+        name: 'Kanji Kachi iOS: giao diện Giáng sinh',
+        detail: 'Chỉ sửa giao diện.',
+      }),
+      id,
+      revision: 1,
+      time: Date.now(),
+    }
+    await lan.exchange(remote, { device: mac, item: request })
+    await wait(4300)
+    await click('approve-job:' + id)
+    assert.match(
+      await run('document.querySelector("dialog").innerText'),
+      /Chỉ sửa giao diện/,
+    )
+    await click('cancel')
+    await click('approve-job:' + id)
+    await run('document.querySelector("dialog form").requestSubmit()')
+    await wait(500)
+    const saved = (await lan.exchange(remote, { device: mac })).result.find(
+      (r) => r.id === id,
+    )
+    assert.equal(saved.state, 'ready')
+    assert.ok(saved.approvedAt)
+    assert.equal(saved.revision, 2)
+    await observe()
+    console.log('Desktop approval confirms a pending job exactly once')
+  }
   await settingsPage('mcp')
   await click('toggle')
   await click('cancel')
@@ -661,7 +698,7 @@ module.exports = async (win, app) => {
     /Check Android/,
   )
   console.log(
-    'Read-only dashboard, multi-project isolation, login, historical search and settings verified',
+    'Dashboard approval, multi-project isolation, login, historical search and settings verified',
   )
   app.exit(0)
 }

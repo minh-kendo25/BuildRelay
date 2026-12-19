@@ -1,5 +1,6 @@
 import { devicePage } from './devices'
 import { reportPage } from './reports'
+import { roles, systems, transition } from './workflow.mjs'
 import { studioPage } from './studio'
 import { clients, connection, promptFor, cliFor } from './prompts'
 import * as db from './store'
@@ -218,6 +219,7 @@ function draw() {
             db,
             projects,
             project: page === 'reports' ? project : null,
+            btn,
             icon,
             esc,
             time,
@@ -746,6 +748,39 @@ dialog.addEventListener('close', () => {
 
 async function act(action) {
   const [cmd, id] = action.split(':')
+  if (cmd === 'approve-job') {
+    const job = db.rows.find((row) => row.id === id && row.type === 'job')
+    if (!job || job.state !== 'pending' || db.waiting || db.quotaPaused)
+      throw Error('409')
+    const scope = db.scope
+    const name = projects.find((p) => p.id === job.project)?.name
+    const steps = job.steps.map(
+      ({ role, agent }) => roles[role] + ' · ' + agent,
+    )
+    return modal(
+      'Duyệt yêu cầu',
+      `<p><strong>${esc(job.name)}</strong></p>
+      <small>${esc([name, job.platform, systems[job.os]].filter(Boolean).join(' · '))}</small>
+      <p>${esc(job.detail || '')}</p>
+      <ul>${steps.map((label) => `<li>${esc(label)}</li>`).join('')}</ul>`,
+      'Duyệt',
+      async () => {
+        const current = db.rows.find((row) => row.id === id)
+        if (
+          db.scope !== scope ||
+          current?.state !== 'pending' ||
+          db.waiting ||
+          db.quotaPaused
+        )
+          throw Error('409')
+        await db.save(
+          transition(current, 'approve', { revision: job.revision }),
+        )
+        dialog.close()
+        msg('Đã duyệt · Chờ AI nhận')
+      },
+    )
+  }
   if (cmd === 'quick') return quickConnect(id, action.split(':')[2])
   if (cmd === 'device') return devices.handle(action)
   if (['studio:notifications', 'studio:push', 'studio:test'].includes(action))
