@@ -43,6 +43,30 @@ const settings = read('settings', { mode: 'local', folders: {}, mcp: false })
 const builder = require('./builder.cjs').createBuilder(dialog, settings)
 const pushes = require('./dist/push.cjs').sender(safeStorage, read, save)
 let cloudUser
+const reports = require('./runner.cjs').receiver({
+  settings,
+  scope: () =>
+    settings.mode === 'cloud'
+      ? cloudUser
+      : settings.mode === 'lan'
+        ? 'lan:' + settings.roomId
+        : settings.mode === 'host'
+          ? settings.host
+          : null,
+  save: () => save('settings', settings),
+  ask: async (detail) =>
+    (
+      await dialog.showMessageBox(win, {
+        type: 'question',
+        title: 'BuildRelay · Codex',
+        message: 'Tự nhận báo cáo trên máy này?',
+        detail,
+        buttons: ['Hủy', 'Bật chỉ đọc'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+    ).response === 1,
+})
 const snapshot = data('shared')
 const connections = require('./presence.cjs').presence()
 const forget = () =>
@@ -160,6 +184,10 @@ function setProjectAccess(id, key, enabled, payload) {
     throw error
   }
   Object.assign(settings, next)
+  if (!next.grants[id] || !next.shared.includes(id)) {
+    reports.revoke(id)
+    save('settings', settings)
+  }
   return accessState(settings)
 }
 function publish(payload, access) {
@@ -205,6 +233,9 @@ let roomServer, roomData, roomConfig, opening
 function identity() {
   return {
     id: settings.deviceId,
+    reports: Object.keys(reports.active()).map((k) =>
+      JSON.parse(k).slice(1).join('/'),
+    ),
     name:
       settings.deviceName ||
       (process.platform === 'darwin' ? 'Mac' : 'Windows') +
@@ -346,6 +377,10 @@ const handlers = {
     return room.key ? roomData(query) : lan.exchange(room, query)
   },
   allowRun: builder.arm,
+  reportSettings: reports.active,
+  toggleReports: reports.toggle,
+  runReport: reports.run,
+  stopReport: reports.stop,
   startRun: builder.start,
   runStatus: builder.status,
   stopRun: builder.stop,
@@ -405,6 +440,7 @@ const handlers = {
     settings.mcp = false
     settings.shared = []
     settings.grants = {}
+    reports.revoke()
     builder.reset()
     cloudUser = undefined
     stopRoom()
@@ -425,6 +461,8 @@ const handlers = {
       properties: ['openDirectory'],
     })
     if (pick.canceled) return
+    if (settings.folders[key] !== pick.filePaths[0])
+      reports.revoke(JSON.parse(key)[1])
     settings.folders[key] = pick.filePaths[0]
     save('settings', settings)
     return pick.filePaths[0]
@@ -713,8 +751,14 @@ else {
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
-    win.webContents.on('render-process-gone', () => builder.reset())
-    win.webContents.on('did-start-loading', () => builder.reset())
+    win.webContents.on('render-process-gone', () => {
+      reports.stop()
+      builder.reset()
+    })
+    win.webContents.on('did-start-loading', () => {
+      reports.stop()
+      builder.reset()
+    })
     win.on('close', (event) => {
       if (!windowsUpdate || !downloading || !settings.autoUpdate || installNow)
         return
@@ -730,6 +774,7 @@ else {
       if (choice === 0) event.preventDefault()
     })
     win.on('closed', () => {
+      reports.stop()
       builder.reset()
       finishLogin(loginId, false)
     })

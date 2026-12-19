@@ -517,7 +517,7 @@ function mcp() {
     ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
     ${enabled ? '<details><summary>Cách kiểm tra kết nối</summary><p>Mở lại MCP sau khi cập nhật. BuildRelay kiểm tra phản hồi mỗi 15 giây và báo mất tín hiệu sau 45 giây. CLI chỉ ghi nhận lần gọi thành công. Giờ hiển thị theo máy này. Tên do trợ lý cung cấp. Để xem việc đang làm, mở Phiên AI.</p></details>' : ''}
     ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
-    <details><summary>Chi phí và quyền truy cập</summary><p>BuildRelay không tự gọi dịch vụ AI. Trước khi dán prompt, hãy kiểm tra gói của trợ lý và tắt chi tiêu vượt hạn mức.</p><p>Áp dụng cho các trợ lý dùng MCP hoặc CLI của dự án này. AI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. Bạn duyệt yêu cầu trước khi AI nhận việc. Quyền này không cho phép xóa dữ liệu hay tự chạy lệnh trên máy.</p></details>`,
+    <details><summary>Chi phí và quyền truy cập</summary><p>Tự nhận Codex dùng hạn mức ChatGPT. Tắt tự nạp và chi tiêu vượt hạn mức trước khi bật trong Trạm AI. Chế độ này chỉ lập báo cáo, không sửa mã.</p><p>AI dùng MCP hoặc CLI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. Bạn duyệt yêu cầu trước khi AI nhận việc.</p></details>`,
   )
 }
 async function changeAI(id, writing = false) {
@@ -526,11 +526,14 @@ async function changeAI(id, writing = false) {
     ? await relay.allowWrites(id, env.readOnly.includes(id), db.snapshot())
     : await relay.mcp(id, !env.shared.includes(id), db.snapshot())
   Object.assign(env, result)
+  env.autoReports = await relay.reportSettings()
+  if (env.mode !== 'local') db.announce(false, true).catch(() => {})
   if (!writing) peers = peers.filter((peer) => peer.project !== id)
   draw()
   return true
 }
 const studio = studioPage({
+  aiSwitch,
   btn,
   icon,
   esc,
@@ -833,6 +836,8 @@ async function act(action) {
       const chosen = await relay.folder(k)
       if (chosen) {
         env.folders[k] = chosen
+        env.autoReports = await relay.reportSettings()
+        if (env.mode !== 'local') db.announce(false, true).catch(() => {})
         await db.share()
         dialog.close()
         draw()
@@ -975,6 +980,8 @@ await db.start(() => {
   studio.refresh()
   if (dialog.open && $('#sessions')) monitor()
 })
+env.autoReports = await relay.reportSettings()
+draw()
 setInterval(studio.tick, 1100)
 setInterval(() => {
   if (env.mcp)

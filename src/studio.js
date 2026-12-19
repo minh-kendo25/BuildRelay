@@ -3,6 +3,7 @@ import * as live from './live'
 import { workers, defaultSkills, totals } from './studio-model.mjs'
 import { roles, phases, systems } from './workflow.mjs'
 import { chatPanel } from './chat'
+import { scheduler } from './auto.mjs'
 const { env } = db
 const computer = env.mac ? 'darwin' : 'win32'
 const $ = (s) => document.querySelector(s)
@@ -14,6 +15,7 @@ const tabs = {
   push: ['Smartphone', 'Báo tin'],
 }
 export function studioPage({
+  aiSwitch,
   btn,
   icon,
   esc,
@@ -34,7 +36,9 @@ export function studioPage({
     db.rows.filter((r) => r.project === selected()?.id && r.type === type)
   const button = (action, ico, label, cls = 'outline') =>
     btn('studio:' + action, ico, label, cls)
+  const auto = scheduler(db, relay, msg)
   const chat = chatPanel({
+    aiSwitch,
     btn,
     button,
     esc,
@@ -230,6 +234,7 @@ export function studioPage({
     if (run) await live.command(run, op)
   }
   function refresh() {
+    auto.changed()
     chat.refresh()
     if (env.mode !== 'cloud' || db.waiting) return
     if (publicKey === undefined) {
@@ -269,6 +274,7 @@ export function studioPage({
     refresh,
     tick() {
       chat.receipt()
+      auto.tick().catch(() => {})
       return live.tick()
     },
   }

@@ -5,18 +5,19 @@ import { randomUUID } from 'node:crypto'
 import { build } from 'esbuild'
 import { duplicateSession, exhausted, quotaMessage } from '../src/free.mjs'
 
-test('the distribution exposes no model launcher or metered API', () => {
+test('the opt-in receiver has no direct metered API or write sandbox', () => {
   const manifest = JSON.parse(readFileSync('package.json'))
-  assert.ok(!manifest.build.files.includes('runner.cjs'))
+  assert.ok(manifest.build.files.includes('runner.cjs'))
   for (const file of [
     'main.cjs',
+    'runner.cjs',
     'preload.cjs',
     'src/control.js',
     'src/app.js',
   ])
     assert.doesNotMatch(
       readFileSync(file, 'utf8'),
-      /armReceiver|runAnalysis|runner\.cjs|hub:arm:|api\.openai\.com|api\.anthropic\.com/,
+      /armReceiver|runAnalysis|workspace-write|dangerously-bypass|hub:arm:|api\.openai\.com|api\.anthropic\.com/,
     )
 })
 

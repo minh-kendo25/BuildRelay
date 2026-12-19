@@ -235,6 +235,39 @@ module.exports = async (win, app) => {
       ).answer,
       'Reply to old request',
     )
+    const { ipcMain } = require('electron')
+    const autoRow = {
+      ...incoming,
+      id: require('node:crypto').randomUUID(),
+      threadId: require('node:crypto').randomUUID(),
+      sent: Date.now(),
+      time: Date.now(),
+    }
+    for (const name of ['toggleReports', 'runReport'])
+      ipcMain.removeHandler(name)
+    const pickerDialog = require('electron').dialog
+    const pickFolder = pickerDialog.showOpenDialog
+    pickerDialog.showOpenDialog = async () => ({ filePaths: [process.cwd()] })
+    ipcMain.handle('toggleReports', (_, key, on) => ({
+      active: on ? { [key]: { since: autoRow.sent } } : {},
+    }))
+    ipcMain.handle('runReport', (_, key, r) => ({
+      ok: true,
+      answer: r.id === autoRow.id ? 'Automatic report' : 'Wrong request',
+    }))
+    await click('studio:reports')
+    pickerDialog.showOpenDialog = pickFolder
+    await lan.exchange(remote, { device: mac, item: autoRow })
+    let received
+    for (let i = 0; i < 40 && !received?.answer; i++) {
+      await wait(350)
+      received = (await lan.exchange(remote, { device: mac })).result.find(
+        (r) => r.id === autoRow.id,
+      )
+    }
+    assert.equal(received?.answer, 'Automatic report')
+    assert.equal(received?.revision, 4)
+    console.log('Auto receiver on LAN: receipt, claim and reply OK')
     await click('quickAI:' + project.id)
     console.log(
       'Legacy message paired via UI prompt, claimed and answered across LAN',

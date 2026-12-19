@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.3</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.10.0</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,7 +11,20 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-> **Windows · v0.9.3** — Nếu thoát rồi mở lại vẫn thấy bản cũ, hãy lưu công việc, đóng BuildRelay và [chạy bộ cài v0.9.3 một lần](https://github.com/minh-kendo25/BuildRelay/releases/download/v0.9.3/BuildRelay-Windows-x64.exe). Không cần gỡ ứng dụng. Các bản cập nhật tiếp theo có nút **Cài và mở lại**.
+> **Windows · v0.10.0** — Nếu thoát rồi mở lại vẫn thấy bản cũ, hãy lưu công việc, đóng BuildRelay và [chạy bộ cài v0.10.0 một lần](https://github.com/minh-kendo25/BuildRelay/releases/download/v0.10.0/BuildRelay-Windows-x64.exe). Không cần gỡ ứng dụng. Các bản cập nhật tiếp theo có nút **Cài và mở lại**.
+
+## Codex tự nhận báo cáo · v0.10.0
+
+1. Cập nhật cả hai máy. Trên máy nhận, đăng nhập Codex CLI bằng ChatGPT, tắt tự nạp và chi tiêu vượt hạn mức. Chỉ dùng với máy và phòng tin cậy.
+2. Chọn dự án, bật **Kết nối AI → Ghi và điều phối**. Mở **Trạm AI → Codex**, chọn đúng nền tảng và **Máy này**. Nếu có tin đang chờ, mở tin đó trong **Hộp thư** trước.
+3. Bật **Tự nhận · Chỉ đọc**, chọn thư mục gốc Git đúng nền tảng rồi xác nhận. Giữ BuildRelay mở. Mỗi máy chỉ xử lý một lượt tự động tại một thời điểm.
+4. Trên máy gửi, chọn đúng thiết bị và gửi tin vào **Phiên mới**. Hoặc dùng **Giao việc → Codex → Phân tích** rồi duyệt. Máy đích tự trả lời trong cùng luồng hoặc ghi kết quả vào bước tương ứng.
+
+Mỗi lượt tạo một phiên Codex CLI tạm. Phiên đã ghép thủ công vẫn dành cho người đang lắng nghe. Chế độ tự nhận xử lý tin Codex mới chưa ghép, tin đang chọn khi bật và bước Phân tích hoặc Review được duyệt sau khi bật. Thực hiện, sửa mã, build và kiểm thử vẫn cần thao tác riêng.
+
+Codex nhận câu hỏi, dữ liệu BuildRelay trong phạm vi dự án và tóm tắt Git gồm nhánh, tiêu đề commit, số thay đổi đã theo dõi và tên tệp. Báo cáo không xác nhận nội dung mã nguồn hay kết quả chạy thử mới. Tắt cần gạt để ngừng nhận.
+
+Không dùng API key hoặc mua tín dụng. Codex có thể tính vào hạn mức ChatGPT. BuildRelay dừng khi không xác minh được hạn mức hoặc có cửa sổ sử dụng đã đạt 95%. Đây là kiểm tra trước lượt chạy. Nếu tài khoản còn tín dụng, [Codex có thể tự dùng tín dụng](https://help.openai.com/en/articles/12642688) khi vượt hạn mức trong lượt chạy.
 
 ## Hộp thư và ghép phiên AI · v0.9.2
 
@@ -29,7 +42,7 @@
 | Đã ghép | Trợ lý từng xác nhận đúng mã phiên. Trạng thái này vẫn còn khi trợ lý dừng lắng nghe. |
 | AI đã nhận | Phiên đã nhận xử lý. Phản hồi sẽ hiện trong luồng tin và Hộp thư của máy gửi. |
 
-Tên phiên do bạn đặt. BuildRelay không đọc danh sách hội thoại cá nhân và không tự đánh thức Codex. Chỉ dán mỗi prompt vào một cuộc trò chuyện. Các máy cùng không gian làm việc vẫn chia sẻ dữ liệu dự án. Mã phiên giúp chuyển tin đúng nơi, không phải mật khẩu.
+Tên phiên do bạn đặt. BuildRelay không đọc danh sách hội thoại cá nhân và không tự đánh thức phiên Codex cũ. Chỉ dán mỗi prompt vào một cuộc trò chuyện. Các máy cùng không gian làm việc vẫn chia sẻ dữ liệu dự án. Mã phiên giúp chuyển tin đúng nơi, không phải mật khẩu.
 
 <details>
 <summary>Xem một tin đến từ máy khác</summary>
@@ -119,7 +132,7 @@ Khi chưa có ai nhận, tin nằm trong hàng đợi. Hủy sẽ chặn việc 
 <details>
 <summary>Chi phí và quyền truy cập</summary>
 
-- Từ **v0.7.3**, BuildRelay không tự mở Codex CLI hay gọi dịch vụ suy luận. MCP và CLI của BuildRelay vẫn hoạt động với phiên do bạn mở. Phần mềm AI bên ngoài áp dụng giá và hạn mức riêng. Chỉ gửi prompt khi đã kiểm tra gói và đã tắt chi tiêu vượt hạn mức.
+- Tự nhận Codex mặc định tắt. Khi bật, mỗi lượt báo cáo dùng Codex CLI với tài khoản ChatGPT đã đăng nhập trên máy nhận. Xem hướng dẫn đầu trang.
 - Để hoàn thành việc không cần AI, mở yêu cầu đã duyệt trên máy nhận, chọn **Nhập kết quả**, điền tóm tắt và chọn trạng thái. Lịch sử ghi rõ bước nào nhập tay.
 - Dự án Firebase mặc định dùng gói Spark. Khi Firestore báo giới hạn tài nguyên, bản desktop dừng đồng bộ, giữ danh sách đang hiển thị và báo khi chưa thể lưu. Chọn **Cài đặt → Thử đồng bộ lại** sau khi hạn mức phục hồi. Dữ liệu cục bộ độc lập với tài khoản đồng bộ.
 - BuildRelay bỏ qua báo cáo phiên trùng nội dung khi đồng bộ với Google. Tải ban đầu vẫn đọc toàn bộ dữ liệu của tài khoản. Số người dùng có thể phục vụ phụ thuộc vào lượng dữ liệu và tần suất truy cập. [Xem hạn mức Firestore](https://firebase.google.com/docs/firestore/quotas).
@@ -276,6 +289,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.3/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.10.0/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

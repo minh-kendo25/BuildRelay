@@ -151,6 +151,11 @@ function roomState(initial, save) {
       os: device.os,
       name: device.name.slice(0, 48),
       version: String(device.version).slice(0, 20),
+      reports: Array.isArray(device.reports)
+        ? device.reports
+            .filter((v) => typeof v === 'string' && v.length <= 48)
+            .slice(0, 100)
+        : [],
       agents: device.agents
         .filter((a) => typeof a === 'string')
         .slice(0, 12)

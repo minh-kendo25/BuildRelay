@@ -5,6 +5,7 @@ import { freeOnly } from './free.mjs'
 const { env } = db
 const $ = (s) => document.querySelector(s)
 export function chatPanel({
+  aiSwitch,
   btn,
   button,
   esc,
@@ -158,6 +159,8 @@ export function chatPanel({
   }
   function status(r) {
     if (r.state === 'cancelled') return 'Đã hủy'
+    if (r.autoId && r.state === 'running')
+      return 'Codex đang phân tích trên ' + systems[r.os] + ' · Chỉ đọc'
     if (r.state === 'running')
       return Date.now() - (r.claimedAt || r.time) > 120000
         ? 'AI đã nhận hơn 2 phút trước · Kiểm tra phiên trên máy nhận'
@@ -175,7 +178,7 @@ export function chatPanel({
     const waiting = ['ready', 'running'].includes(r.state)
     const from = incoming(r) ? r.senderName || 'Tin đến' : ''
     return `<div class="st-sent${from ? ' st-incoming' : ''}">${esc(r.name)}<small>${esc(from ? from + ' · ' : '')}${time(r.sent)}</small></div>
-    <div class="st-answer"><b>${esc(r.manual ? 'Thủ công · ' + r.receiverName : agent)}</b>${
+    <div class="st-answer"><b>${esc(r.autoId ? (r.autoFailed ? 'Codex · Cần kiểm tra' : 'Codex · Tự nhận') : r.manual ? 'Thủ công · ' + r.receiverName : agent)}</b>${
       r.answer
         ? `<div>${esc(r.answer)}</div><small>${time(r.ended || r.time)}</small>`
         : `<div class="flex"><small>${esc(status(r))}</small>${waiting && r.state === 'ready' && incoming(r) ? button('manual:' + r.id, 'Send', 'Trả lời tay', 'outline') : ''}${waiting ? button('cancel:' + r.id, 'X', 'Hủy', '') : ''}</div>`
@@ -211,8 +214,32 @@ export function chatPanel({
     const stale = rows.some(
       (r) => r.state === 'ready' && Date.now() - r.sent > 60000,
     )
-    const hint =
-      !deviceId || legacy
+    const here =
+      !!env.autoReports?.[JSON.stringify([db.scope, project(), platform])]
+    const enabled =
+      agent === 'Codex' &&
+      !channel &&
+      !legacy &&
+      (local
+        ? here
+        : db
+            .destination(deviceId)
+            ?.reports?.includes(project() + '/' + platform))
+    const autoSwitch =
+      local && agent === 'Codex' && env.mode !== 'local'
+        ? '<div class="flex st-auto"><span>Tự nhận · Chỉ đọc</span>' +
+          aiSwitch(
+            'studio:reports',
+            'Tự nhận Codex trên máy này',
+            here,
+            'Tự phân tích tin và việc đã duyệt trên máy này',
+            true,
+          ) +
+          '</div>'
+        : ''
+    const hint = enabled
+      ? 'Codex tự phân tích · Không sửa mã'
+      : !deviceId || legacy
         ? local
           ? 'Ghép riêng tin này hoặc tạo phiên mới'
           : 'Trên máy nhận, mở Hộp thư để ghép tin cũ'
@@ -222,13 +249,15 @@ export function chatPanel({
             ? 'Đã ghép · AI cần tiếp tục lắng nghe'
             : local
               ? 'Dán prompt vào đúng chat ' + agent + ' trên máy này'
-              : `Trên ${systems[os]}, mở Hộp thư và dán prompt vào đúng chat ${agent}`
+              : agent === 'Codex'
+                ? `Trên ${systems[os]}, mở Hộp thư và bật Tự nhận hoặc ghép phiên`
+                : `Trên ${systems[os]}, mở Hộp thư và dán prompt vào đúng chat ${agent}`
     return `<section class="conversation">
       <div class="st-bar flex">${workers.map((a) => button('agent:' + a, '', a, agent === a ? 'active' : '')).join('')}
       <div class="end flex">${picker('platform', 'Nền tảng', { Android: 'Android', iOS: 'iOS' }, platform)}${picker('os', 'Máy nhận', machines, deviceId || os)}</div></div>
       <div class="st-bar st-thread flex">${picker('thread', 'Cuộc trò chuyện', Object.fromEntries([...all].map(([k, v]) => [k, label(v)])), id)}
       ${button('newThread', 'Plus', 'Phiên mới', '')}
-      <small class="end">${channel ? 'Đã ghép ' + esc(agent) + ' · ' + time(channel.time) : 'Chưa ghép phiên'}</small></div>
+      <small class="end">${enabled ? 'Tự nhận · Codex' : channel ? 'Đã ghép ' + esc(agent) + ' · ' + time(channel.time) : 'Chưa ghép phiên'}</small>${autoSwitch}</div>
       <div class="st-stream">${
         rows.length
           ? rows.map(bubble).join('')
@@ -336,6 +365,37 @@ export function chatPanel({
       return act('nav:studio')
     }
     const view = current()
+    if (
+      op === 'reports' &&
+      agent === 'Codex' &&
+      (deviceId === me.id || (!deviceId && os === me.os))
+    ) {
+      const key = JSON.stringify([db.scope, project(), platform])
+      const enabled = !!env.autoReports?.[key]
+      if (!enabled && !writable()) return act('mcp')
+      if (!enabled && !env.folders[key]) {
+        const folder = await relay.folder(key)
+        if (!folder) return
+        env.folders[key] = folder
+        await db.share()
+      }
+      const waiting =
+        !view.channel &&
+        view.rows.find((r) => r.state === 'ready' && r.threadId && incoming(r))
+      const result = await relay.toggleReports(
+        key,
+        !enabled,
+        selected().name,
+        waiting?.id,
+      )
+      if (result.error) return msg(result.error)
+      if (!result.active) return
+      env.autoReports = result.active
+      draw()
+      msg(enabled ? 'Đã tắt tự nhận' : 'Đã bật tự nhận Codex · ' + platform)
+      await db.announce(false, true)
+      return
+    }
     if (op === 'newThread') {
       if (!deviceId) return msg('Hãy chọn máy nhận cụ thể trước.')
       const addr = address()
@@ -441,6 +501,7 @@ export function chatPanel({
   }
   return {
     operations: [
+      'reports',
       'agent',
       'inbox',
       'letter',
