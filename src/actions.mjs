@@ -43,7 +43,7 @@ export function receivers(devices, project, sender) {
         lastSeen: d.time,
         ...(Array.isArray(d.codexProjects) &&
         d.codexProjects.includes(project + '/' + platform)
-          ? { projectMode: true }
+          ? { projectMode: true, receiverEpoch: d.receiverEpochs?.[project + '/' + platform] }
           : {}),
       }))
   })
@@ -109,7 +109,7 @@ export const actions = {
   },
   request_job: {
     description:
-      'Queue a project handoff for human approval. Use reports to find a projectMode deviceId for Codex to run the prompt automatically after approval. OS win32 or darwin. Specify both reviewer and tester to run three stages.',
+      'Queue a project handoff for human approval. Use reports to find a projectMode deviceId for Codex to run the prompt automatically after approval. OS win32 or darwin. For a build-only Debug install on a USB iPhone, set operation=iphone-debug (local confirmation on Mac). Specify both reviewer and tester to run three stages.',
     inputSchema: {
       projectId: id,
       platform: side,
@@ -119,6 +119,7 @@ export const actions = {
       title: text(100),
       details: z.string().trim().max(1200).default(''),
       role: z.enum(['work', 'inspect']).default('work'),
+      operation: z.literal('iphone-debug').optional(),
       reviewer: agent.optional(),
       tester: agent.optional(),
     },
@@ -352,7 +353,8 @@ export function prepare(
   }
   if (action === 'report_feature') {
     const found = scoped('feature').find(
-      (f) => f.name.toLowerCase() === data.title.toLowerCase(),
+      (f) => f.name.normalize().toLowerCase() === data.title.normalize().toLowerCase() &&
+          (!data.featureId || f.id === data.featureId),
     )
     if (
       data.featureId
@@ -391,6 +393,8 @@ export function prepare(
     if (data.deviceId && !targets.length)
       throw Error('No matching Codex project on this device')
     const target = targets[0]
+    if (data.operation && (!target || data.os !== 'darwin' || data.platform !== 'iOS' || data.role !== 'work'))
+      throw Error('iPhone Debug requires an enabled Mac iOS project receiver.')
     const job = makeJob({
       ...data,
       project,
@@ -400,8 +404,10 @@ export function prepare(
     const existing = scoped('job').find(
       (j) =>
         !j.relayReport &&
+        j.operation === data.operation &&
         j.deviceId === target?.deviceId &&
-        !['done', 'cancelled'].includes(j.state) &&
+        (!target || j.senderId === deviceId) &&
+        !['done', 'cancelled', 'failed'].includes(j.state) &&
         j.os === job.os &&
         j.platform === job.platform &&
         j.name === job.name &&
@@ -414,10 +420,12 @@ export function prepare(
       : {
           item: {
             ...job,
+            ...(data.operation ? {operation:data.operation} : {}),
             id: eventId,
             ...(target
               ? {
                   projectRun: true,
+                  ...(target.receiverEpoch ? {receiverEpoch:target.receiverEpoch} : {}),
                   requestedAt: Date.now(),
                   deviceId: target.deviceId,
                   senderId: deviceId,
@@ -469,7 +477,13 @@ export function prepare(
     }
     if (action === 'create_task') fields.state = states[data.status]
   }
-  const existing = rows.find(
+  // Only the latest event for this build can be a retransmission.
+  const candidates = action === 'record_build'
+    ? scoped('build').filter(r => r.platform === fields.platform &&
+        r.name === fields.name && r.detail === fields.detail &&
+        (r.branch ?? '') === fields.branch).slice(0, 1)
+    : rows
+  const existing = candidates.find(
     (row) =>
       !row.deleted &&
       Object.entries(fields).every(([k, v]) => (row[k] ?? '') === v),

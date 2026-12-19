@@ -68,7 +68,7 @@ async function toolchain(platform, {
 }
 
 function needsTools(text) {
-  return /\b(build|xcodebuild|xcrun|gradlew?|assembledebug|apk|aab|ipa|archive|iphone|ipad|simulator|adb|emulator|compile|install)\b|biên dịch|đóng gói|chạy (?:app|trên)|cài (?:đặt )?app/iu.test(text)
+  return /\b(build|xcode|sdk|xcodebuild|xcrun|gradlew?|assembledebug|apk|aab|ipa|archive|iphone|ipad|simulator|adb|emulator|compile|install)\b|biên dịch|đóng gói|chạy (?:app|trên)|cài (?:đặt )?(?:app|ứng dụng)|máy thật/iu.test(text)
 }
 
 module.exports = { toolchain, needsTools }

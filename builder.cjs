@@ -81,6 +81,9 @@ function createBuilder(dialog, settings) {
   const finish = (t, state) => {
     t.state = state
     t.finished = Date.now()
+    if (t.child?.pid && t.child.exitCode === null && t.child.signalCode === null)
+      t.child.once('close', () => t.release?.())
+    else t.release?.()
     clearTimeout(t.timer)
     clearInterval(t.tail)
     t.child = null
@@ -210,6 +213,7 @@ function createBuilder(dialog, settings) {
       settings.folders[t.key] !== t.folder
     )
       throw Error('Expired')
+    if (!t.logFile) t.release = require('./iphone.cjs').acquire(t.folder)
     t.state = 'running'
     t.timer = setTimeout(() => stop(t), 1800000)
     if (t.logFile) {

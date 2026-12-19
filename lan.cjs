@@ -151,6 +151,9 @@ function roomState(initial, save) {
       os: device.os,
       name: device.name.slice(0, 48),
       version: String(device.version).slice(0, 20),
+      receiverEpochs: Object.fromEntries(Object.entries(device.receiverEpochs || {})
+        .filter(([k,v]) => k.length <= 48 && Number.isSafeInteger(v) && v > 0)
+        .slice(0,100)),
       codexProjects: Array.isArray(device.codexProjects)
         ? device.codexProjects
             .filter((v) => typeof v === 'string' && v.length <= 48)

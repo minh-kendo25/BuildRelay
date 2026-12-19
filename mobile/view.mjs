@@ -18,7 +18,8 @@ export function visible(rows) {
     .sort((a, b) => b.time - a.time)
 }
 export function card(row, rows) {
-  const { type, state } = row
+  const { type } = row
+  const state = type === 'chat' && row.autoFailed ? 'failed' : row.state
   const title = rows.find(
     (p) => p.type === 'project' && p.id === row.project,
   )?.name

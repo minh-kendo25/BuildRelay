@@ -8,6 +8,7 @@ const methods = [
   'toggleReports',
   'toggleProject',
   'runReport',
+  'debugPhone',
   'stopReport',
   'deviceName',
   'lanSetup',

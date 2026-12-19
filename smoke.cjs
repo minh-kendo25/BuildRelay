@@ -149,7 +149,7 @@ module.exports = async (win, app) => {
       ...makeJob({
         project: project.id,
         platform: 'iOS',
-        os: 'darwin',
+        os: process.platform === 'darwin' ? 'win32' : 'darwin',
         agent: 'Codex',
         role: 'work',
         name: 'Kanji Kachi iOS: giao diện Giáng sinh',
@@ -893,12 +893,17 @@ module.exports = async (win, app) => {
     await run('document.querySelector("dialog").innerText'),
     /1\.2\.4/,
   )
+  if (process.platform === 'darwin') {
+    assert.ok(await run(`!!document.querySelector('[data-act="download:1.2.4"]')`))
+    assert.ok(await run(`!document.querySelector('[data-act="install:1.2.4"]')`))
+  } else {
   assert.ok(await run(`!!document.querySelector('[data-act="install:1.2.4"]')`))
   await click('install:1.2.4')
   assert.match(
     await run('document.querySelector("#updateDetail").innerText'),
     /Tải thủ công/,
   )
+  }
   await click('later:1.2.4')
   console.log('Testing login')
   const originalLocal = await run('relay.init().then(env => env.local)')

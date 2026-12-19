@@ -33,8 +33,8 @@ const help = [
   'ack          --id JOB_UUID --revision N   Sender confirms receipt after reading the report',
   'dispatch, reports and ack infer the project only inside a unique shared project folder.',
   'ping         [--agent NAME] Confirm a live round trip to BuildRelay',
-  'status       [--platform Android|iOS] [--limit 1..50] [--agent NAME]',
-  'handoff      --platform Android|iOS --os win32|darwin --agent NAME --title TEXT [--device UUID] [--details TEXT] [--role work|inspect] [--reviewer NAME --tester NAME]',
+  'status       [--platform Android|iOS] [--limit 1..50] [--offset N] [--agent NAME]',
+  'handoff      --platform Android|iOS --os win32|darwin --agent NAME --title TEXT [--device UUID] [--details TEXT] [--operation iphone-debug] [--role work|inspect] [--reviewer NAME --tester NAME]',
   'messages     --agent NAME --platform Android|iOS [--session UUID] [--seconds 0..45]',
   'chat-claim   --agent NAME --platform Android|iOS --id UUID --session UUID --revision N',
   'reply        same as chat-claim plus --answer TEXT. reply and finish accept --input N --output N [--usd N]',
@@ -58,7 +58,7 @@ export async function run(snapshot, argv) {
     'device',
     'project',
     'platform',
-    'limit',
+    'limit', 'offset',
     'version',
     'number',
     'branch',
@@ -70,6 +70,7 @@ export async function run(snapshot, argv) {
     'revision',
     'os',
     'agent',
+    'operation',
     'reviewer',
     'tester',
     'role',
@@ -197,10 +198,12 @@ export async function run(snapshot, argv) {
   const { source, syncedAt, id, items, grant } = scope
   if (
     Object.keys(rest).some(
-      (k) => cmd === 'projects' || !['limit', 'platform', 'agent'].includes(k),
+      (k) => cmd === 'projects' || !['limit', 'offset', 'platform', 'agent'].includes(k),
     )
   )
     throw Error(help)
+  const offset = Number(rest.offset ?? 0)
+  if (!Number.isSafeInteger(offset) || offset < 0) throw Error(help)
   const limit = Number(rest.limit ?? 10)
   if (
     !Number.isInteger(limit) ||
@@ -212,11 +215,11 @@ export async function run(snapshot, argv) {
   report(snapshot, scope, client)
   return {
     source,
-    syncedAt,
+    syncedAt, syncStatus: scope.syncStatus, publishedAt: scope.publishedAt,
     writable: !!grant,
     result:
       cmd === 'projects'
         ? items.filter((i) => i.type === 'project')
-        : status(items, id, { projectId: id, platform: rest.platform, limit }),
+        : status(items, id, { projectId: id, platform: rest.platform, limit, offset }),
   }
 }

@@ -47,6 +47,7 @@ const pushes = require('./dist/push.cjs').sender(safeStorage, read, save)
 let cloudUser
 const reports = require('./runner.cjs').receiver({
   settings,
+  debugPhone: options => require('./iphone.cjs').debugPhone({...options,dialog}),
   scope: () =>
     settings.mode === 'cloud'
       ? cloudUser
@@ -278,6 +279,7 @@ function publish(payload, access) {
       roots,
       source: payload.source,
       syncedAt: payload.syncedAt,
+      syncStatus: payload.syncStatus, publishedAt: payload.publishedAt,
     }),
   )
 }
@@ -287,6 +289,9 @@ let roomServer, roomData, roomConfig, opening
 function identity() {
   return {
     id: settings.deviceId,
+    receiverEpochs: Object.fromEntries(Object.entries(reports.active())
+      .filter(([, v]) => v.projectSince)
+      .map(([k,v]) => [JSON.parse(k).slice(1).join('/'),v.projectSince])),
     codexProjects: Object.entries(reports.active())
       .filter(([, v]) => v.projectSince)
       .map(([k]) => JSON.parse(k).slice(1).join('/')),
@@ -496,6 +501,15 @@ const handlers = {
   },
   toggleReports: reports.toggle,
   toggleProject: reports.toggleProject,
+  async debugPhone(key) {
+    const [scope,project,side] = JSON.parse(key)
+    const folder = settings.folders[key]
+    const valid = () => process.platform === 'darwin' && side === 'iOS' && folder &&
+      settings.folders[key] === folder && scope === (settings.mode === 'cloud' ? cloudUser :
+        settings.mode === 'lan' ? 'lan:' + settings.roomId : settings.mode === 'host' ? settings.host : 'local')
+    if (!project || !valid()) throw Error('Kiểm tra liên kết thư mục iOS.')
+    return require('./iphone.cjs').debugPhone({folder,dialog,valid})
+  },
   runReport: reports.run,
   stopReport: reports.stop,
   startRun: builder.start,

@@ -1,0 +1,51 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {debugPhone} = require('../iphone.cjs')
+const tmp = require('node:os').tmpdir()
+for (const mode of ['success','cancel','changed','busy','locked','bad-install','crash','abort']) {
+  test('local Debug flow with mocked Xcode · '+mode,{skip:process.platform!=='darwin' || !fs.existsSync('/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild')},async t=>{
+    const folder=fs.mkdtempSync(path.join(tmp,'br-fixture-'))
+    t.after(()=>fs.rmSync(folder,{recursive:true,force:true}))
+    const dir=path.join(folder,'iosApp','Demo.xcodeproj','xcshareddata','xcschemes')
+    fs.mkdirSync(dir,{recursive:true})
+    fs.writeFileSync(path.join(dir,'Demo.xcscheme'),'<BuildableReference BuildableName="Demo.app"/>')
+    const calls=[]
+    let phones=0,valid=true
+    const run=async(file,args)=>{
+      let stdout=''
+      if(args.includes('-version'))stdout='Xcode 27.3'
+      if(file==='/bin/ps' && mode==='busy')stdout='/usr/bin/xcodebuild'
+      if(file==='/usr/bin/security')stdout='Apple Development: demo'
+      if(file==='/usr/bin/plutil')stdout='org.example.app'
+      if(args.includes('devicectl')){
+        let result={}
+        if(args.includes('devices')){
+          const udid=++phones>1 && mode==='changed'?'second':'first'
+          result.devices=[{identifier:'test',hardwareProperties:{udid,deviceType:'iPhone',marketingName:'test',reality:'physical'},deviceProperties:{developerModeStatus:'enabled',ddiServicesAvailable:true},connectionProperties:{transportType:'wired',pairingState:'paired'}}]
+        }else if(args.includes('lockState'))result={passcodeRequired:mode==='locked',unlockedSinceBoot:true}
+        else if(args.includes('install')){
+          calls.push('install')
+          result.installedApplications=[{bundleIdentifier:mode==='bad-install'?'other':'org.example.app'}]
+        }else if(args.includes('launch')){
+          calls.push('launch')
+          result.process={processIdentifier:54}
+        }else if(args.includes('processes')) result.runningProcesses=mode==='crash'?[]:[{processIdentifier:54}]
+        fs.writeFileSync(args.at(-1),JSON.stringify({info:{outcome:'success'},result}))
+      }
+      if(args.includes('build')){
+        assert.ok(args.includes('platform=iOS,id=first') && args.includes('Debug'))
+        assert.ok(!args.some(a=>/clean|simulator|allowProvisioning/i.test(a)))
+        calls.push('build')
+        const output=args.find(a=>a.startsWith('CONFIGURATION_BUILD_DIR=')).split('=')[1]
+        fs.mkdirSync(path.join(output,'Demo.app'),{recursive:true})
+        if(mode==='abort')valid=false
+      }
+      return {stdout}
+    }
+    const value=await debugPhone({folder,valid:()=>valid,dialog:{showMessageBox:async()=>({response:mode==='cancel'?0:1})}},run)
+    assert.equal(value.ok,mode==='success',value.answer)
+    assert.deepEqual(calls,mode==='abort'?['build']:mode==='bad-install'?['build','install']:['success','crash'].includes(mode)?['build','install','launch']:[])
+  })
+}

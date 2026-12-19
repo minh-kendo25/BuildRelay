@@ -185,7 +185,7 @@ export function transition(
   } else throw Error('Invalid transition')
   return next
 }
-export function inbox(rows, project, os, agent, platform) {
+export function inbox(rows, project, os, agent, platform, deviceId) {
   return rows
     .filter(
       (j) =>
@@ -195,6 +195,7 @@ export function inbox(rows, project, os, agent, platform) {
         j.project === project &&
         !j.deleted &&
         j.os === os &&
+        (!j.deviceId || j.deviceId === deviceId) &&
         j.state === 'ready' &&
         j.approvedAt &&
         (!platform || j.platform === platform) &&
@@ -205,7 +206,7 @@ export function inbox(rows, project, os, agent, platform) {
 export function sessionInfo(s, rows, now = Date.now()) {
   const live = (r) =>
     r.type === 'session' && r.state === 'working' && now - r.reported < 600000
-  const norm = (f) => f.replaceAll('\\', '/').trim().toLowerCase()
+  const norm = (f) => f.normalize().replaceAll('\\', '/').trim().split('/').filter(p => p && p !== '.').join('/').toLowerCase()
   const busy = live(s)
   const conflict =
     busy &&
@@ -306,7 +307,7 @@ export function analysisFeatures(job, rows, results) {
   const suggestions = []
   for (const data of results.slice(0, 10)) {
     const title = typeof data?.title === 'string' ? data.title.trim() : ''
-    const key = title.toLowerCase()
+    const key = title.normalize().toLowerCase()
     if (
       !title ||
       title.length > 100 ||
@@ -316,7 +317,7 @@ export function analysisFeatures(job, rows, results) {
       !Object.hasOwn(levels, data.status)
     )
       continue
-    const row = features.find((f) => f.name.toLowerCase() === key)
+    const row = features.find((f) => f.name.normalize().toLowerCase() === key)
     if (job.featureId && row?.id !== job.featureId) continue
     used.add(key)
     suggestions.push(

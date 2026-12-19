@@ -314,6 +314,7 @@ async function evidence(folder, options, exec = runFile) {
     '--untracked-files=no',
     '--ignore-submodules=all',
   )
+  const untracked = (await git('ls-files','--others','--exclude-standard','--','*.swift','*.kt','*.java','*.dart','*.tsx','*.m','*.mm')).split('\n').filter(Boolean)
   const files = await git(
     'ls-files',
     '--',
@@ -329,8 +330,9 @@ async function evidence(folder, options, exec = runFile) {
     branch: clean(branch).slice(0, 160),
     commits: clean(recent).slice(0, 1400),
     trackedChanges: diff ? diff.split('\n').length : 0,
-    sourceFiles: files
-      .split('\n')
+    untrackedSources: untracked.length,
+    truncated: untracked.length + files.split('\n').filter(Boolean).length > 200,
+    sourceFiles: [...untracked, ...files.split('\n')]
       .filter(Boolean)
       .slice(0, 200)
       .map((s) => path.basename(s).slice(0, 70)),
@@ -438,6 +440,7 @@ function receiver({
   progress = () => {},
   resolveProject = projects.resolveProject,
   executeProject = projects.runProject,
+  debugPhone,
 }) {
   let running
   const prefs = () => settings.autoReports || {}
@@ -593,14 +596,14 @@ function receiver({
       row?.type === 'job' &&
       !!ticket?.projectSince &&
       !!ticket.projectId &&
-      row.approvedAt >= ticket.projectSince &&
+      (row.approvedAt >= ticket.projectSince || (row.projectRun && !!row.approvedAt && !!row.receiverEpoch && row.receiverEpoch === ticket.projectSince)) &&
       row.senderId &&
       row.senderId !== settings.deviceId &&
       (row.projectRun === true || row.relayReport === true)
     const edit =
       inProject &&
       row.projectRun === true &&
-      row.requestedAt >= ticket.projectSince &&
+      (row.receiverEpoch ? row.receiverEpoch === ticket.projectSince : row.requestedAt >= ticket.projectSince) &&
       !row.relayReport &&
       step?.role === 'work' &&
       step.sessionId === row.autoId &&
@@ -626,7 +629,7 @@ function receiver({
         : row.type === 'job' &&
           step?.agent === 'Codex' &&
           (['inspect', 'review'].includes(step.role) || edit) &&
-          row.approvedAt >= ticket.since)
+          (row.approvedAt >= ticket.since || (row.projectRun && !!row.approvedAt && !!row.receiverEpoch && row.receiverEpoch === ticket.projectSince)))
     )
       return { ok: false, answer: failures.denied }
     if (
@@ -649,10 +652,18 @@ function receiver({
         platform: side,
         question: String(row.name).slice(0, 1800),
         detail: chat ? '' : String(row.detail || '').slice(0, 1200),
+        role: step?.role,
+        previous: row.steps?.slice(0,row.index).map(({agent,role,result})=>({agent,role,result})),
         context: String(context).slice(0, 6800),
       }
       const valid = () =>
         !controller.signal.aborted && ticket === prefs()[key] && allowed(key)
+      if (edit && row.operation === 'iphone-debug') {
+        if (side !== 'iOS' || !debugPhone || process.platform !== 'darwin')
+          return {ok:false,answer:'Cần bộ chạy Debug trên Mac.'}
+        return await debugPhone({folder:ticket.folder,signal:controller.signal,valid,
+          progress: note => { if (valid()) progress(row.id,row.autoId,note) }})
+      }
       let result
       if (inProject) {
         let guidance = ''
@@ -674,6 +685,7 @@ function receiver({
           : clean(
               JSON.stringify({
                 git: await evidence(ticket.folder, options),
+                role: request.role, previous: request.previous,
                 context: request.context,
               }),
             )
@@ -682,6 +694,7 @@ function receiver({
             side +
             ' · ' +
             (edit ? 'Việc đã duyệt' : 'Chỉ đọc, lập báo cáo'),
+          step?.role === 'review' ? 'Vai trò review. Đối chiếu kết quả bước trước, chỉ đọc và nêu bằng chứng.' : '',
           request.question,
           request.detail,
           guidance,

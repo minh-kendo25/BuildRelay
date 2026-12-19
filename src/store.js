@@ -51,11 +51,14 @@ export async function local() {
   if (env.mode === 'cloud') await signOut(auth)
   await relay.switchMode('local')
 }
+let lastConfirmed = null
 export function snapshot() {
   return {
     source: env.mode,
     scope,
-    syncedAt: new Date().toISOString(),
+    syncedAt: lastConfirmed,
+    publishedAt: new Date().toISOString(),
+    syncStatus: status,
     devices,
     items: rows,
   }
@@ -203,6 +206,7 @@ function update(list, message) {
     )
     .sort((a, b) => b.time - a.time)
   status = message || (env.mode === 'local' ? 'Trên máy này' : 'Đã đồng bộ')
+  if (!message || status === 'Đã đồng bộ') lastConfirmed = new Date().toISOString()
   share()
   render()
 }
@@ -217,7 +221,8 @@ async function poll() {
         update(packet.result || items)
       else {
         const routes = JSON.stringify(
-          devices.map(({ id, name, reports, codexProjects }) => [
+          devices.map(({ id, name, reports, codexProjects, receiverEpochs }) => [
+            receiverEpochs,
             id,
             name,
             reports,
@@ -241,6 +246,7 @@ async function poll() {
   } catch {
     if (status !== 'Mất kết nối') {
       status = 'Mất kết nối'
+      share()
       render()
     }
   } finally {
@@ -264,10 +270,12 @@ function failed(error) {
     unsubscribe?.()
     status = 'Tạm dừng đồng bộ'
     syncProblem = quotaMessage
+    share()
     render()
     return
   }
   status = 'Chưa đồng bộ'
+  share()
   syncProblem =
     'Chưa thể đồng bộ. Dữ liệu trên máy vẫn được giữ.' +
     (error.code ? ' (' + error.code + ')' : '')
@@ -308,7 +316,10 @@ export async function start(fn) {
       if (quotaPaused) return
       if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
         if (!snapshot.metadata.fromCache && !waiting) return
-        if (!syncProblem) status = 'Chờ đồng bộ'
+        if (!syncProblem && status !== 'Chờ đồng bộ') {
+          status = 'Chờ đồng bộ'
+          share()
+        }
         render()
         return
       }
@@ -421,6 +432,8 @@ function executeCommand(event) {
       id: saved.id,
       type: saved.type,
       revision: saved.revision,
+      ...(event.action === 'request_job' && !saved.projectRun
+        ? {projectRun:false, state:saved.state, routing:'manual'} : {}),
       ...(saved.projectRun
         ? { projectRun: true, deviceId: saved.deviceId, state: saved.state }
         : {}),

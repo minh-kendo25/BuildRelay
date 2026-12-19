@@ -8,7 +8,7 @@ export async function waitChat(
     throw Error('Choose agent and platform')
   const end = Date.now() + seconds * 1000
   for (;;) {
-    const { items, id, syncedAt, grant, deviceId } = scoped(snapshot, pinned)
+    const { items, id, syncedAt, syncStatus, grant, deviceId } = scoped(snapshot, pinned)
     if (projectId !== id || !grant)
       throw Error('Enable writes on the correct project')
     const messages = chatInbox(
@@ -21,7 +21,7 @@ export async function waitChat(
       deviceId,
     )
     if (messages.next || Date.now() >= end)
-      return { syncedAt, os: process.platform, ...messages }
+      return { syncedAt, syncStatus, os: process.platform, ...messages }
     await sleep(Math.min(1000, end - Date.now()))
   }
 }
@@ -39,14 +39,14 @@ export async function waitForJobs(
 ) {
   const end = Date.now() + seconds * 1000
   for (;;) {
-    const { items, id, syncedAt } = scoped(snapshot, pinned)
+    const { items, id, syncedAt, syncStatus, deviceId } = scoped(snapshot, pinned)
     if (projectId !== id) throw Error('Project mismatch')
-    const jobs = inbox(items, id, process.platform, agent, platform).slice(
+    const jobs = inbox(items, id, process.platform, agent, platform, deviceId).slice(
       0,
       20,
     )
     if (jobs.length || Date.now() >= end)
-      return { syncedAt, os: process.platform, jobs }
+      return { syncedAt, syncStatus, os: process.platform, jobs }
     await sleep(Math.min(1000, end - Date.now()))
   }
 }
@@ -65,7 +65,7 @@ export async function readReports(
     throw Error('Wait 0..45 seconds for a specific report')
   const end = Date.now() + seconds * 1000
   for (;;) {
-    const { id, items, deviceId, syncedAt, targets } = scoped(snapshot, pinned)
+    const { id, items, deviceId, syncedAt, syncStatus, targets } = scoped(snapshot, pinned)
     if (id !== projectId) throw Error('Project mismatch')
     const reports = items
       .filter(
@@ -86,6 +86,8 @@ export async function readReports(
         sentByMe: r.senderId === deviceId,
         state: r.state,
         result: r.steps?.[r.index]?.result,
+        role: r.steps?.[r.index]?.role,
+        previous: r.steps?.slice(0,r.index).map(({role,agent,result})=>({role,agent,result})),
         ...(r.projectRun
           ? { projectRun: true, progress: r.steps?.[r.index]?.progress }
           : {}),
@@ -98,7 +100,7 @@ export async function readReports(
       Date.now() >= end ||
       (reports.length && !['ready', 'running'].includes(reports[0].state))
     )
-      return { projectId, syncedAt, targets, reports }
+      return { projectId, syncedAt, syncStatus, targets, reports }
     await sleep(Math.min(750, end - Date.now()))
   }
 }
@@ -112,7 +114,7 @@ export function scoped(snapshot, pinned, requireRoot = false) {
     devices = [],
     deviceId,
     source,
-    syncedAt,
+    syncedAt, syncStatus, publishedAt,
     grants = {},
     connections = {},
   } = JSON.parse(fs.readFileSync(snapshot, 'utf8'))
@@ -139,7 +141,7 @@ export function scoped(snapshot, pinned, requireRoot = false) {
   const id = project.id
   return {
     source,
-    syncedAt,
+    syncedAt, syncStatus, publishedAt,
     id,
     grant: grants[id],
     deviceId,
@@ -149,14 +151,14 @@ export function scoped(snapshot, pinned, requireRoot = false) {
   }
 }
 
-export function status(items, id, { projectId, platform, limit = 10 }) {
+export function status(items, id, { projectId, platform, limit = 10, offset = 0 }) {
   if (projectId !== id) throw Error('Project mismatch')
   const rows = items.filter(
     (i) =>
       i.project === id &&
       (!platform || i.platform === platform || i.platform === 'Chung'),
   )
-  const recent = (type) => rows.filter((i) => i.type === type).slice(0, limit)
+  const recent = (type) => rows.filter((i) => i.type === type).slice(offset, offset + limit)
   return {
     latest: ['Android', 'iOS']
       .map((p) => rows.find((i) => i.platform === p && i.type === 'build'))
@@ -167,7 +169,7 @@ export function status(items, id, { projectId, platform, limit = 10 }) {
     memory: rows
       .filter((r) => r.type === 'memory')
       .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
-      .slice(0, limit),
+      .slice(offset, offset + limit),
     features: recent('feature'),
     jobs: recent('job'),
     builds: recent('build'),

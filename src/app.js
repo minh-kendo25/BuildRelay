@@ -561,6 +561,7 @@ function projectSetup() {
      return `<div class="aiSetting"><div><b>${esc(side)}</b><small>${esc(folder || 'Chưa liên kết thư mục')}</small></div>
  ${btn('choose:' + side, 'FolderOpen', '', 'outline', 'Liên kết thư mục ' + side)}
  ${allowed && ['cloud', 'lan'].includes(env.mode) ? aiSwitch('receiver:' + side, 'Tự nhận ' + side, on, 'Tự nhận báo cáo') : ''}</div>
+ ${side === 'iOS' && folder && env.mac ? btn('debug-phone','Smartphone','Build Debug trên iPhone USB','outline') : ''}
  ${on && allowed ? `<div class="aiSetting">${icon('Command')}<div><b>Chạy trong Codex · ${side}</b><small>${inCodex ? esc(env.autoReports[key(side)].projectName || 'Codex') + ' · Chạy nền · Không lưu chat' : 'Dùng dự án Codex có sẵn trong thư mục trên'}</small></div>${aiSwitch('project-mode:' + side, 'Chạy trong Codex ' + side, inCodex, 'Chạy prompt trong đúng dự án Codex')}</div>` : ''}`
    })
    .join('')}
@@ -882,6 +883,13 @@ dialog.addEventListener('close', () => {
 
 async function act(action) {
   const [cmd, id] = action.split(':')
+  if (cmd === 'debug-phone' && project && env.mac) {
+    const route = key('iOS')
+    dialog.close()
+    msg('Đang kiểm tra Xcode và iPhone USB…')
+    const result = await relay.debugPhone(route)
+    return modal(result.ok ? 'Đã mở trên iPhone' : 'Chưa chạy xong', '<p>' + esc(result.answer) + '</p>')
+  }
   if (cmd === 'incoming-job') {
     const job = incomingJobs().find((r) => r.id === id)
     if (job) revealJob(job)
@@ -926,6 +934,7 @@ async function act(action) {
       `<p><strong>${esc(job.name)}</strong></p>
       <small>${esc([name, job.platform, systems[job.os]].filter(Boolean).join(' · '))}</small>
       ${job.projectRun ? `<p>Codex · ${esc(db.destination(job.deviceId)?.name || systems[job.os])} · ${esc(job.deviceId.slice(0, 5))}<br>${job.steps[0]?.role === 'work' ? 'Cho phép sửa tệp và chạy kiểm thử trong thư mục đã liên kết.' : 'Chỉ đọc và báo cáo.'}</p>` : ''}
+      ${job.operation === 'iphone-debug' ? '<p>Build Debug và cài trên iPhone USB. Cần xác nhận riêng tại Mac.</p>' : ''}
       <p>${esc(job.detail || '')}</p>
       <ul>${steps.map((label) => `<li>${esc(label)}</li>`).join('')}</ul>`,
       'Duyệt',

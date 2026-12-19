@@ -185,35 +185,44 @@ async function advance(id, local) {
     return clear(id)
   local.seen = true
   if (run.state === 'cancelled' && local.started) {
+    await relay.stopRun?.(id)
     const status = await relay.runStatus(id)
+    if (status?.log && !db.quotaPaused) await db.save({ ...run, log: status.log.slice(-2000) })
     await clear(id, run)
-    if (status?.log) await db.save({ ...run, log: status.log.slice(-2000) })
     return
   }
   if (!['armed', 'ready', 'running'].includes(run.state)) return clear(id, run)
   if (!local.started && Date.now() >= ticket.expires) {
-    await clear(id, run)
-    return db.save({ ...run, state: 'cancelled' })
+    await db.save({ ...run, state: 'cancelled' })
+    return clear(id, run)
   }
   if (!local.started && runnable(ticket, run)) {
     const current = await db.save({ ...run, state: 'running' })
     local.started = current.revision
-    try {
-      await relay.startRun(id, scope)
-    } catch {
-      await clear(id, run)
-      await db.save({
-        ...current,
-        state: 'failed',
-        log: 'Quyền chạy đã hết hạn hoặc thư mục thay đổi.',
-      })
-    }
-    return
+    local.pendingStart = true
   }
-  if (run.state !== 'running' || !local.started || run.revision < local.started)
-    return
-  const status = await relay.runStatus(id)
-  if (!status) return clear(id, run)
+  const fresh = row(id)
+  if (!fresh || !local.started || fresh.revision < local.started) return
+  if (fresh.state !== 'running' || fresh.project !== ticket.project ||
+      fresh.deviceId !== db.env.device.id || scope !== db.scope ||
+      fresh.os !== ticket.os || fresh.kind !== ticket.kind || fresh.platform !== ticket.platform)
+    return clear(id, fresh)
+  if (local.pendingStart) {
+    if (db.waiting || db.quotaPaused || (db.status && !['Đã đồng bộ','Trên máy này'].includes(db.status))) return
+    local.pendingStart = false
+    try {
+      if (fresh.revision !== local.started || Date.now() >= ticket.expires) throw Error()
+      await relay.startRun(id, scope)
+      return
+    } catch {
+      local.failed = 'Không khởi chạy được. Kiểm tra quyền, thời hạn và thư mục.'
+    }
+  }
+  const status = local.failed ? null : await relay.runStatus(id)
+  if (!status) {
+    await db.save({ ...fresh, state:'failed', log:local.failed || 'Mất trạng thái tiến trình. Kiểm tra máy nhận trước khi thử lại.' })
+    return clear(id, fresh)
+  }
   const { state, log } = status
   if (log) paint(id, log)
   const link = links.get(id)
@@ -230,7 +239,7 @@ async function advance(id, local) {
     await signal(run, local)
     return
   }
-  const final = await db.save({ ...run, state, log: log.slice(-2000) })
+  const final = await db.save({ ...fresh, state, log: (log || '').slice(-2000) })
   await clear(id, run)
   return final
 }
@@ -258,10 +267,7 @@ export async function tick() {
       }
     }
     for (const [id, local] of running) {
-      if (db.quotaPaused) {
-        await clear(id)
-        continue
-      }
+      if (db.quotaPaused && row(id)?.state !== 'cancelled') continue
       if (Date.now() < (local.retry || 0)) continue
       try {
         await advance(id, local)

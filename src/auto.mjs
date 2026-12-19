@@ -43,9 +43,9 @@ export function eligible(db, row) {
         !!row.senderId &&
         row.senderId !== device.id &&
         !!access.projectSince &&
-        row.requestedAt >= access.projectSince &&
-        row.approvedAt >= access.projectSince)) &&
-    row.approvedAt >= access.since
+        (row.receiverEpoch ? row.receiverEpoch === access.projectSince : row.requestedAt >= access.projectSince) &&
+        (row.approvedAt >= access.projectSince || (row.projectRun && !!row.approvedAt && !!row.receiverEpoch && row.receiverEpoch === access.projectSince)))) &&
+    (row.approvedAt >= access.since || (row.projectRun && !!row.approvedAt && !!row.receiverEpoch && row.receiverEpoch === access.projectSince))
   )
 }
 function context(rows, r) {
@@ -59,7 +59,7 @@ function context(rows, r) {
             (i.platform === r.platform || i.platform === 'Chung')) ||
             (r.type === 'chat' &&
               i.type === 'chat' &&
-              i.state === 'done' &&
+              i.state === 'done' && !i.autoFailed &&
               i.threadId === r.threadId &&
               i.deviceId === r.deviceId &&
               i.agent === r.agent &&
@@ -82,6 +82,34 @@ function context(rows, r) {
 export function scheduler(db, api, notify) {
   let busy,
     blockedUntil = 0
+  const deferred = new Map()
+  // Persist terminal replies only. Never replay a prompt or execute a job from storage.
+  const storageKey = (scope) => 'buildrelay.outbox.' + JSON.stringify([scope,db.env.device?.id])
+  function remember(task, result) {
+    const entry = {id:task.id, revision:task.revision, token:task.token, scope:task.scope, result}
+    deferred.set(task.id,entry)
+    try {
+      globalThis.localStorage?.setItem(storageKey(task.scope) + task.id, JSON.stringify(entry))
+    } catch { notify('Không lưu được bản dự phòng. Giữ ứng dụng mở để đồng bộ.') }
+  }
+  function forget(entry) {
+    deferred.delete(entry.id)
+    try { globalThis.localStorage?.removeItem(storageKey(entry.scope) + entry.id) } catch {}
+  }
+  let loadedScope
+  function restore() {
+    if (loadedScope === db.scope) return
+    loadedScope = db.scope
+    try {
+      const prefix = storageKey(db.scope)
+      for (const key of Object.keys(globalThis.localStorage || {})) {
+        if (!key.startsWith(prefix)) continue
+        const entry = JSON.parse(globalThis.localStorage.getItem(key))
+        if (entry.scope === db.scope && key === prefix + entry.id && !deferred.has(entry.id))
+          deferred.set(entry.id,entry)
+      }
+    } catch { notify('Không đọc được báo cáo chờ đồng bộ.') }
+  }
   const lookup = (id) => db.rows.find((r) => r.id === id)
   const matches = (r, task) =>
     r?.state === 'running' &&
@@ -94,7 +122,7 @@ export function scheduler(db, api, notify) {
       return
     task.updates = task.updates
       .then(async () => {
-        if (!matches(lookup(id), task)) return
+        if (task.syncFailed || !matches(lookup(id), task)) return
         const item = transition(task.claimed, 'progress', {
           ...task.worker,
           revision: task.revision,
@@ -102,7 +130,18 @@ export function scheduler(db, api, notify) {
         })
         task.saving = true
         try {
-          task.claimed = await db.save(item)
+          try {
+            task.claimed = await db.save(item)
+          } catch (error) {
+            // Retry one uncommitted milestone only, never repeat the underlying action.
+            if (error.message === '409' || db.quotaPaused || task.syncFailed) throw error
+            await new Promise(resolve => setTimeout(resolve, 180))
+            const current = lookup(id)
+            if (!matches(current,task) || db.waiting || db.quotaPaused ||
+                db.status !== 'Đã đồng bộ' || !db.env.autoReports?.[task.key] ||
+                !db.env.writable.includes(current.project)) throw error
+            task.claimed = await db.save(item)
+          }
           task.revision = task.claimed.revision
           for (
             let n = 0;
@@ -117,7 +156,9 @@ export function scheduler(db, api, notify) {
         }
       })
       .catch(() => {
-        api.stopReport(id).catch(() => {})
+        task.syncFailed = true
+        notify('Không lưu được tiến độ. Đã yêu cầu dừng để xác minh phiên.')
+        return api.stopReport(id).catch(() => {})
       })
   })
   function changed() {
@@ -138,6 +179,40 @@ export function scheduler(db, api, notify) {
     )
       api.stopReport(busy.id).catch(() => {})
   }
+  async function execute(task) {
+    const row = lookup(task.id)
+    if (!task.result && (db.quotaPaused || db.waiting || db.status !== 'Đã đồng bộ')) {
+      deferred.set(task.id,task)
+      return
+    }
+    if (!matches(row,task) || !db.env.autoReports?.[task.key] ||
+        !db.env.shared.includes(row.project) || !db.env.writable.includes(row.project)) return
+    const chat = row.type === 'chat'
+    let result = task.result
+    if (!result) {
+      // A restart after a claim must not trigger a second execution.
+      remember(task,{ok:false,answer:'Phiên trước bị gián đoạn. Kiểm tra kết quả trước khi thử lại.'})
+      task.started = true
+      result = await api.runReport(task.key,row,context(db.rows,row))
+        .catch(()=>({ok:false,answer:'Máy nhận không thể chạy Codex.'}))
+      task.started = false
+      await task.updates
+      if (task.syncFailed) result = {ok:false,answer:'Gián đoạn đồng bộ tiến độ. Kiểm tra kết quả trước khi thử lại.'}
+      remember(task,result)
+    }
+    const latest = lookup(task.id)
+    if (!matches(latest,task) || !db.env.autoReports?.[task.key] ||
+        !db.env.writable.includes(row.project) || db.quotaPaused) return
+    const answer = String(result.answer || 'Chưa nhận được kết quả').slice(0,chat ? 1800 : 900)
+    const value = chat
+      ? {...latest,state:'done',answer,autoFailed:!result.ok,ended:Date.now()}
+      : transition(latest,result.ok ? 'finish':'fail',{
+          ...task.worker, revision:latest.revision,result:answer,
+        })
+    await db.save(value)
+    forget(task)
+    notify(result.ok ? 'Đã gửi báo cáo Codex' : answer)
+  }
   async function tick() {
     changed()
     if (
@@ -149,6 +224,31 @@ export function scheduler(db, api, notify) {
       !Object.keys(db.env.autoReports || {}).length
     )
       return
+    restore()
+    for (const entry of deferred.values()) {
+      if (entry.scope !== db.scope) continue
+      const row = lookup(entry.id)
+      if (!row) {
+        if (!db.waiting && db.status === 'Đã đồng bộ') forget(entry)
+        continue
+      }
+      if (row.revision < entry.revision) continue
+      if (row.state !== 'running' || row.autoId !== entry.token || row.deviceId !== db.env.device.id) {
+        forget(entry)
+        continue
+      }
+      if (!db.env.autoReports?.[receiverKey(db.scope,row)] || !db.env.writable.includes(row.project) || !db.env.shared.includes(row.project)) continue
+      const worker = {os:row.os,agent:'Codex',sessionId:entry.token,deviceId:row.deviceId}
+      if (!entry.result && row.revision !== entry.revision) {
+        forget(entry)
+        continue
+      }
+      busy = {...entry,key:receiverKey(db.scope,row),revision:row.revision,worker,claimed:row,updates:Promise.resolve()}
+      try { await execute(busy) }
+      catch { blockedUntil = Date.now()+12000; notify('Đang giữ kết quả để đồng bộ lại.') }
+      finally { busy = null }
+      return
+    }
     // Preserve queue order for equal timestamps without sorting or allocating a list.
     let row
     for (const candidate of db.rows) {
@@ -170,7 +270,6 @@ export function scheduler(db, api, notify) {
     const chat = row.type === 'chat'
     const task = (busy = { id: row.id, key, token, scope })
     try {
-      const input = context(db.rows, row)
       const claimed = await db.save({
         ...(chat
           ? {
@@ -197,30 +296,16 @@ export function scheduler(db, api, notify) {
         i++
       )
         await new Promise((resolve) => setTimeout(resolve, 100))
-      if (!matches(lookup(row.id), task)) return
       Object.assign(task, { worker, claimed, updates: Promise.resolve() })
-      task.started = true
-      const result = await api
-        .runReport(key, claimed, input)
-        .catch(() => ({ ok: false, answer: 'Máy nhận không thể chạy Codex.' }))
-      task.started = false
-      await task.updates
-      if (!matches(lookup(row.id), task)) return
-      const value = chat
-        ? {
-            ...claimed,
-            state: 'done',
-            answer: result.answer,
-            autoFailed: !result.ok,
-            ended: Date.now(),
-          }
-        : transition(task.claimed, result.ok ? 'finish' : 'fail', {
-            ...worker,
-            revision: task.revision,
-            result: result.answer,
-          })
-      await db.save(value)
-      notify(result.ok ? 'Đã gửi báo cáo Codex' : result.answer)
+      if (!matches(lookup(row.id),task)) {
+        if (lookup(row.id)?.revision < task.revision) {
+          remember(task,{ok:false,answer:'Phiên trước kết thúc trước khi xác nhận nhận việc. Chưa chạy Codex.'})
+          deferred.set(task.id,task)
+          notify('Đang chờ xác nhận nhận việc. Chưa chạy Codex.')
+        }
+        return
+      }
+      await execute(task)
     } catch {
       blockedUntil = Date.now() + 12000
       notify('Chưa đồng bộ được lượt tự nhận. Kiểm tra lại trạng thái.')

@@ -11,7 +11,7 @@
     "start": "npm run bundle && electron .",
     "win": "npm run bundle && node installer/compile.cjs && electron-builder --win nsis --x64",
     "smoke": "npm run bundle && electron . --smoke",
-    "test": "node --test tests/toolchain.test.cjs tests/migration.test.mjs tests/updates.test.cjs tests/workflow.test.mjs tests/runner.test.cjs tests/mobile.test.mjs tests/access.test.cjs tests/presence.test.cjs tests/free.test.mjs tests/studio.test.mjs tests/devices.test.cjs",
+    "test": "node --experimental-detect-module --test tests/toolchain.test.cjs tests/migration.test.mjs tests/updates.test.cjs tests/workflow.test.mjs tests/runner.test.cjs tests/mobile.test.mjs tests/access.test.cjs tests/presence.test.cjs tests/free.test.mjs tests/studio.test.mjs tests/devices.test.cjs tests/reliability.test.mjs tests/iphone.test.cjs",
     "mac": "npm run bundle && electron-builder --mac dmg --arm64 --x64",
     "server": "node server.cjs"
   },
@@ -28,6 +28,7 @@
       "updates.cjs",
       "delta.cjs",
       "builder.cjs",
+      "iphone.cjs",
       "toolchain.cjs",
       "ui/**/*",
       "dist/*.{cjs,js,png,woff2}",

@@ -99,7 +99,7 @@ export function chatInbox(items, id, os, agent, platform, sessionId, deviceId) {
       ? rows
           .filter(
             (c) =>
-              c.state === 'done' &&
+              c.state === 'done' && !c.autoFailed &&
               c.sent < next.sent &&
               c.deviceId === next.deviceId &&
               c.senderId === next.senderId,

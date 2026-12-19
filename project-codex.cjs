@@ -219,7 +219,10 @@ async function runTurn(api, threadId, prompt, progress) {
   function handle(method, p) {
     if (p?.threadId !== threadId) return
     if (!turnId) {
-      if (early.length < 100) early.push([method, p])
+      if (method !== 'turn/completed' && !(method === 'item/completed' &&
+          ['agentMessage','fileChange'].includes(p.item?.type))) return
+      if (early.length >= 100) early.shift()
+      early.push([method, p])
       return
     }
     if ((p.turnId || p.turn?.id) !== turnId) return
