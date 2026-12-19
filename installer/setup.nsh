@@ -1,3 +1,14 @@
+; Resolve the generated installUtil.nsh first. It restores the template directory.
+!macro customInit
+  !cd "${PROJECT_DIR}\build\nsis"
+!macroend
+
+!macro customInstall
+  !ifndef BR_UPGRADE_INCLUDED
+    !error "BuildRelay upgrade handler was not included"
+  !endif
+!macroend
+
 !macro customWelcomePage
   !define MUI_WELCOMEPAGE_TITLE "Chào mừng bạn đến với BuildRelay"
   !define MUI_WELCOMEPAGE_TEXT "Quản lý dự án Android, iOS và các phiên AI trên Windows và Mac.$\r$\n$\r$\nNếu đang cập nhật, hãy lưu công việc và đóng cửa sổ BuildRelay. Bạn có thể giữ Codex mở.$\r$\n$\r$\nChọn Tiếp tục để bắt đầu."
