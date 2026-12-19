@@ -1,6 +1,106 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { selectAsset } = require('../updates.cjs')
+test('delta reuses unchanged bytes, verifies the result and falls back on corrupt ranges or maps', async (t) => {
+  const fs = require('node:fs'),
+    path = require('node:path'),
+    crypto = require('node:crypto')
+  const root = fs.mkdtempSync(
+    path.join(require('node:os').tmpdir(), 'br-delta-'),
+  )
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const name = 'BuildRelay-Windows-x64.exe'
+  const old = path.join(root, name)
+  const file = path.join(root, 'new')
+  const bytes = crypto.randomBytes(3200000)
+  fs.writeFileSync(old, bytes)
+  bytes[1550000] ^= 1
+  fs.writeFileSync(file, bytes)
+  const map = await require('../delta.cjs').scan(file)
+  const digest =
+    'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex')
+  const url =
+    'https://github.com/minh-kendo25/BuildRelay/releases/download/v2.0.0/' +
+    name
+  const release = {
+    current: '1.0.0',
+    asset: { name, size: bytes.length, digest },
+    url,
+    tag: 'v2.0.0',
+  }
+  const stage = require('../updates.cjs').stage
+  for (const mode of [
+    'delta',
+    'badMap',
+    'badRange',
+    'badHash',
+    'resume',
+    'fresh',
+    'reject',
+  ]) {
+    let full = 0,
+      ranges = 0,
+      downloaded = 0
+    const request = async (link, opts) => {
+      let res
+      if (link.endsWith('.brmap'))
+        res = new Response(JSON.stringify(mode === 'badMap' ? [] : map))
+      else if (opts.headers.Range) {
+        const [, a, b] = /^bytes=(\d+)-(\d+)$/
+          .exec(opts.headers.Range)
+          .map(Number)
+        ranges++
+        const data = Buffer.from(bytes.subarray(a, b + 1))
+        if (mode === 'badHash') data[0] ^= 1
+        downloaded += data.length
+        res = new Response(data, {
+          status: 206,
+          headers: {
+            'content-range':
+              mode === 'badRange'
+                ? 'invalid'
+                : 'bytes ' + a + '-' + b + '/' + bytes.length,
+          },
+        })
+      } else {
+        full++
+        const data =
+          mode === 'resume'
+            ? bytes.subarray(0, 400)
+            : mode === 'reject'
+              ? Buffer.alloc(bytes.length)
+              : bytes
+        downloaded += data.length
+        res = new Response(data)
+      }
+      Object.defineProperty(res, 'url', { value: link })
+      return res
+    }
+    const options = {
+      request,
+      downloads: ['resume', 'fresh', 'reject'].includes(mode)
+        ? undefined
+        : root,
+    }
+    const dir = path.join(root, mode)
+    if (mode === 'reject') {
+      await assert.rejects(stage(dir, release, options), /Checksum/)
+      continue
+    }
+    const result = await stage(dir, release, options)
+    assert.ok(fs.readFileSync(result.file).equals(bytes))
+    assert.equal(full, mode === 'delta' ? 0 : 1)
+    if (mode === 'delta')
+      assert.ok(downloaded > 0 && downloaded < bytes.length / 2)
+    if (mode === 'resume') {
+      assert.equal(ranges, 1)
+      assert.equal(downloaded, bytes.length)
+    }
+    await stage(dir, release, {
+      request: () => assert.fail('should reuse verified installer'),
+    })
+  }
+})
 
 function mockRelease(code, options = {}) {
   const base = 'https://github.com/minh-kendo25/BuildRelay/releases/'

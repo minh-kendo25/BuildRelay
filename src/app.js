@@ -653,6 +653,20 @@ function issueText(issue) {
     }[issue.reason] || 'Bộ cài không hoàn tất.'
   return 'Chưa cài được v' + issue.version + '. ' + reason
 }
+relay.onUpdateProgress(({ received, total, delta }) => {
+  const line = $('#updateDetail') || $('#updateStatus')
+  if (!line) return
+  const mb = (n) => (n / 1e6).toFixed(1)
+  line.textContent =
+    received === total
+      ? 'Đang kiểm tra SHA-256…'
+      : (delta ? 'Tải phần thay đổi' : 'Tải bộ cài') +
+        ' · ' +
+        mb(received) +
+        ' / ' +
+        mb(total) +
+        ' MB'
+})
 function showUpdate() {
   if (!reminder || dialog.open) return
   const release = reminder
@@ -824,6 +838,18 @@ async function act(action) {
     dialog.close()
   }
   if (cmd === 'download') {
+    if (env.mac && $('#updateDetail') && id !== 'latest') {
+      const buttons = [...dialog.querySelectorAll('button')]
+      for (const button of buttons) button.disabled = true
+      try {
+        if (await relay.stageUpdate(id, true)) {
+          dialog.close()
+          return
+        }
+      } finally {
+        for (const button of buttons) button.disabled = false
+      }
+    }
     await relay.openUpdate(id)
     dialog.close()
   }

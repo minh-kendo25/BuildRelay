@@ -43,10 +43,16 @@ const methods = [
 ]
 contextBridge.exposeInMainWorld(
   'relay',
-  Object.fromEntries(
-    methods.map((method) => [
+  Object.fromEntries([
+    [
+      'onUpdateProgress',
+      (fn) => {
+        ipcRenderer.on('updateProgress', (_, data) => fn(data))
+      },
+    ],
+    ...methods.map((method) => [
       method,
       (...args) => ipcRenderer.invoke(method, ...args),
     ]),
-  ),
+  ]),
 )

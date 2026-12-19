@@ -300,7 +300,7 @@ test('staging verifies real bytes and reuses the matching download without runni
   let downloads = 0
   t.mock.method(globalThis, 'fetch', async (url) => {
     downloads++
-    return { url, ok: true, body: [bytes.subarray(0, 4), bytes.subarray(4)] }
+    return { url, ok: true, status: 200, body: [bytes.subarray(0, 4), bytes.subarray(4)] }
   })
   const { file } = await stage(dir, release)
   assert.equal(readFileSync(file).toString(), bytes.toString())

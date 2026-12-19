@@ -232,7 +232,11 @@ function verify(file, asset) {
   }
   return 'sha256:' + h.digest('hex') === asset.digest
 }
-async function stage(dir, release) {
+async function stage(
+  dir,
+  release,
+  { downloads, request = fetch, progress } = {},
+) {
   const { asset, tag, url, restricted } = release
   if (
     !validAsset(asset) ||
@@ -283,19 +287,18 @@ async function stage(dir, release) {
         },
       )
     else {
-      const res = await fetch(url, { signal: AbortSignal.timeout(360000) })
-      if (!res.ok || new URL(res.url).protocol !== 'https:')
-        throw Error('Download failed')
-      const out = await fs.promises.open(part, 'wx', 0o600)
-      let length = 0
-      try {
-        for await (const chunk of res.body) {
-          if ((length += chunk.length) > asset.size) throw Error('Oversize')
-          await out.writeFile(chunk)
-        }
-      } finally {
-        await out.close()
+      const { candidate, transfer } = require('./delta.cjs')
+      const base = candidate(dir, downloads, release)
+      let reconstructed = false
+      if (base) {
+        try {
+          await transfer(url, asset, part, base, request, progress)
+          reconstructed = verify(part, asset)
+        } catch {}
+        if (!reconstructed) fs.rmSync(part, { force: true })
       }
+      if (!reconstructed)
+        await transfer(url, asset, part, null, request, progress)
     }
     if (!verify(part, asset)) throw Error('Checksum mismatch')
     fs.renameSync(part, file)

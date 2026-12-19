@@ -612,7 +612,8 @@ const handlers = {
     save('settings', settings)
   },
   async stageUpdate(version, restart = false) {
-    const explicit = restart === true && windowsUpdate
+    const explicit =
+      restart === true && (windowsUpdate || process.platform === 'darwin')
     if (
       !app.isPackaged ||
       (!settings.autoUpdate && !explicit) ||
@@ -625,7 +626,16 @@ const handlers = {
     const release = available
     try {
       downloading = true
-      const result = await updates.stage(app.getPath('userData'), release)
+      let last = 0
+      const result = await updates.stage(app.getPath('userData'), release, {
+        downloads: app.getPath('downloads'),
+        progress(data) {
+          if (Date.now() - last < 250 && data.received !== data.total) return
+          last = Date.now()
+          if (win && !win.isDestroyed())
+            win.webContents.send('updateProgress', data)
+        },
+      })
       if ((!settings.autoUpdate && !explicit) || available?.version !== version)
         return false
       if (process.platform === 'darwin')
