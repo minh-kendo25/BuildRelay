@@ -12,8 +12,6 @@ export function devicePage({
   msg,
   draw,
   act,
-  studio,
-  selected,
 }) {
   const button = (op, i, label, cls = 'outline') =>
     btn('device:' + op, i, label, cls)
@@ -59,7 +57,7 @@ export function devicePage({
  <div class="flex"><span class="machine">${icon('Monitor')}</span><div class="machineName"><h2>${esc(d.name)}</h2><small>${esc(osLabel[d.os])} · v${esc(d.version)} · ${esc(d.id.slice(0, 5))}</small></div>
  <span class="end badge ${up ? 'up' : ''}">● ${label}</span></div>
  <div class="deviceMeta flex"><span>${icon('Clock3')} ${esc(info)}</span><span>${icon('Plug')} ${up && d.agents?.length ? esc(d.agents.join(', ')) : 'Chưa thấy MCP'}</span></div>
- <div class="flex">${self ? button('name', 'Pencil', 'Đổi tên', '') : button('chat:' + d.id, 'Send', 'Nhắn AI', '')}${!self ? button('job:' + d.id, 'Plus', 'Giao việc', 'end outline') : selected() ? btn('mcp', 'Plug', 'Kết nối AI', 'end outline') : btn('new:project', 'Plus', 'Tạo dự án', 'end outline')}</div></section>`
+ ${self ? button('name', 'Pencil', 'Đổi tên', '') : ''}</section>`
       })
       .join('')
     return `<div class="devices"><div class="flex title"><h1>Thiết bị</h1><span class="total">${count} / ${list.length} đang mở</span>${button('check', 'RefreshCw', 'Kiểm tra', 'end outline')}</div>
@@ -72,17 +70,7 @@ export function devicePage({
    ['old', 'Chưa phản hồi'],
  ]
    .map(([k, t]) => button('filter:' + k, '', t, filter === k ? 'active' : ''))
-   .join('')}${
-   selected()
-     ? `<label class="deviceScope flex end">Dự án <select id="deviceProject">${db.rows
-         .filter((p) => p.type === 'project')
-         .map(
-           (p) =>
-             `<option value="${esc(p.id)}" ${selected().id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`,
-         )
-         .join('')}</select></label>`
-     : ''
- }</div>
+   .join('')}</div>
  <div class="deviceGrid">${cards || '<p>Không có máy phù hợp.</p>'}</div>
  <details><summary>Cách kiểm tra kết nối</summary><p>LAN cập nhật mỗi 3 giây. Trên Firebase, bấm Kiểm tra để các máy đang mở phản hồi. Sau một phút, trạng thái cần được xác nhận lại. MCP báo kết nối của máy. Trợ lý cần lắng nghe đúng dự án để nhận việc.</p></details></div>`
   }
@@ -202,21 +190,6 @@ export function devicePage({
           }
         },
       )
-    }
-    const device = db.destination(id)
-    if (!device) return
-    if (!selected()) return msg('Hãy tạo dự án trong không gian này trước.')
-    if (op === 'chat') {
-      studio.target(device)
-      return act('nav:studio')
-    }
-    if (op === 'job') {
-      await act('nav:hub')
-      await act('hub:create')
-      if (device.os === 'darwin')
-        dialog.querySelector('[name=platform]').value = 'iOS'
-      const menu = dialog.querySelector('[name=os]')
-      if (menu) menu.value = device.id
     }
   }
   function enter() {

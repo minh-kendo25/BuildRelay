@@ -1,139 +1,224 @@
+.overviewNav {
+  margin: 20px 0 4px;
+}
+header .sync {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 5px 16px;
+  border-right: 1px solid var(--line);
+  -webkit-app-region: no-drag;
+}
 .reportPage {
-  max-width: 1000px;
+  max-width: 1150px;
   margin: auto;
 }
-.reportRoute {
+.reportMetrics,
+.reportMachines {
   display: grid;
-  grid-template-columns: 1fr 13% 1fr;
-  align-items: center;
-  gap: 24px;
-  padding: 26px 30px;
-  background: linear-gradient(110deg, #1d2336, #171b25 52%, #172628);
+  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.reportEndpoint {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  overflow-wrap: anywhere;
+.reportMetrics article,
+.reportMachines article {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 18px 20px;
 }
-.reportEndpoint > svg,
-.reportBlank > svg {
-  width: 44px;
-  height: 44px;
-  padding: 11px;
-  border-radius: 13px;
-  color: #a9baff;
-  background: #2d3858;
+.reportPage [data-state] {
+  --tone: #a7afc0;
 }
-.reportEndpoint:last-child > svg {
-  background: #1d3937;
-  color: #64e0bc;
+.reportPage [data-state='running'] {
+  --tone: #95afff;
 }
-.reportPage small {
-  display: block;
-  color: #afb7c8;
+.reportPage [data-state='ready'] {
+  --tone: #ecc080;
+}
+.reportPage [data-state='done'] {
+  --tone: #67debf;
+}
+.reportPage [data-state='failed'] {
+  --tone: #ff929d;
+}
+.reportMetrics article {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 110% 95%,
+      color-mix(in srgb, var(--tone) 13%, transparent),
+      transparent 68%
+    ),
+    var(--panel);
+}
+.reportMetrics article:after {
+  content: '';
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--tone);
+  right: -19px;
+  bottom: -44px;
+  opacity: 0.16;
+  box-shadow:
+    0 0 0 9px var(--panel),
+    0 0 0 10px currentColor,
+    0 0 0 19px var(--panel),
+    0 0 0 20px currentColor;
+}
+.reportMetrics .flex {
+  color: #c2c8d5;
   font-size: 13px;
-  line-height: 1.55;
+  font-weight: 520;
+}
+.reportMetrics svg,
+.reportStatus {
+  color: var(--tone);
+}
+.reportMetrics strong {
+  display: block;
+  font-size: 30px;
+  letter-spacing: -1px;
+  margin-top: 14px;
+  font-weight: 630;
+}
+.reportHeading {
+  margin: 30px 0 14px;
+}
+.reportHeading h1 {
+  font-size: 18px;
+}
+.reportHeading small {
+  background: #22252e;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.reportPage small,
+.reportMeta {
+  color: #9ca6ba;
+  line-height: 1.6;
+  font-size: 12px;
+}
+.reportMachines {
+  grid-template-columns: repeat(auto-fit, minmax(min(305px, 100%), 1fr));
 }
 .reportPage h2 {
   font-size: 15px;
   line-height: 1.5;
-  margin-bottom: 3px;
+  overflow-wrap: anywhere;
 }
-.reportLink {
+.machineIcon,
+.reportBlank > svg {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: #a5baff;
+  background: #242d46;
+  border-radius: 11px;
+  flex: none;
+}
+.machineIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.lamp {
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: #747e8e;
+  flex: none;
+  margin-right: 5px;
+}
+.lamp.lit {
+  background: #5cddba;
+  box-shadow: 0 0 0 5px #5cddba16;
+}
+.machineFoot,
+.reportPath,
+.reportStatus {
   display: flex;
+  gap: 7px;
   align-items: center;
-  color: #96aaff;
-}
-.reportLink:before,
-.reportLink:after {
-  content: '';
-  flex: 1;
-  border-top: 1px dashed #59657f;
-}
-.reportSetup {
-  color: var(--muted);
-  font-size: 13px;
-  margin: 12px 0 34px;
-}
-.reportSetup button {
-  padding: 6px 10px;
   font-size: 12px;
 }
-.reportSetup .on {
-  color: #69dfbc;
-  background: #19322f;
+.machineFoot {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: #c2c9da;
 }
-.reportHeading {
-  margin-bottom: 16px;
+.machineFoot svg,
+.reportStatus svg,
+.reportPath svg {
+  width: 15px;
+  height: 15px;
 }
-.reportHeading h1 {
-  font-size: 19px;
+.machineFoot b {
+  color: #a1b7ff;
 }
-.reportItem,
-.reportBlank {
-  padding: 22px 26px;
-  overflow-wrap: anywhere;
+.reportItem {
+  padding: 20px 23px;
   user-select: text;
+  overflow-wrap: anywhere;
 }
 .reportItem + .reportItem {
   border-top: 1px solid var(--line);
 }
 .reportMeta {
-  color: #9ea8bb;
-  font-size: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 9px;
 }
-.reportMeta svg,
-.reportItem b svg {
-  width: 15px;
-  height: 15px;
+.reportMeta b {
+  color: #acbfff;
+  font-weight: 550;
 }
 .reportItem h2 {
   flex: 1;
 }
-.reportItem b {
-  font-size: 12px;
+.reportPath {
+  margin-top: 6px;
+}
+.reportStatus {
   font-weight: 550;
-  color: #acbcff;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.reportItem b[data-state='done'] {
-  color: #6adbc2;
-}
-.reportItem b[data-state='failed'] {
-  color: #ff989f;
+  background: color-mix(in srgb, var(--tone) 8%, transparent);
+  padding: 5px 9px;
+  border-radius: 9px;
 }
 .reportItem p,
-.reportBlank p {
+#results p {
   font-size: 14px;
   line-height: 1.65;
-  color: #c5cbda;
+  color: #ccd2df;
   white-space: pre-wrap;
-  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+  margin: 11px 0 0;
 }
 .reportBlank {
   text-align: center;
-  padding: 56px 24px;
+  padding: 42px 20px;
 }
 .reportBlank h2 {
-  margin-top: 15px;
-  font-size: 18px;
+  margin: 14px 0 5px;
+  font-size: 17px;
 }
-.reportBlank small {
-  margin-top: 6px;
+.reportBlank > svg {
+  margin: auto;
+  padding: 9px;
 }
-@media (max-width: 1200px) {
-  #projectTabs {
-    gap: 14px;
+.aiSetting small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1120px) {
+  .reportMetrics article {
+    padding: 15px 12px;
   }
-  #projectTabs button svg {
-    display: none;
+  .reportMetrics {
+    gap: 10px;
   }
-  .reportRoute {
-    gap: 12px;
-    padding: 24px 20px;
+  .reportMetrics .flex {
+    gap: 6px;
+    font-size: 12px;
   }
 }

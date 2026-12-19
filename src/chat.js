@@ -155,7 +155,7 @@ export function chatPanel({
           next.agent +
           ' · ' +
           (db.rows.find((p) => p.id === next.project)?.name || '') +
-          ' → Trạm AI → Hộp thư',
+          ' · Giám sát AI',
       )
     known = new Set(letters.map((r) => r.id))
   }

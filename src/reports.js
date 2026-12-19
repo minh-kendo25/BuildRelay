@@ -1,69 +1,86 @@
-import { receivers } from './actions.mjs'
 import { phases, systems } from './workflow.mjs'
 
-export function reportPage({ db, project, icon, esc, time, btn }) {
-  const { env, scope } = db,
-    self = env.device.id
-  const targets = receivers(db.devices, project.id, self)
-  const enabled = (p) =>
-    !!env.autoReports?.[JSON.stringify([scope, project.id, p])]
-  const sides = ['Android', 'iOS']
-  const list = db.rows.filter(
-    (r) =>
-      r.project === project.id &&
-      r.type === 'job' &&
-      (r.relayReport || r.autoId),
+export function reportPage({ db, project, projects, icon, esc, time, open }) {
+  const { env, scope } = db
+  const self = env.device
+  const ids = new Map(
+    (project ? [project] : projects).map((p) => [p.id, p.name]),
   )
-  const name = (id, os) =>
-    id === self
-      ? 'Máy này'
-      : db.destination(id)?.name || systems[os] || 'Máy gửi'
-  const entry = (r) => {
-    const result = r.steps?.[r.index]?.result
-    const label = r.acknowledgedAt
-      ? 'Đã xác nhận'
-      : r.state === 'done'
-        ? 'Đã báo cáo'
-        : r.state === 'ready'
-          ? 'Chờ máy nhận'
-          : phases[r.state]
-    return `<article class="reportItem">
-    <div class="flex reportMeta">${esc(name(r.senderId, r.senderOs))} ${icon('ArrowRight')} ${esc(name(r.deviceId, r.os))} · ${esc(r.platform)}
-    <span class="end">${time(r.time)}</span></div>
-    <div class="flex"><h2>${esc(r.name)}</h2><b data-state="${esc(r.state)}">${icon(r.acknowledgedAt ? 'CheckCheck' : r.state === 'done' ? 'CircleCheck' : r.state === 'failed' ? 'TriangleAlert' : 'Clock3')}${esc(label)}</b></div>
-    ${result ? `<p>${esc(result)}</p>` : r.state === 'ready' && Date.now() - r.time > 60000 ? '<p>Máy nhận chưa phản hồi. Kiểm tra kết nối và quyền tự nhận.</p>' : ''}
-    </article>`
-  }
-  const connected = env.mode === 'cloud' || env.mode === 'lan'
-  const setup = !connected
-    ? btn('nav:devices', 'Monitor', 'Kết nối máy', 'outline')
-    : !env.writable.includes(project.id)
-      ? btn('mcp', 'Plug', 'Kết nối AI', 'outline')
-      : sides
-          .map((p) =>
-            btn(
-              'receiver:' + p,
-              enabled(p) ? 'CircleCheck' : 'Plus',
-              p,
-              enabled(p) ? 'on' : 'outline',
-              (enabled(p) ? 'Tắt' : 'Bật') + ' tự nhận Codex · ' + p,
-            ),
+  const rows = db.rows.filter(
+    (r) => ids.has(r.project) && ['job', 'chat'].includes(r.type) && !r.deleted,
+  )
+  const status = (r) => (r.autoFailed ? 'failed' : r.state)
+  const metrics = [
+    ['ready', 'Chờ nhận', 'Clock3'],
+    ['running', 'Đang làm', 'Activity'],
+    ['done', 'Đã báo cáo', 'CheckCheck'],
+    ['failed', 'Có lỗi', 'TriangleAlert'],
+  ]
+    .map(
+      ([state, label, image]) =>
+        `<article data-state="${state}"><div class="flex">${icon(image)}${label}</div><strong>${rows.filter((r) => status(r) === state).length}</strong></article>`,
+    )
+    .join('')
+  const devices = [self, ...db.devices.filter((d) => d.id !== self.id)]
+  const machines = devices
+    .map((d) => {
+      const local = d.id === self.id
+      const recent =
+        db.status === 'Đã đồng bộ' &&
+        d.time <= Date.now() + 5000 &&
+        Date.now() - d.time < (env.mode === 'lan' ? 10500 : 60000)
+      const sides = []
+      for (const id of ids.keys())
+        for (const side of ['Android', 'iOS']) {
+          if (
+            local
+              ? env.autoReports?.[JSON.stringify([scope, id, side])]
+              : Array.isArray(d.reports) && d.reports.includes(id + '/' + side)
           )
-          .join('')
+            sides.push(side)
+        }
+      const receiving = rows.filter(
+        (r) => r.deviceId === d.id && r.state === 'running',
+      ).length
+      const capability = sides.length
+        ? 'Codex · ' +
+          (project
+            ? [...new Set(sides)].join(' / ')
+            : sides.length + ' kết nối tự nhận')
+        : 'Chưa bật tự nhận'
+      return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])} · ${local ? 'Máy này' : recent ? 'Vừa phản hồi' : d.time ? 'Lần cuối ' + new Date(d.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xác nhận'}</small></div><i class="end lamp ${local || recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving} đang làm</b>` : ''}</div></article>`
+    })
+    .join('')
+  const name = (id, os) => devices.find((d) => d.id === id)?.name || systems[os]
+  const entry = (r) => {
+    const step = r.steps?.[r.index],
+      state = status(r)
+    const result = r.answer || step?.result
+    const sender = name(r.senderId, r.senderOs) || r.senderName
+    const dest = name(r.deviceId, r.os) || r.deviceName
+    const label =
+      state === 'done'
+        ? r.acknowledgedAt
+          ? 'Đã xác nhận'
+          : 'Đã báo cáo'
+        : phases[state] || 'Chưa rõ'
+    const details = [
+      r.detail,
+      ...(r.steps || []).filter((s) => s !== step).map((s) => s.result),
+    ].filter(Boolean)
+    return `<article class="reportItem" data-state="${esc(state)}">
+   <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${time(r.time)}</time></div>
+   <div class="flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt ? 'CheckCheck' : state === 'failed' ? 'TriangleAlert' : state === 'done' ? 'CircleCheck' : state === 'running' ? 'Activity' : 'Clock3')}${esc(label)}</span></div>
+   <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
+   ${result ? `<p>${esc(result)}</p>` : state === 'ready' && Date.now() - r.time > 60000 ? '<p>Chưa có phản hồi từ máy nhận.</p>' : ''}
+   ${details.length ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>Chi tiết</summary><p>${esc(details.join('\n'))}</p></details>` : ''}
+   </article>`
+  }
   return `<div class="reportPage">
-    <section class="reportRoute">
-      <div class="reportEndpoint">${icon('Command')}<div><h2>Codex · Máy này</h2>
-      <small>${sides.some(enabled) ? 'Tự nhận · ' + sides.filter(enabled).join(' / ') : 'Chưa bật tự nhận'}</small></div></div>
-      <div class="reportLink">${icon('ArrowRight')}</div>
-      <div class="reportEndpoint">${icon('Monitor')}<div><h2>${targets.length ? esc([...new Set(targets.map((t) => t.name))].join(', ')) : 'Chưa có máy nhận'}</h2>
-      <small>${targets.length ? 'Đã bật tự nhận · ' + [...new Set(targets.map((t) => t.platform))].join(' / ') : 'Cùng dự án qua LAN hoặc Google'}</small></div></div>
-    </section>
-    <div class="flex reportSetup">Tự nhận trên máy này ${setup}</div>
-    <div class="flex reportHeading"><h1>Hoạt động</h1><small>${list.length}</small></div>
-    <section aria-live="polite">${
-      list.length
-        ? list.slice(0, 50).map(entry).join('')
-        : `<div class="reportBlank">${icon('Radio')}<h2>Chưa có báo cáo</h2>
-    <p>Giao việc ngay trong cuộc trò chuyện với AI.</p><small>“Nhờ Codex máy kia báo tiến độ dự án này qua BuildRelay.”</small></div>`
-    }</section></div>`
+ <div class="reportMetrics">${metrics}</div>
+ <div class="reportHeading flex"><h1>Thiết bị</h1><small>${devices.length}</small></div>
+ <div class="reportMachines">${machines}</div>
+ <div class="reportHeading flex"><h1>Hộp báo cáo</h1><small>${rows.length}</small></div>
+ <section aria-live="polite">${rows.length ? rows.map(entry).join('') : `<div class="reportBlank">${icon('Radio')}<h2>Chưa có hoạt động</h2><small>Yêu cầu và báo cáo của AI sẽ tự hiện ở đây.</small></div>`}</section>
+ </div>`
 }

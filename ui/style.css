@@ -229,6 +229,9 @@ button.active {
 }
 
 .account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   border-top: 1px solid var(--line);
   border-radius: 0;
   margin-top: 14px;
@@ -254,6 +257,10 @@ button.active {
   flex: 1;
 }
 .account span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
 }
 small {

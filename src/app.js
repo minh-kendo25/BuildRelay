@@ -1,7 +1,6 @@
 import { devicePage } from './devices'
 import { reportPage } from './reports'
 import { studioPage } from './studio'
-import { control } from './control'
 import { clients, connection, promptFor, cliFor } from './prompts'
 import * as db from './store'
 import {
@@ -115,29 +114,9 @@ const esc = (value) =>
 const icon = (name) => `<i data-lucide="${name}"></i>`
 const btn = (action, ico, text = '', cls = '', title = '') =>
   `<button type="button" data-act="${esc(action)}" class="${cls}" title="${esc(title || text)}">${ico ? icon(ico) : ''}${esc(text)}</button>`
-const nav = {
-  reports: ['Radio', 'Hộp báo cáo'],
-  hub: ['Radio', 'Điều phối AI'],
-  studio: ['Command', 'Trạm AI'],
-  devices: ['Monitor', 'Thiết bị'],
-  home: ['LayoutGrid', 'Tổng quan'],
-  task: ['ListChecks', 'Công việc'],
-  build: ['Layers3', 'Bản build'],
-  note: ['NotebookPen', 'Ghi chú'],
-}
-const names = {
-  task: 'công việc',
-  note: 'ghi chú',
-  build: 'bản build',
-  project: 'dự án',
-}
 const platforms = ['Android', 'iOS']
-const states = ['Cần làm', 'Đang làm', 'Hoàn tất']
-const builds = ['Thành công', 'Đang build', 'Thất bại']
-let page = 'reports',
-  filter = 'Tất cả',
+let page = 'all',
   project,
-  list = [],
   projects = [],
   busy = false,
   timer
@@ -160,15 +139,6 @@ function msg(text) {
 }
 const mark = () => `<b class="projectIcon">${icon('Box')}</b>`
 const key = (p) => JSON.stringify([db.scope, project.id, p])
-const tag = (p) =>
-  `<span class="tag ${p === 'Android' ? 'green' : p === 'iOS' ? 'blue' : 'purple'}">${esc(p)}</span>`
-function logo(p) {
-  const shape =
-    p === 'Android'
-      ? '<path d="M3 16a9 9 0 0 1 18 0z"/><path stroke="currentColor" stroke-width="1.3" stroke-linecap="round" d="m5 4 3 5m11-5-3 5"/><circle cx="8" cy="12" r="1" fill="#11342c"/><circle cx="16" cy="12" r="1" fill="#11342c"/>'
-      : '<path d="M17.2 12.6c0-2 1.7-3.1 1.8-3.2-1-1.5-2.5-1.8-3.1-1.8-1.4-.2-2.7.8-3.5.8s-1.9-.8-3.1-.8c-1.6 0-3.1.9-4 2.3-1.7 2.9-.5 7.3 1.2 9.6.8 1.1 1.6 2.4 2.9 2.3 1.1 0 1.6-.7 3.1-.7s1.9.7 3.2.7c1.3-.1 2.2-1.3 2.9-2.4.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-4.1M15.9 5.9c.7-.9 1.2-2.1 1.1-3.3-1.1 0-2.4.7-3.2 1.6-.7.8-1.3 2.1-1.1 3.2 1.2.1 2.4-.6 3.2-1.5"/>'
-  return `<svg viewBox="0 0 24 24" fill="currentColor">${shape}</svg>`
-}
 function wave(p) {
   const lines = Array.from({ length: 34 }, (_, n) => {
     const t = n * 2.3
@@ -176,70 +146,13 @@ function wave(p) {
   }).join('')
   return `<svg class="wave" viewBox="0 0 355 145" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".8">${lines}</svg>`
 }
-function card(p) {
-  const build = list.find((i) => i.platform === p && i.type === 'build')
-  const folder = env.folders[key(p)]
-  const branch = build?.branch
-  return `<article class="card ${p === 'Android' ? 'android' : 'ios'}">${wave(p)}
-  <div class="flex"><div class="os">${logo(p)}</div><h2>${p}</h2>
-  ${build ? `<span class="pill s${builds.indexOf(build.state)}">● &nbsp;${esc(build.state)}</span>` : ''}
-  ${btn('platform:' + p, 'Ellipsis', '', 'end', 'Tùy chọn ' + p)}</div>
-  <button class="version ${build ? '' : 'firstBuild'}" data-act="${build ? 'edit:' + build.id : 'build:' + p}">${build ? 'v' + esc(build.name) + ' <small>#' + esc(build.detail) + '</small>' : 'Chưa có bản build'}</button>
-  <div class="meta flex">${icon('GitBranch')}<code>${esc(branch || 'Chưa có nhánh')}</code>${build ? ' · ' + time(build.time) : ''}</div>
-  <footer>${btn('folder:' + p, 'FolderOpen', folder ? 'Mở thư mục' : 'Chọn thư mục', '', folder || 'Chọn thư mục trên máy')}
-  ${btn('build:' + p, 'Plus', 'Ghi build', 'end')}</footer></article>`
-}
-function row(i) {
-  const task = i.type === 'task',
-    build = i.type === 'build'
-  const index = states.indexOf(i.state)
-  const typeIcon = task
-    ? ['Circle', 'CircleDashed', 'CircleCheck'][index]
-    : nav[i.type]?.[0]
-  return `<div class="row ${task ? 'task state' + index : ''}">
-    ${btn((task ? 'cycle:' : 'edit:') + i.id, typeIcon, '', 'indicator', i.state || 'Xem')}
-    <button class="item" data-act="edit:${esc(i.id)}"><span>${esc(build ? 'v' + i.name + ' #' + i.detail : i.name)}</span>
-    ${!task ? `<small>${esc(build ? i.state + ' · ' + (i.branch || '') : i.detail)} · ${time(i.time)}</small>` : ''}</button>
-    ${tag(i.platform)}${btn('edit:' + i.id, 'ChevronRight', '', '', 'Chi tiết')}</div>`
-}
-function tasks() {
-  const all = list.filter((i) => i.type === 'task')
-  const rows = all.filter((i) => filter === 'Tất cả' || filter === i.platform)
-  return `<section class="tasks"><div class="boxhead flex"><h2>Công việc</h2><small>${all.filter((i) => i.state === states[2]).length}/${all.length}</small>
-  <select id="filter" class="end">${options(['Tất cả', ...platforms, 'Chung'], filter)}</select>${btn('new:task', 'Plus', page === 'task' ? 'Thêm công việc' : '', page === 'task' ? 'primary' : 'square', 'Thêm công việc')}</div>
-  ${rows.map(row).join('') || empty('task')}</section>`
-}
-function activity() {
-  return `<section><div class="boxhead flex"><h2>Gần đây</h2>${btn('new:note', 'NotebookPen', 'Ghi chú', 'end')}${btn('activity', 'ArrowUpRight', '', '', 'Xem hoạt động')}</div>
-  <div class="timeline">${
-    list
-      .slice(0, 4)
-      .map(
-        (i) =>
-          `<button data-act="edit:${esc(i.id)}"><b class="dot ${esc(i.type)}">${icon(nav[i.type]?.[0])}</b><div><span>${esc(i.type === 'build' ? i.platform + ' v' + i.name + ' · ' + i.state : i.name)}</span><small>${time(i.time)}</small></div></button>`,
-      )
-      .join('') || '<p>Chưa có hoạt động</p>'
-  }</div></section>`
-}
-const empty = (t) => btn('new:' + t, 'Plus', 'Thêm ' + names[t], 'empty')
 
 function welcome() {
-  if (db.waiting)
-    return `<section class="welcome">
-  <img src="../dist/icon.png" width="58" alt="">
-  <h1>${db.syncProblem ? 'Chưa tải được dự án' : 'Đang tải dự án…'}</h1>
-  <p>${esc(db.syncProblem || db.status)}</p>
-  <div class="stack">${btn('retrySync', 'RefreshCw', 'Thử lại', 'outline')}${btn('settings', 'Settings2', 'Cài đặt tài khoản')}</div></section>`
-  const local = env.mode === 'local'
+  const loading = db.waiting
   return `<section class="welcome">
-  <div class="introart"><img src="../dist/icon.png" width="68" alt="">${wave()}</div>
-  <h1>${local ? 'Chào bạn đến với BuildRelay' : 'Tạo dự án đầu tiên'}</h1>
-  <p>${local ? 'Kết nối hai máy để AI giao việc và trả báo cáo.' : 'Mỗi dự án có một hộp báo cáo chung cho các máy.'}</p>
-  <div class="stack">${local ? btn('login', 'Cloud', 'Đăng nhập bằng Google', 'primary') : ''}
-   ${btn('new:project', 'Plus', local ? 'Tạo dự án trên máy' : 'Tạo dự án', local ? 'outline' : 'primary')}
-   ${local ? btn('host', 'Server', 'Kết nối máy chủ riêng') : btn('settings', 'Settings2', 'Cài đặt tài khoản')}
-  </div>
- </section>`
+ <div class="introart"><img src="../dist/icon.png" width="68" alt="">${wave()}</div>
+ <h1>${loading ? 'Đang tải dự án…' : 'Chưa có dự án'}</h1>
+ <p>${esc(db.syncProblem || (loading ? db.status : 'Mở Cài đặt để kết nối máy hoặc thêm dự án.'))}</p></section>`
 }
 
 function projectBadge(p) {
@@ -255,110 +168,61 @@ function projectBadge(p) {
   return `<b aria-hidden="true" class="monogram" style="--hue:${[225, 163, 267, 32, 194, 340][seed % 6]}">${esc(initials)}</b>`
 }
 function navigation(all) {
-  const scoped = page !== 'devices' && project
-  const unread = new Map(),
-    jobs = new Map(),
-    letters = new Map()
-  const count = (map, id) => map.set(id, (map.get(id) || 0) + 1)
-  for (const r of all)
-    if (r.type === 'job' && r.state === 'pending') count(jobs, r.project)
-    else if (
-      r.type === 'job' &&
-      r.relayReport &&
-      r.senderId === env.device.id &&
-      r.state === 'done' &&
-      !r.acknowledgedAt
-    )
-      count(unread, r.project)
-  for (const r of studio.mail()) count(letters, r.project)
-  const counter = (n, label) =>
-    n
-      ? `<small class="count" title="${esc(label)}">${n > 99 ? '99+' : n}</small>`
-      : ''
-  const sidebar = $('aside')
+  const focused = page === 'reports' && project
+  const busyProjects = new Map()
+  for (const row of all)
+    if (['job', 'chat'].includes(row.type) && row.state === 'running')
+      busyProjects.set(row.project, (busyProjects.get(row.project) || 0) + 1)
   const scroll = $('.projects')?.scrollTop || 0
   const previous = $('.projects .current')?.dataset.act
   const menu = projects
     .map((p) => {
-      const active = scoped && p.id === project.id
-      const waiting = jobs.get(p.id) || 0,
-        mail = letters.get(p.id) || 0,
-        reports = unread.get(p.id) || 0
-      return `<button data-act="go:${esc(p.id)}" title="${esc(p.name)}"${active ? ' class="current" aria-current="true"' : ''}>${projectBadge(p)}<span>${esc(p.name)}</span>${counter(reports + waiting + mail, reports + ' báo cáo · ' + waiting + ' việc chờ duyệt · ' + mail + ' tin nhắn')}</button>`
+      const count = busyProjects.get(p.id)
+      return `<button data-act="go:${esc(p.id)}" title="${esc(p.name)}"${focused && project.id === p.id ? ' class="current" aria-current="true"' : ''}>${projectBadge(p)}<span>${esc(p.name)}</span>${count ? `<small class="count" title="Đang làm">${count}</small>` : ''}</button>`
     })
     .join('')
-  sidebar.innerHTML = `<div class="brand"><img src="../dist/icon.png" alt="">BuildRelay</div>
-  <button class="finder" data-act="search">${icon('Search')}Tìm kiếm<kbd class="end">${env.mac ? '⌘' : 'Ctrl'} K</kbd></button>
-  <div class="caption flex">Dự án <small>${projects.length}</small>${btn('new:project', 'Plus', '', 'end', 'Tạo dự án')}</div>
-  <nav class="projects" aria-label="Dự án">${menu || (db.waiting ? '' : '<small class="emptyProject">Chưa có dự án</small>')}</nav>
-  <nav class="shared" aria-label="Dùng chung">
-  <div class="caption">Dùng chung</div>
-  ${btn('nav:devices', 'Monitor', 'Thiết bị', page === 'devices' ? 'active' : '')}
-  ${btn('monitor', 'Activity', 'Tất cả phiên AI')}
-  ${btn('settings', 'Settings2', 'Cài đặt')}</nav>
-  <button class="account" data-act="settings"><b>${icon(env.mode === 'local' ? 'Monitor' : 'Cloud')}</b><div><span>${esc(db.account || (env.mode === 'local' ? 'Cục bộ' : env.mode === 'lan' ? 'Mạng LAN' : 'Máy chủ riêng'))}</span><small>${env.mode === 'local' ? 'Đăng nhập Google' : 'Quản lý kết nối'}</small></div>${icon('ChevronsUpDown')}</button>`
+  $('aside').innerHTML =
+    `<div class="brand"><img src="../dist/icon.png" alt="">BuildRelay</div>
+ <button class="finder" data-act="search">${icon('Search')}Tìm kiếm<kbd class="end">${env.mac ? '⌘' : 'Ctrl'} K</kbd></button>
+ <nav class="overviewNav">${btn('nav:all', 'LayoutGrid', 'Tất cả dự án', page === 'all' ? 'active' : '')}</nav>
+ <div class="caption flex">Dự án <small>${projects.length}</small></div>
+ <nav class="projects" aria-label="Dự án">${menu}</nav>
+ <nav class="shared">${btn('monitor', 'Activity', 'Phiên AI')}${btn('settings', 'Settings2', 'Cài đặt', page === 'devices' ? 'active' : '')}</nav>
+ <div class="account"><b>${icon(env.mode === 'local' ? 'Monitor' : 'Cloud')}</b><div><span>${esc(db.account || (env.mode === 'local' ? 'Cục bộ' : env.mode === 'lan' ? 'Mạng LAN' : 'Máy chủ riêng'))}</span><small>BuildRelay v${esc(env.version)}</small></div></div>`
   $('.projects').scrollTop = scroll
   const active = $('.projects .current')
   if (active && previous !== active.dataset.act)
     active.scrollIntoView({ block: 'nearest' })
   $('header').innerHTML =
-    `${scoped ? `${projectBadge(project)}<h1 title="${esc(project.name)}">${esc(project.name)}</h1>${btn('edit:' + project.id, 'Pencil', '', '', 'Sửa dự án')}` : page === 'devices' ? icon('LayoutGrid') + 'Dùng chung' + icon('ChevronRight') + 'Thiết bị' : btn('nav:home', 'LayoutGrid', 'Dự án')}
-  <div class="end"></div>${scoped ? aiNav(project) : ''}
-  ${btn('settings', env.mode === 'local' ? 'HardDrive' : 'Cloud', db.status, 'sync')}
-  ${env.mac ? '' : btn('min', 'Minus') + btn('max', 'Square') + btn('close', 'X')}`
-  const tabs = $('#projectTabs')
-  tabs.innerHTML = scoped
-    ? page === 'reports'
-      ? `<button data-act="nav:reports" aria-current="page">${icon('Radio')}Hộp báo cáo${counter(unread.get(project.id), 'Chờ xác nhận')}</button>${btn('nav:home', 'LayoutGrid', 'Công cụ dự án', 'end')}`
-      : ['reports', 'home', 'task', 'build', 'note', 'hub', 'studio']
-          .map((k) => {
-            const [ico, label] = nav[k]
-            const badge =
-              k === 'hub'
-                ? counter(jobs.get(project.id), 'Việc chờ duyệt')
-                : k === 'studio'
-                  ? counter(letters.get(project.id), 'Hộp thư')
-                  : ''
-            return `<button data-act="nav:${k}"${page === k ? ' aria-current="page"' : ''}>${icon(ico)}${label}${badge}</button>`
-          })
-          .join('')
-    : ''
+    `${page === 'devices' ? btn('nav:all', 'LayoutGrid', 'Giám sát') + icon('ChevronRight') + 'Cài đặt kết nối' : focused ? projectBadge(project) + '<h1>' + esc(project.name) + '</h1>' : icon('Radio') + '<h1>Giám sát AI</h1>'}
+ <div class="end"></div><span class="sync flex">${icon(env.mode === 'local' ? 'HardDrive' : 'Cloud')}${esc(db.status)}</span>
+ ${env.mac ? '' : btn('min', 'Minus') + btn('max', 'Square') + btn('close', 'X')}`
 }
 function draw() {
-  const restore = studio.remember()
   const all = db.rows
   projects = all.filter((i) => i.type === 'project')
-  const id = localStorage.getItem(selectionKey()) || localStorage.selected
+  const id = localStorage.getItem(selectionKey())
   project = projects.find((i) => i.id === id) || projects[0]
-  if (
-    project &&
-    !db.waiting &&
-    project.id !== localStorage.getItem(selectionKey())
-  )
-    choose(project.id)
-  list = all.filter(
-    (i) =>
-      i.project === project?.id && ['task', 'note', 'build'].includes(i.type),
-  )
+  if (!project && page === 'reports') page = 'all'
   navigation(all)
   const main = $('main')
-  if (page === 'devices') main.innerHTML = devices.render()
-  else if (!project) main.innerHTML = welcome()
-  else if (page === 'reports')
-    main.innerHTML = reportPage({ db, project, icon, esc, time, btn })
-  else if (page === 'hub') main.innerHTML = hub.render(project)
-  else if (page === 'studio') studio.render(project, restore)
-  else if (page === 'home')
-    main.innerHTML = `<div class="cards">${platforms.map(card).join('')}</div><div class="lower">${tasks()}${activity()}</div>`
-  else if (page === 'task') main.innerHTML = tasks()
-  else
-    main.innerHTML = `<div class="title flex"><h1>${nav[page][1]}</h1>${btn('new:' + page, 'Plus', 'Thêm ' + names[page], 'primary end')}</div>
-    <section>${
-      list
-        .filter((i) => i.type === page)
-        .map(row)
-        .join('') || empty(page)
-    }</section>`
+  const open = new Set(
+    [...main.querySelectorAll('details[open]')].map((d) => d.dataset.id),
+  )
+  main.innerHTML =
+    page === 'devices'
+      ? devices.render()
+      : !project
+        ? welcome()
+        : reportPage({
+            db,
+            projects,
+            project: page === 'reports' ? project : null,
+            icon,
+            esc,
+            time,
+            open,
+          })
   createIcons({ icons })
 }
 
@@ -390,73 +254,21 @@ const field = (
 const modes =
   () => `<div class="stack">${env.mode !== 'cloud' ? btn('login', 'Cloud', 'Đăng nhập bằng Google', 'primary') : btn('local', 'Unplug', 'Đăng xuất Google', 'outline')}
 ${env.mode === 'lan' ? btn('device:leave', 'Unplug', 'Rời mạng LAN', 'outline') : env.mode === 'host' ? btn('local', 'HardDrive', 'Về dữ liệu cục bộ', 'outline') : ''}${btn('host', 'Server', 'Máy chủ riêng', 'outline')}</div>`
-function editor(type, item = {}, platform) {
-  const isBuild = type === 'build'
-  const existing = item.id
-  const controls =
-    type === 'project'
-      ? ''
-      : select(
-          'Nền tảng',
-          'platform',
-          isBuild ? platforms : ['Chung', ...platforms],
-          item.platform || platform,
-        ) +
-        (type === 'note'
-          ? ''
-          : select(
-              'Trạng thái',
-              'state',
-              isBuild ? builds : states,
-              item.state,
-            ))
-  const body =
-    field(
-      isBuild ? 'Phiên bản (VD 1.0.0)' : 'Tên ' + names[type],
-      'name',
-      item.name,
-      true,
-      isBuild ? 30 : 100,
-    ) +
-    `<div class="flex">${controls}</div>` +
-    (isBuild
-      ? field('Build số', 'detail', item.detail, true, 24) +
-        field('Nhánh Git', 'branch', item.branch, false)
-      : '') +
-    (type !== 'project'
-      ? `<label>${isBuild ? 'Ghi chú / lỗi' : 'Chi tiết'}<textarea maxlength="3000" name="${isBuild ? 'log' : 'detail'}">${esc(isBuild ? item.log : item.detail)}</textarea></label>`
-      : '')
-  const parent = project?.id
+function createProject() {
   modal(
-    (existing ? 'Sửa ' : 'Thêm ') +
-      names[type] +
-      (type === 'project' ? '' : ' · ' + project.name),
-    body,
-    'Lưu',
-    async (data) => {
-      data.name = data.name.trim()
-      if (isBuild) data.name = data.name.replace(/^v(?=\d)/, '')
-      if (!data.name) throw Error('missing')
-      const id = item.id || crypto.randomUUID()
-      if (type === 'project') {
-        choose(id)
-        page = 'reports'
-        filter = 'Tất cả'
-      }
-      await db.save({
-        type,
-        ...item,
-        id,
-        ...data,
-        ...(type === 'project' ? {} : { project: parent }),
-      })
+    'Tạo dự án',
+    field('Tên dự án', 'name', '', true, 100),
+    'Tạo',
+    async ({ name }) => {
+      if (!name.trim()) throw Error('missing')
+      const id = crypto.randomUUID()
+      await db.save({ type: 'project', id, name: name.trim() })
+      choose(id)
+      page = 'reports'
       dialog.close()
       draw()
-      msg('Đã lưu')
     },
-    existing ? btn('delete:' + item.id, 'Trash2', '', 'danger', 'Xóa') : '',
   )
-  $('input[name=name]').focus()
 }
 
 let client = 'Codex',
@@ -522,32 +334,30 @@ function updatePresence(next) {
     if (badge.textContent !== label) badge.textContent = label
     badge.dataset.state = state
   }
-  const panel = dialog.open && $('.aiSignals')
+  const panel = dialog.open && $('.signalsBody')
   if (panel && pinnedProject) {
     const { detail } = projectSignals(pinnedProject.id)
     if (panel.innerHTML !== detail) panel.innerHTML = detail
   }
 }
-function aiNav(p) {
-  if (!p) return btn('mcp', 'Plug', 'Kết nối AI')
-  const enabled = env.shared.includes(p.id)
-  const write = env.writable.includes(p.id)
-  const status = write ? 'AI · Đọc và ghi' : 'AI · Chỉ đọc'
-  const signal = projectSignals(p.id)
-  const hint =
-    (enabled
-      ? 'Tắt kết nối'
-      : env.readOnly.includes(p.id)
-        ? 'Bật chế độ chỉ đọc'
-        : 'Bật kết nối, ghi và điều phối') +
-    ' · ' +
-    p.name
-  return `<div class="aiNav ${enabled ? 'isOn' : ''}">
-    <button type="button" class="aiSettings" data-act="mcp" title="${esc('Cấu hình AI · ' + p.name)}">
-      ${icon('Plug')}<span>${enabled ? status : 'Kết nối AI'}${enabled ? `<small role="status" class="aiLive" data-state="${signal.state}">${signal.label}</small>` : ''}</span>
-    </button>
-    ${aiSwitch('quickAI:' + p.id, 'Kết nối AI · ' + p.name, enabled, hint, true)}
-  </div>`
+function projectSetup() {
+  if (!project) return
+  const allowed = env.writable.includes(project.id)
+  modal(
+    'Thiết lập dự án',
+    `<div class="aiProject flex">${projectBadge(project)}<strong>${esc(project.name)}</strong></div>
+ <div class="stack">${btn('mcp', 'Plug', 'Kết nối và quyền AI', 'outline')}</div>
+ ${platforms
+   .map((side) => {
+     const folder = env.folders[key(side)]
+     const on = !!env.autoReports?.[key(side)]
+     return `<div class="aiSetting"><div><b>${esc(side)}</b><small>${esc(folder || 'Chưa liên kết thư mục')}</small></div>
+ ${btn('choose:' + side, 'FolderOpen', '', 'outline', 'Liên kết thư mục ' + side)}
+ ${allowed && ['cloud', 'lan'].includes(env.mode) ? aiSwitch('receiver:' + side, 'Tự nhận ' + side, on, 'Tự nhận báo cáo chỉ đọc') : ''}</div>`
+   })
+   .join('')}
+ <small>${!allowed ? 'Cần quyền đọc và ghi để tự nhận.' : !['cloud', 'lan'].includes(env.mode) ? 'Tự nhận cần LAN hoặc Google.' : 'Tự nhận chỉ phân tích và báo cáo qua Codex.'}</small>`,
+  )
 }
 function mcp() {
   if (!pinnedProject)
@@ -577,7 +387,7 @@ function mcp() {
       <div class="aiSetting">${icon('Pencil')}<div><b>Ghi và điều phối</b><small>${!enabled ? 'Áp dụng khi bật kết nối' : writing ? 'Cập nhật dữ liệu, giao và nhận việc' : 'Chỉ đọc và báo trạng thái phiên'}</small></div>
       ${aiSwitch('writes', 'Ghi và điều phối', writing, writing ? 'Chuyển sang chỉ đọc' : 'Cho phép AI ghi và điều phối')}</div>
     </div>
-    ${enabled && !web ? `<div role="status" aria-label="Tín hiệu trên máy này" class="aiSignals">${projectSignals(id).detail}</div>` : ''}
+    ${enabled && !web ? `<div role="status" aria-label="Tín hiệu trên máy này" class="aiSignals"><small class="aiLive" data-state="${projectSignals(id).state}">${projectSignals(id).label}</small><div class="signalsBody">${projectSignals(id).detail}</div></div>` : ''}
     <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
     ${web ? '<small>ChatGPT web nhận bản tóm tắt. Các cần gạt chỉ áp dụng cho MCP và CLI.</small>' : ''}
     ${btn('prompt', 'Copy', promptAction, 'primary')}
@@ -626,27 +436,6 @@ const devices = devicePage({
   msg,
   draw,
   act,
-  studio,
-  selected: () => project,
-})
-const hub = control({
-  btn,
-  icon,
-  esc,
-  tag,
-  time,
-  modal,
-  dialog,
-  field,
-  select,
-  draw,
-  msg,
-  selected: () => project,
-  choose,
-  connect: () => {
-    pinnedProject = project
-    mcp()
-  },
 })
 const recentSession = (s) => Date.now() - s.reported < 10 * 60 * 1000
 function monitor() {
@@ -687,34 +476,48 @@ function monitor() {
 }
 
 function search() {
-  const within = page !== 'devices' && project
   modal(
     'Tìm kiếm',
-    `<input id="q" placeholder="Tên dự án${within ? ', công việc, bản build, ghi chú' : ''}…"><div id="results"></div>`,
+    '<input id="q" placeholder="Dự án, báo cáo, dữ liệu đã lưu…"><div id="results"></div>',
   )
   const q = $('#q')
   q.focus()
   q.oninput = () => {
-    const group = (label, items) => {
-      const results = items
-        .filter((i) =>
-          (i.name + ' ' + (i.detail || ''))
+    const pattern = q.value.trim().toLowerCase()
+    const results = db.rows.filter(
+      (i) =>
+        [
+          'project',
+          'job',
+          'chat',
+          'task',
+          'build',
+          'note',
+          'memory',
+          'feature',
+        ].includes(i.type) &&
+        (i.type === 'project' ||
+          (pattern && (page !== 'reports' || i.project === project?.id))) &&
+        [
+          i.name,
+          i.detail,
+          i.answer,
+          ...(i.steps || []).map((s) => s.result),
+        ].some((v) =>
+          String(v || '')
             .toLowerCase()
-            .includes(q.value.trim().toLowerCase()),
-        )
-        .map(
-          (i) =>
-            `<button data-act="${i.type === 'project' ? 'go' : 'edit'}:${esc(i.id)}">${i.type === 'project' ? projectBadge(i) : icon(nav[i.type][0])}<span>${esc(i.name)}</span>${i.platform ? tag(i.platform) : ''}</button>`,
-        )
-        .join('')
-      return results
-        ? `<small class="resultGroup">${esc(label)}</small>${results}`
-        : ''
-    }
+            .includes(pattern),
+        ),
+    )
     $('#results').innerHTML =
-      group('Dự án', projects) + (within ? group(project.name, list) : '') ||
-      '<p>Không có kết quả</p>'
-    createIcons({ icons })
+      results
+        .slice(0, 80)
+        .map((i) =>
+          i.type === 'project'
+            ? `<button data-act="go:${esc(i.id)}">${projectBadge(i)}${esc(i.name)}</button>`
+            : `<details><summary>${esc(projects.find((p) => p.id === i.project)?.name)} · ${esc(i.name)}</summary><p>${esc([i.platform, i.state, i.detail, i.answer, ...(i.steps || []).map((s) => s.result)].filter(Boolean).join(' · '))}</p></details>`,
+        )
+        .join('') || '<p>Không có kết quả</p>'
   }
   q.oninput()
 }
@@ -845,20 +648,21 @@ dialog.addEventListener('close', () => {
 async function act(action) {
   const [cmd, id] = action.split(':')
   if (cmd === 'device') return devices.handle(action)
-  if (cmd === 'studio') return studio.handle(action)
-  if (cmd === 'hub') return hub.handle(action)
-  const item = [...projects, ...list].find((i) => i.id === id)
+  if (['studio:notifications', 'studio:push', 'studio:test'].includes(action))
+    return studio.handle(action)
   if (['close', 'min', 'max'].includes(cmd)) return relay.window(cmd)
   if (cmd === 'cancel') return dialog.close()
-  if (cmd === 'go' || cmd === 'nav') {
+  if (cmd === 'go' || ['nav:all', 'nav:devices'].includes(action)) {
     if (cmd === 'go') choose(id)
     page = cmd === 'go' ? 'reports' : id
     if (page === 'devices') devices.enter()
-    filter = 'Tất cả'
     dialog.close()
     draw()
     $('main').scrollTop = 0
+    return
   }
+  if (cmd === 'setup') return projectSetup()
+  if (cmd === 'new' && id === 'project') return createProject()
   if (cmd === 'search') search()
   if (cmd === 'receiver' && project && platforms.includes(id)) {
     const p = project,
@@ -878,59 +682,22 @@ async function act(action) {
     if (!result.active) return
     env.autoReports = result.active
     draw()
+    projectSetup()
     await db.announce(false, true)
     return
   }
-  if (cmd === 'new' && !project) return editor('project')
-  if (cmd === 'new') editor(id)
-  if (cmd === 'edit' && item) {
-    editor(item.type, item)
-  }
-  if (cmd === 'delete' && item) {
-    const original = item
-    modal(
-      'Xóa ' + names[item.type] + '?',
-      `<p>${esc(item.name)}</p>`,
-      'Xóa',
-      async () => {
-        await db.save({ ...original, deleted: true })
-        dialog.close()
-      },
-    )
-  }
-  if (cmd === 'cycle' && item) {
-    await db.save({
-      ...item,
-      state: states[(states.indexOf(item.state) + 1) % 3],
-    })
-  }
-  if (cmd === 'activity')
-    modal('Hoạt động', list.map(row).join('') || '<p>Chưa có hoạt động</p>')
-  if (['platform', 'folder', 'choose', 'build'].includes(cmd)) {
-    const k = key(id),
-      folder = env.folders[k]
-    if (cmd === 'build')
-      return editor('build', { branch: await relay.branch(k) }, id)
-    if (cmd === 'platform') {
-      const branch = await relay.branch(k)
-      return modal(
-        id,
-        `<p>${esc(folder || 'Chưa chọn thư mục')}<br>${esc(branch)}</p>${btn('choose:' + id, 'FolderOpen', 'Chọn thư mục', 'outline')}${btn('build:' + id, 'Plus', 'Ghi build', 'primary')}`,
-      )
+  if (cmd === 'choose' && project && platforms.includes(id)) {
+    const k = key(id)
+    const chosen = await relay.folder(k)
+    if (chosen) {
+      env.folders[k] = chosen
+      env.autoReports = await relay.reportSettings()
+      await db.share()
+      if (env.mode !== 'local') await db.announce(false, true)
+      draw()
+      projectSetup()
     }
-    if (cmd === 'folder' && folder) {
-      if (await relay.openFolder(k)) msg('Không mở được thư mục')
-    } else {
-      const chosen = await relay.folder(k)
-      if (chosen) {
-        env.folders[k] = chosen
-        env.autoReports = await relay.reportSettings()
-        if (env.mode !== 'local') db.announce(false, true).catch(() => {})
-        await db.share()
-        dialog.close()
-        draw()
-      }
-    }
+    return
   }
   if (cmd === 'settings')
     modal(
@@ -938,8 +705,11 @@ async function act(action) {
       `<p>${esc(db.account || (env.mode === 'host' ? env.host : env.mode === 'lan' ? 'Mạng LAN' : 'Dữ liệu cục bộ'))} · ${esc(db.status)}</p>
     ${db.syncProblem ? `<p>${esc(db.syncProblem)}</p>` : ''}
     ${env.mode === 'cloud' && db.status !== 'Đã đồng bộ' ? btn('retrySync', 'RefreshCw', 'Thử đồng bộ lại', 'outline') : ''}
+    <div class="stack">${project ? btn('setup', 'Box', project.name + ' · Thiết lập AI', 'outline') : ''}
+    ${btn('nav:devices', 'Monitor', 'Thiết bị và mạng', 'outline')}
+    ${btn('new:project', 'Plus', 'Tạo dự án', 'outline')}</div>
     ${modes()}
-    <details><summary>Chi phí và hạn mức</summary><p>BuildRelay dùng miễn phí. Khi Firestore báo hết hạn mức, ứng dụng tạm dừng đồng bộ. Dữ liệu cục bộ vẫn dùng được. Ứng dụng không tự thuê máy, mua thêm dung lượng hoặc gọi mô hình AI.</p><p>Trợ lý bên ngoài và máy chủ riêng có chính sách giá riêng. Bạn có thể nhập kết quả trực tiếp khi không muốn dùng AI.</p></details>
+    <details><summary>Chi phí và hạn mức</summary><p>Tự nhận sử dụng hạn mức Codex hiện có. Khi Firestore hết hạn mức, ứng dụng tạm dừng đồng bộ.</p></details>
     <details><summary>Đồng bộ dữ liệu</summary><p>Mỗi dự án trên máy tự đồng bộ vào tài khoản Google đầu tiên. Đổi tài khoản sẽ không chuyển dự án đã liên kết. Đăng xuất để xem bản cục bộ. Mã nguồn và thư mục Android, iOS vẫn ở riêng trên từng máy.</p></details>${btn('studio:notifications', 'Smartphone', 'Báo tin trên điện thoại', 'outline')}<label class="flex"><input id="autoUpdate" type="checkbox" ${env.autoUpdate ? 'checked' : ''}>${env.mac ? 'Tự tải và mở bộ cài DMG' : 'Tự tải và cài khi thoát'} · GitHub</label>${btn('checkUpdates', 'RefreshCw', 'Kiểm tra cập nhật', 'outline')}<small id="updateStatus" role="status">BuildRelay ${esc(env.version)} · The Ocean Dev</small>`,
     )
   if (cmd === 'retrySync') return location.reload()
@@ -987,11 +757,6 @@ async function act(action) {
     pinnedProject = project
     mcp()
   }
-  if (cmd === 'quickAI') {
-    if (id !== project?.id || !(await changeAI(id))) return
-    $('header [role=switch]')?.focus({ preventScroll: true })
-    return
-  }
   if (cmd === 'toggle' || cmd === 'writes') {
     if (!(await changeAI(pinnedProject.id, cmd === 'writes')))
       return dialog.close()
@@ -1027,10 +792,6 @@ document.addEventListener('click', (event) => {
   if (action) run(() => act(action))
 })
 document.addEventListener('change', (event) => {
-  if (event.target.id === 'deviceProject') {
-    choose(event.target.value)
-    draw()
-  }
   if (event.target.id === 'autoUpdate') {
     const enabled = event.target.checked
     relay
@@ -1050,10 +811,6 @@ document.addEventListener('change', (event) => {
     target = event.target.value
     mcp()
   }
-  if (event.target.id === 'filter') {
-    filter = event.target.value
-    draw()
-  }
 })
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !dialog.open)
@@ -1066,14 +823,13 @@ setTimeout(() => checkUpdates(), 3500)
 setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {
   draw()
-  hub.refresh()
   studio.refresh()
   if (dialog.open && $('#sessions')) monitor()
 })
 env.autoReports = await relay.reportSettings()
 draw()
 document.addEventListener('routes', () => {
-  if (page === 'reports' && !dialog.open && project) draw()
+  if (page !== 'devices' && !dialog.open && project) draw()
 })
 setInterval(studio.tick, 1100)
 setInterval(() => {

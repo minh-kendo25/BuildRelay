@@ -198,40 +198,16 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
         .jobs.length,
       0,
     )
-    await click('cancel')
-    await click('nav:hub')
-    await click('hub:open:' + request.id)
-    await click('hub:approve:' + request.id)
-    const jobs = (
-      await command('inbox', '--agent', 'Codex', '--platform', 'Android')
-    ).jobs
-    assert.equal(jobs.length, 1)
-    const worker = {
-      agent: 'Codex',
-      sessionId: randomUUID(),
-      jobId: request.id,
-      revision: jobs[0].revision,
-    }
-    const claimed = await value('claim_job', worker)
     assert.ok(
-      (await call('claim_job', { ...worker, sessionId: randomUUID() })).isError,
+      (
+        await call('claim_job', {
+          jobId: request.id,
+          revision: request.revision,
+          agent: 'Codex',
+          sessionId: randomUUID(),
+        })
+      ).isError,
     )
-    const finished = await command(
-      'finish',
-      '--agent',
-      'Codex',
-      '--session',
-      worker.sessionId,
-      '--id',
-      request.id,
-      '--revision',
-      String(claimed.revision),
-      '--status',
-      'done',
-      '--result',
-      'OK',
-    )
-    assert.equal(finished.revision, 4)
     await command(
       'memory',
       '--platform',
@@ -268,8 +244,7 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
       report.features.find((f) => f.id === feature.id).iOS.status,
       'partial',
     )
-    assert.equal(report.jobs.find((j) => j.id === request.id).state, 'done')
-    await click('mcp')
+    assert.equal(report.jobs.find((j) => j.id === request.id).state, 'pending')
     assert.match(
       await run('document.querySelector("pre").textContent'),
       /record_build/,

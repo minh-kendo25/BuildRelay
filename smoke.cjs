@@ -30,10 +30,28 @@ module.exports = async (win, app) => {
     0,
   )
   assert.equal(
-    await run('document.querySelectorAll(".welcome [data-act=login]").length'),
-    1,
+    await run('document.querySelectorAll(".welcome button").length'),
+    0,
   )
-  await click('nav:devices')
+  const settingsPage = async (target) => {
+    await click('settings')
+    if (target === 'mcp') await click('setup')
+    await click(target)
+  }
+  const observe = async () => {
+    assert.ok(await run('!!document.querySelector(".reportPage")'))
+    assert.equal(
+      await run(
+        'document.querySelectorAll("main button,main input,main select,header [role=switch]").length',
+      ),
+      0,
+    )
+    assert.doesNotMatch(
+      await run('document.body.innerText'),
+      /Công cụ dự án|Giao việc|Nhập kết quả|Sao chép prompt|Trạm AI/,
+    )
+  }
+  await settingsPage('nav:devices')
   await click('device:lan')
   await click('device:join')
   await run(
@@ -75,7 +93,7 @@ module.exports = async (win, app) => {
     safeStorage.decryptString(Buffer.from(saved.room, 'base64')),
   )
   const remote = lan.parse(lan.invite(room, '127.0.0.1'))
-  await click('nav:devices')
+  await settingsPage('nav:devices')
   await click('device:address')
   await run("document.querySelector('dialog form').requestSubmit(); true")
   await wait(350)
@@ -108,149 +126,32 @@ module.exports = async (win, app) => {
   await wait(700)
   assert.equal(await run("document.querySelectorAll('.deviceBox').length"), 3)
   await screenshot('devices-many')
-  await click('device:job:' + mac2.id)
-  assert.equal(await run("document.querySelector('[name=os]').value"), mac2.id)
-  await submit('Test Mac mini')
-  await wait(400)
-  const sync = await lan.exchange(remote, { device: mac })
-  assert.equal(sync.result.find((r) => r.type === 'job')?.deviceId, mac2.id)
-  await click('nav:devices')
-  await click('device:chat:' + mac.id)
-  assert.equal(await run("document.querySelector('#st-os').value"), mac.id)
-  await run("document.querySelector('#st-input').value='Ping'")
-  await click('studio:send')
-  const chats = (await lan.exchange(remote, { device: mac })).result.filter(
-    (r) => r.type === 'chat',
-  )
-  assert.equal(chats[0]?.deviceId, mac.id)
-  assert.ok(chats[0].threadId)
-  assert.equal(chats[0].receivedAt, undefined)
-  const pc = await run('relay.init().then(e=>e.device)')
-  const incoming = {
-    ...chats[0],
-    id: require('node:crypto').randomUUID(),
-    threadId: require('node:crypto').randomUUID(),
-    threadName: 'QA',
-    senderId: mac.id,
-    senderName: mac.name,
-    deviceId: pc.id,
-    deviceName: pc.name,
-    os: pc.os,
-    name: 'Hello from Mac',
-  }
-  await lan.exchange(remote, { device: mac, item: incoming })
-  for (let j = 0; j < 30; j++) {
-    if (
-      (await lan.exchange(remote, { device: mac })).result.find(
-        (r) => r.id === incoming.id,
-      )?.receivedAt
-    )
-      break
-    await wait(300)
-  }
   assert.equal(
-    (await lan.exchange(remote, { device: mac })).result.find(
-      (r) => r.id === incoming.id,
-    )?.revision,
-    2,
-  )
-  await click('new:project')
-  await submit('Relay QA')
-  await click('nav:home')
-  await click('nav:studio')
-  await click('studio:inbox')
-  assert.equal(await run('document.querySelectorAll(".st-letter").length'), 0)
-  assert.equal(
-    await run('document.querySelectorAll("#projectTabs .count").length'),
+    await run(
+      "document.querySelectorAll(\"[data-act^='device:job'],[data-act^='device:chat']\").length",
+    ),
     0,
   )
-  await click('cancel')
   await click('go:' + project.id)
-  await click('nav:home')
-  await click('nav:studio')
-  await click('studio:inbox')
-  await click('studio:letter:' + incoming.id)
-  assert.equal(
-    await run("document.querySelector('#st-thread').value"),
-    incoming.threadId,
-  )
-  assert.match(await run('document.body.innerText'), /Hello from Mac/)
-  await wait(4100)
-  win.webContents.invalidate()
-  await wait(550)
-  await screenshot('incoming')
-  await click('studio:manual:' + incoming.id)
-  await run(
-    "document.querySelector('textarea[name=answer]').value='Windows received';document.querySelector('dialog form').requestSubmit();true",
-  )
-  await wait(600)
-  const answer = (await lan.exchange(remote, { device: mac })).result.find(
-    (r) => r.id === incoming.id,
-  )
-  assert.equal(answer.answer, 'Windows received')
-  assert.equal(answer.manual, true)
+  await observe()
+  await settingsPage('mcp')
+  await click('toggle')
+  await click('cancel')
+  const pc = await run('relay.init().then(e=>e.device)')
+  const snapshot = await run('relay.init().then(e=>e.args[1])')
   {
-    const legacy = {
-      id: require('node:crypto').randomUUID(),
-      type: 'chat',
-      state: 'ready',
+    const incoming = {
+      name: 'Kiểm tra tiến độ',
       agent: 'Codex',
       os: pc.os,
-      platform: 'iOS',
       deviceId: pc.id,
+      senderId: mac.id,
+      platform: 'iOS',
       project: project.id,
-      name: 'Old request',
       revision: 1,
-      time: Date.now(),
-      sent: Date.now(),
+      type: 'chat',
+      state: 'ready',
     }
-    await lan.exchange(remote, { device: mac, item: legacy })
-    await click('quickAI:' + project.id)
-    await wait(4300)
-    await click('studio:inbox')
-    await click('studio:letter:' + legacy.id)
-    assert.match(await run('document.body.innerText'), /Ghép tin cũ/)
-    const clipboard = require('electron').clipboard
-    const originalCopy = clipboard.writeText
-    let prompt
-    try {
-      clipboard.writeText = (text) => {
-        prompt = text
-      }
-      assert.notEqual(clipboard.writeText, originalCopy)
-      await click('studio:prompt')
-      await wait(600)
-    } finally {
-      clipboard.writeText = originalCopy
-    }
-    const pairing = JSON.parse(prompt.match(/connect_chat .*?({.*?})/)[1])
-    assert.equal(pairing.sessionId, legacy.id)
-    assert.equal(pairing.deviceId, pc.id)
-    const snapshot = await run('relay.init().then(e=>e.args[1])')
-    const { write, waitChat } = await import('./src/relay-client.mjs')
-    assert.ok(
-      (await write(snapshot, project.id, 'connect_chat', pairing)).saved,
-    )
-    const { label, deviceId, ...route } = pairing
-    const { next } = await waitChat(snapshot, project.id, route)
-    assert.equal(next.text, legacy.name)
-    const claim = {
-      ...route,
-      messageId: next.messageId,
-      revision: next.revision,
-    }
-    const claimedChat = await write(snapshot, project.id, 'claim_chat', claim)
-    await write(snapshot, project.id, 'reply_chat', {
-      ...claim,
-      revision: claimedChat.revision,
-      answer: 'Reply to old request',
-    })
-    assert.equal(
-      (await lan.exchange(remote, { device: mac })).result.find(
-        (r) => r.id === legacy.id,
-      ).answer,
-      'Reply to old request',
-    )
     const { ipcMain } = require('electron')
     const autoRow = {
       ...incoming,
@@ -276,7 +177,9 @@ module.exports = async (win, app) => {
             ? 'Automatic report'
             : 'Wrong request',
     }))
-    await click('studio:reports')
+    await settingsPage('setup')
+    await click('receiver:iOS')
+    await click('cancel')
     pickerDialog.showOpenDialog = pickFolder
     await lan.exchange(remote, { device: mac, item: autoRow })
     let received
@@ -289,7 +192,8 @@ module.exports = async (win, app) => {
     assert.equal(received?.answer, 'Automatic report')
     assert.equal(received?.revision, 4)
     console.log('Auto receiver on LAN: receipt, claim and reply OK')
-    await click('nav:reports')
+    await click('nav:all')
+    await observe()
     const { prepare } = await import('./src/actions.mjs')
     const { transition } = await import('./src/workflow.mjs')
     const cli = (cmd, ...opts) =>
@@ -390,15 +294,22 @@ module.exports = async (win, app) => {
     console.log(
       'LAN automatic dispatch, receive, shared report and sender confirmation OK',
     )
-    await click('quickAI:' + project.id)
-    console.log(
-      'Legacy message paired via UI prompt, claimed and answered across LAN',
+    await observe()
+    await win.setContentSize(1000, 690)
+    await wait(400)
+    assert.equal(
+      await run(
+        'document.querySelector("main").scrollWidth>document.querySelector("main").clientWidth',
+      ),
+      false,
     )
+    await screenshot('compact-dashboard')
+    await win.setContentSize(1320, 865)
+    await settingsPage('mcp')
+    await click('toggle')
+    await click('cancel')
   }
-  console.log(
-    'Directed delivery, inbox, manual response and acknowledgement OK',
-  )
-  await click('nav:devices')
+  await settingsPage('nav:devices')
   await click('device:leave')
   await run("document.querySelector('dialog form').requestSubmit();true")
   await wait(1500)
@@ -412,39 +323,48 @@ module.exports = async (win, app) => {
   console.log(
     'Three LAN devices, isolated workspace, directed job/chat and exit OK',
   )
-  await click('new:project')
+  await settingsPage('new:project')
   await submit('BuildRelay')
   assert.ok(await run('!!document.querySelector(".reportPage")'))
-  await click('nav:home')
-  assert.equal(await run('document.querySelectorAll(".card").length'), 2)
-  await click('new:task')
-  await submit('Check')
-  await click('build:Android')
-  await run("document.querySelector('[name=detail]').value='42'")
-  await submit('1.2.3')
-  console.log(await run('document.body.innerText.slice(0,650)'))
-  assert.match(await run('document.body.innerText'), /1.2.3/)
+  await observe()
+  // Upgrade fixture. Historical rows must remain visible without editors.
+  await run(`(async()=>{
+    const {local,device}=await relay.init()
+    const base={project:local[0].id,platform:'Android',time:Date.now(),revision:1}
+    await relay.local([...local,
+      {...base,id:crypto.randomUUID(),name:'Check',type:'task',state:'Cần làm'},
+      {...base,id:crypto.randomUUID(),name:'1.2.3',detail:'42',type:'build',state:'Thành công'},
+      {...base,id:crypto.randomUUID(),name:'Kiểm tra phiên',type:'chat',state:'ready',os:device.os,deviceId:device.id,agent:'Codex',threadId:crypto.randomUUID(),sent:Date.now()}
+    ])
+  })()`)
+  await win.reload()
+  await wait(1500)
+  const historical = async () => {
+    await click('search')
+    for (const value of ['Check', '1.2.3']) {
+      await run(
+        `document.querySelector('#q').value='${value}';document.querySelector('#q').dispatchEvent(new Event('input'));true`,
+      )
+      assert.ok(
+        await run(
+          `document.querySelector('#results').innerText.includes('${value}')`,
+        ),
+      )
+      assert.equal(
+        await run(
+          'document.querySelectorAll("#results [data-act^=edit]").length',
+        ),
+        0,
+      )
+    }
+    await click('cancel')
+  }
+  await historical()
   const switchState = (selector) =>
     run(
       `document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-checked')`,
     )
-  const quick = await run(
-    'document.querySelector("header [role=switch]").dataset.act',
-  )
-  assert.equal(await switchState('header [role=switch]'), 'false')
-  await click(quick)
-  assert.equal(await switchState('header [role=switch]'), 'true')
-  assert.equal(await run('document.querySelector("dialog").open'), false)
-  assert.match(
-    await run('document.querySelector(".aiSettings").innerText'),
-    /AI · Đọc và ghi/,
-  )
-  assert.deepEqual(await run('relay.init().then(e=>e.writable)'), [
-    quick.split(':')[1],
-  ])
-  await click(quick)
-  assert.equal(await run('relay.init().then(e=>e.mcp)'), false)
-  await click('mcp')
+  await settingsPage('mcp')
   assert.equal(await switchState('dialog [data-act=toggle]'), 'false')
   assert.equal(await switchState('dialog [data-act=writes]'), 'true')
   const { clipboard } = require('electron')
@@ -472,8 +392,8 @@ module.exports = async (win, app) => {
   assert.equal(await switchState('dialog [data-act=toggle]'), 'true')
   await click('writes')
   assert.match(
-    await run('document.querySelector(".aiSettings").innerText'),
-    /AI · Chỉ đọc/,
+    await run('document.querySelector(".aiProject").innerText'),
+    /Chỉ đọc/,
   )
   await click('toggle')
   assert.equal(await switchState('dialog [data-act=writes]'), 'false')
@@ -561,128 +481,12 @@ module.exports = async (win, app) => {
   assert.equal(await run('document.querySelectorAll(".session .s2").length'), 2)
   await screenshot('sessions')
   await click('cancel')
-  await click('nav:hub')
-  await wait(180)
-  assert.equal(
-    await run('document.querySelectorAll(".hub .session .s2").length'),
-    2,
-  )
-  await click('hub:tab:memory')
-  await click('hub:memory')
-  await run(
-    `document.querySelector('textarea').value='Giữ riêng hai thư mục';true`,
-  )
-  await submit('Quy ước')
-  assert.match(
-    await run('document.querySelector("main").innerText'),
-    /Giữ riêng/,
-  )
-  await click('hub:tab:feature')
-  await click('hub:feature')
-  await run(`document.querySelector('[name=Android]').value='complete';true`)
-  await submit('Đăng nhập')
-  assert.match(await run('document.querySelector("main").innerText'), /Chưa rõ/)
-  await click(
-    await run(
-      'document.querySelector("[data-act^=\'hub:assign:\']").dataset.act',
-    ),
-  )
-  await run(
-    `document.querySelector('[name=chain]').click(); document.querySelector('form').requestSubmit();true`,
-  )
-  await wait(400)
-  assert.equal(await run('document.querySelectorAll(".jobRow").length'), 1)
-  await click('hub:tab:live')
-  await wait(4200)
-  win.webContents.invalidate()
-  await wait(850)
-  await screenshot('control')
-  await win.setContentSize(1000, 690)
-  await wait(320)
-  await screenshot('compact')
-  assert.equal(
-    await run(
-      'document.querySelector(".aiLive").scrollWidth > document.querySelector(".aiLive").clientWidth',
-    ),
-    false,
-  )
-  assert.equal(
-    await run(
-      'document.querySelector("main").scrollWidth > document.querySelector("main").clientWidth',
-    ),
-    false,
-  )
-  win.setContentSize(1320, 865)
-  const jobAction = await run('document.querySelector(".jobRow").dataset.act')
-  await click(jobAction)
-  await click(jobAction.replace(':open:', ':approve:'))
-  assert.match(
-    await run('document.querySelector(".jobRow").innerText'),
-    /Chờ nhận/,
-  )
-  await click(jobAction)
-  await click(jobAction.replace(':open:', ':answer:'))
-  await run(
-    `document.querySelector('textarea').value='Đã xác nhận trên máy'; document.querySelector('[name=outcome]').value='finish';document.querySelector('form').requestSubmit();true`,
-  )
-  await wait(400)
-  const manual = await run(
-    'relay.init().then(e=>e.local.find(r=>r.type==="job"))',
-  )
-  assert.equal(manual.steps[0].manual, true)
-  assert.equal(manual.steps[0].result, 'Đã xác nhận trên máy')
-  assert.equal(manual.index, 1)
-  await click('hub:listen')
-  assert.equal(
-    await run(`document.querySelector('[data-act^="hub:arm:"]')`),
-    null,
-  )
-  await click('cancel')
-  await click('hub:phone')
-  await wait(200)
-  assert.ok(await run('document.querySelector(".phoneQr")?.naturalWidth'))
-  await click('cancel')
-  await click('nav:studio')
-  await wait(3600)
-  win.webContents.invalidate()
-  await wait(950)
-  await screenshot('studio')
-  await require('./tests/rtc.cjs')(run)
-  assert.ok(await run("!!document.querySelector('#st-input')"))
-  await run(
-    "let draft=document.querySelector('#st-input');draft.value='Kiểm tra phiên';draft.dispatchEvent(new Event('input'));true",
-  )
-  await click('studio:agent:Claude Code')
-  assert.equal(await run("document.querySelector('#st-input').value"), '')
-  await click('studio:agent:Codex')
-  assert.equal(
-    await run("document.querySelector('#st-input').value"),
-    'Kiểm tra phiên',
-  )
-  await click('studio:send')
-  assert.match(await run('document.body.innerText'), /Đang chờ phiên AI/)
-  await click('studio:tab:skills')
-  await click('studio:save')
-  await click('studio:tab:stats')
-  assert.match(await run('document.body.innerText'), /Đầu vào/)
-  await click('studio:tab:build')
-  await click('studio:allow')
-  await click('cancel')
-  await click('settings')
-  await click('studio:notifications')
-  assert.match(
-    await run('document.querySelector("#notifications").innerText'),
-    /mọi dự án/,
-  )
-  await click('cancel')
-  await click('nav:home')
   await win.reload()
   await wait(1500)
-  assert.equal(await switchState('header [role=switch]'), 'true')
+  await observe()
   assert.deepEqual(await run('relay.init().then(e=>e.writable)'), config.shared)
   assert.ok(await run('!!document.querySelector(".reportPage")'))
-  await click('nav:home')
-  assert.match(await run('document.body.innerText'), /Check/)
+  await historical()
   // Run the real loopback and renderer transitions with an isolated fake identity.
   const updates = require('./updates.cjs')
   updates.check = async (current) => ({
@@ -768,9 +572,7 @@ module.exports = async (win, app) => {
     await run('document.querySelectorAll(".projects button").length'),
     1,
   )
-  await click('nav:home')
-  assert.match(await run('document.body.innerText'), /Check/)
-  assert.match(await run('document.body.innerText'), /1\.2\.3/)
+  await historical()
   assert.doesNotMatch(
     await run('document.querySelector(".sync").innerText'),
     /Đã đồng bộ/,
@@ -792,8 +594,7 @@ module.exports = async (win, app) => {
   await click('settings')
   await click('retrySync')
   await wait(1500)
-  await click('nav:home')
-  assert.match(await run('document.body.innerText'), /Check/)
+  await historical()
   assert.match(
     await run('document.querySelector(".account").innerText'),
     /test@example.invalid/,
@@ -801,107 +602,33 @@ module.exports = async (win, app) => {
   await click('settings')
   await click('local')
   await wait(1400)
-  await click('nav:home')
-  assert.match(await run('document.body.innerText'), /Check/)
+  await historical()
   assert.equal(await run('window.relay.init().then(env=>env.mode)'), 'local')
   assert.deepEqual(
     await run('relay.init().then(env => env.local)'),
     originalLocal,
   )
   assert.equal(fs.existsSync(config.args[1]), false)
-  await click('mcp')
+  await settingsPage('mcp')
   await click('toggle')
   assert.ok(fs.existsSync(config.args[1]))
   await require('./tests/commands.cjs')({ config, click, run, screenshot })
   await click('cancel')
-  await click('nav:home')
-  const initial = await run(
-    'document.querySelector(".projects .current").dataset.act',
-  )
-  await click('new:project')
-  await submit('Nori Studio')
-  await click('nav:home')
-  await click('new:task')
-  await submit('Thiết kế màn hình đăng nhập')
-  await click('new:task')
-  await submit('Kiểm tra đồng bộ trên hai máy')
-  await click('build:Android')
-  await run("document.querySelector('[name=detail]').value='42'")
-  await submit('1.2.3')
-  await click('new:note')
-  await submit('Quy ước đặt tên nhánh')
-  const other = await run(
-    'document.querySelector(".projects .current").dataset.act',
-  )
-  assert.equal(await switchState('header [role=switch]'), 'false')
-  await click('nav:hub')
-  assert.equal(
-    await run("document.querySelectorAll('.jobRow,.hub .session').length"),
-    0,
-  )
-  await click('hub:tab:memory')
+  await settingsPage('new:project')
+  await submit('Second')
+  await observe()
   assert.doesNotMatch(
     await run('document.querySelector("main").innerText'),
-    /Giữ riêng/,
+    /Check Android/,
   )
-  await click('nav:studio')
-  await click('studio:tab:chat')
-  assert.equal(await run("document.querySelector('#st-input').value"), '')
-  await click('new:project')
-  await submit('Atlas')
-  await click('new:project')
-  await submit('Orbit Labs')
-  await click(other)
-  await wait(4200)
-  win.webContents.invalidate()
-  await wait(1100)
-  await screenshot('workspace')
-  await win.setContentSize(1000, 690)
-  await wait(350)
-  await screenshot('small-home')
-  for (const tab of ['home', 'task', 'note', 'build', 'hub', 'studio']) {
-    await click('nav:' + tab)
-    assert.equal(
-      await run(`document.querySelector("header h1").innerText`),
-      'Nori Studio',
-    )
-    assert.equal(
-      await run(
-        `document.querySelector("#projectTabs [aria-current]").dataset.act`,
-      ),
-      'nav:' + tab,
-    )
-    assert.equal(
-      await run(
-        `['main','header','#projectTabs'].some(s=>{const el=document.querySelector(s);return el.scrollWidth>el.clientWidth})`,
-      ),
-      false,
-      tab,
-    )
-  }
-  await click('nav:devices')
-  assert.equal(
-    await run('document.querySelector("#projectTabs").childElementCount'),
-    0,
-  )
-  assert.equal(
-    await run('document.querySelector("#deviceProject").value'),
-    other.slice(3),
-  )
-  await click(initial)
-  await click('nav:home')
-  assert.doesNotMatch(
+  await click('nav:all')
+  await observe()
+  assert.match(
     await run('document.querySelector("main").innerText'),
-    /Thiết kế màn hình/,
-  )
-  await click('nav:hub')
-  await click('hub:tab:live')
-  assert.ok(await run('document.querySelectorAll(".hub .session").length>=2'))
-  console.log(
-    'Project navigation, scoped AI, devices, draft and compact layout OK',
+    /Check Android/,
   )
   console.log(
-    'Update prompt, Google callback, persisted session, logout and local project verified',
+    'Read-only dashboard, multi-project isolation, login, historical search and settings verified',
   )
   app.exit(0)
 }
