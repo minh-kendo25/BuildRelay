@@ -177,6 +177,64 @@ module.exports = async (win, app) => {
   const pc = await run('relay.init().then(e=>e.device)')
   const snapshot = await run('relay.init().then(e=>e.args[1])')
   {
+    const { makeJob, transition } = await import('./src/workflow.mjs')
+    const job = makeJob({
+      project: project.id,
+      platform: 'Android',
+      os: pc.os,
+      agent: 'Codex',
+      name: 'Việc sửa giao diện đến máy này',
+    })
+    const request = {
+      ...transition(job, 'approve'),
+      id: require('node:crypto').randomUUID(),
+      revision: 1,
+      time: Date.now(),
+      senderId: mac.id,
+      deviceId: pc.id,
+    }
+    await lan.exchange(remote, { device: mac, item: request })
+    let saved
+    for (let i = 0; i < 20 && !saved?.steps[0].delivery; i++) {
+      await wait(350)
+      saved = (await lan.exchange(remote, { device: mac })).result.find(
+        (r) => r.id === request.id,
+      )
+    }
+    assert.equal(saved?.steps[0].delivery.deviceId, pc.id)
+    assert.equal(saved.state, 'ready')
+    assert.equal(saved.revision, 2)
+    await click('incoming-job:' + request.id)
+    assert.match(
+      await run('document.querySelector("#incoming").innerText'),
+      /Máy này có việc mới/,
+    )
+    await wait(1300)
+    const unchanged = (await lan.exchange(remote, { device: mac })).result.find(
+      (r) => r.id === request.id,
+    )
+    assert.equal(unchanged.revision, 2)
+    await lan.exchange(remote, {
+      device: mac,
+      item: {
+        ...transition(unchanged, 'cancel', { revision: unchanged.revision }),
+        revision: 3,
+        time: Date.now(),
+      },
+    })
+    await wait(3200)
+    assert.ok(await run('document.querySelector("#incoming").hidden'))
+    assert.equal(
+      await run(
+        'document.querySelectorAll("[data-act^=\\"incoming-job:\\"]").length',
+      ),
+      0,
+    )
+    console.log(
+      'Incoming job is visible and confirms delivery once before AI starts',
+    )
+  }
+  {
     const incoming = {
       name: 'Kiểm tra tiến độ',
       agent: 'Codex',
@@ -283,6 +341,7 @@ module.exports = async (win, app) => {
       '18',
     )
     assert.equal(inboundStatus.reports[0]?.state, 'done')
+    assert.equal(inboundStatus.reports[0]?.delivery.deviceId, pc.id)
     assert.equal(
       inboundStatus.reports[0]?.result,
       'Windows đã nhận và phân tích.',

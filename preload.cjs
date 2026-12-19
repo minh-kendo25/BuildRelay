@@ -4,6 +4,7 @@ const methods = [
   'deviceInfo',
   'connectCodex',
   'reportSettings',
+  'incomingAlert',
   'toggleReports',
   'runReport',
   'stopReport',

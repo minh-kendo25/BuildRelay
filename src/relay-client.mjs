@@ -86,6 +86,7 @@ export async function readReports(
         sentByMe: r.senderId === deviceId,
         state: r.state,
         result: r.steps?.[0]?.result,
+        delivery: r.steps?.[r.index]?.delivery,
         acknowledgedAt: r.acknowledgedAt,
         time: r.time,
       }))

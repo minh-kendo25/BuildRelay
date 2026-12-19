@@ -1,6 +1,13 @@
 import { devicePage } from './devices'
 import { reportPage } from './reports'
-import { roles, systems, transition } from './workflow.mjs'
+import {
+  roles,
+  systems,
+  transition,
+  waitingOnDevice,
+  recordDelivery,
+} from './workflow.mjs'
+import { eligible } from './auto.mjs'
 import { studioPage } from './studio'
 import { clients, connection, promptFor, cliFor } from './prompts'
 import * as db from './store'
@@ -206,6 +213,7 @@ function draw() {
   project = projects.find((i) => i.id === id) || projects[0]
   if (!project && page === 'reports') page = 'all'
   navigation(all)
+  drawIncoming()
   const main = $('main')
   const open = new Set(
     [...main.querySelectorAll('details[open]')].map((d) => d.dataset.id),
@@ -226,6 +234,69 @@ function draw() {
             open,
           })
   createIcons({ icons })
+}
+
+function incomingJobs() {
+  return env.mode === 'local'
+    ? []
+    : db.rows.filter((r) => waitingOnDevice(r, env.device))
+}
+function drawIncoming() {
+  const jobs = incomingJobs()
+  const banner = $('#incoming')
+  const job = jobs[0]
+  banner.hidden = !job
+  if (!job) {
+    banner.replaceChildren()
+    return
+  }
+  const projectName = projects.find((p) => p.id === job.project)?.name
+  banner.innerHTML = `<span>${icon('Radio')}</span><div><strong>${jobs.length === 1 ? 'Máy này có việc mới' : jobs.length + ' việc chờ nhận trên máy này'}</strong><small>${esc([projectName, job.name].filter(Boolean).join(' · '))}</small></div>${btn('incoming-job:' + job.id, 'ArrowRight', 'Xem việc', 'end outline')}`
+}
+let checkingDelivery = false
+let deliveryScope
+let retryDeliveryAt = 0
+async function confirmDelivery() {
+  if (db.scope !== deliveryScope) {
+    deliveryScope = db.scope
+    retryDeliveryAt = 0
+  }
+  if (
+    checkingDelivery ||
+    db.waiting ||
+    db.quotaPaused ||
+    db.status !== 'Đã đồng bộ' ||
+    Date.now() < retryDeliveryAt
+  )
+    return
+  const job = incomingJobs().find(
+    (r) => !r.steps[r.index].delivery && !eligible(db, r),
+  )
+  if (!job) return
+  const item = recordDelivery(job, env.device)
+  if (!item) return
+  checkingDelivery = true
+  const scope = db.scope
+  try {
+    const saved = await db.save(item)
+    // Wait for the workspace feed to catch up before trying another write.
+    for (
+      let i = 0;
+      i < 30 &&
+      scope === db.scope &&
+      db.rows.some((r) => r.id === job.id && r.revision < saved.revision);
+      i++
+    )
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    if (scope === db.scope) {
+      msg('BuildRelay đã nhận một việc. Đang chờ AI nhận.')
+      relay.incomingAlert().catch(() => {})
+    }
+  } catch {
+    retryDeliveryAt = Date.now() + 10000
+  } finally {
+    checkingDelivery = false
+  }
 }
 
 function modal(title, body, submit = '', onSave, extra = '') {
@@ -748,6 +819,17 @@ dialog.addEventListener('close', () => {
 
 async function act(action) {
   const [cmd, id] = action.split(':')
+  if (cmd === 'incoming-job') {
+    const job = incomingJobs().find((r) => r.id === id)
+    if (!job) return
+    await act('go:' + job.project)
+    const card = document.getElementById('report-' + id)
+    if (card) {
+      card.querySelector('details')?.setAttribute('open', '')
+      card.scrollIntoView({ block: 'center' })
+    }
+    return
+  }
   if (cmd === 'approve-job') {
     const job = db.rows.find((row) => row.id === id && row.type === 'job')
     if (!job || job.state !== 'pending' || db.waiting || db.quotaPaused)
@@ -979,6 +1061,7 @@ document.addEventListener('routes', () => {
   if (page !== 'devices' && !dialog.open && project) draw()
 })
 setInterval(studio.tick, 1100)
+setInterval(confirmDelivery, 1100)
 setInterval(() => {
   if (env.mcp)
     db.importInbox(updatePresence, busy).catch(() => msg('Đang chờ đồng bộ AI'))

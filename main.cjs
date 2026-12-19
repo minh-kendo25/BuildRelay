@@ -5,6 +5,7 @@ const {
   ipcMain,
   shell,
   clipboard,
+  Notification,
   safeStorage,
 } = require('electron')
 const fs = require('node:fs')
@@ -39,6 +40,7 @@ function save(name, value) {
   fs.renameSync(data(name) + '.tmp', data(name))
 }
 let win
+let incomingNotification
 const settings = read('settings', { mode: 'local', folders: {}, mcp: false })
 const builder = require('./builder.cjs').createBuilder(dialog, settings)
 const pushes = require('./dist/push.cjs').sender(safeStorage, read, save)
@@ -455,6 +457,33 @@ const handlers = {
     }
   },
   reportSettings: reports.active,
+  incomingAlert() {
+    if (
+      test ||
+      !win ||
+      win.isDestroyed() ||
+      win.isFocused() ||
+      !Notification.isSupported()
+    )
+      return
+    incomingNotification?.close()
+    const notification = new Notification({
+      title: 'BuildRelay',
+      body: 'Máy này có việc chờ nhận.',
+    })
+    incomingNotification = notification
+    notification.once('close', () => {
+      if (incomingNotification === notification)
+        incomingNotification = undefined
+    })
+    notification.once('click', () => {
+      if (!win || win.isDestroyed()) return
+      win.show()
+      win.focus()
+    })
+    notification.on('failed', () => {})
+    notification.show()
+  },
   toggleReports: reports.toggle,
   runReport: reports.run,
   stopReport: reports.stop,
@@ -811,6 +840,8 @@ if (process.argv[cliIndex] === '--cli') {
   app.quit()
 else if (!app.requestSingleInstanceLock()) app.quit()
 else {
+  if (process.platform === 'win32')
+    app.setAppUserModelId('com.theoceandev.buildrelay')
   app.on('second-instance', () => {
     win?.restore()
     win?.focus()

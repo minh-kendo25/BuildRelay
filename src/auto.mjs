@@ -1,4 +1,4 @@
-import { transition } from './workflow.mjs'
+import { recordDelivery, transition } from './workflow.mjs'
 export function receiverKey(scope, row) {
   return JSON.stringify([scope, row.project, row.platform])
 }
@@ -127,7 +127,11 @@ export function scheduler(db, api, notify) {
               sessionId: token,
               claimedAt: Date.now(),
             }
-          : transition(row, 'claim', worker)),
+          : transition(
+              recordDelivery(row, db.env.device) || row,
+              'claim',
+              worker,
+            )),
         autoId: token,
       })
       // A competing MCP client or the other desktop can win the revision race.

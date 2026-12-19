@@ -81,11 +81,19 @@ export function reportPage({
       r.detail,
       ...(r.steps || []).filter((s) => s !== step).map((s) => s.result),
     ].filter(Boolean)
-    return `<article class="reportItem" data-state="${esc(state)}">
+    const delivery = step?.delivery
+    const receiving = delivery && name(delivery.deviceId, r.os)
+    const feedback =
+      state === 'ready' && r.type === 'job'
+        ? receiving
+          ? 'Đã tới ' + receiving + ' · Chờ ' + (step?.agent || 'AI') + ' nhận'
+          : 'Chờ máy nhận xác nhận đã tới'
+        : ''
+    return `<article id="report-${esc(r.id)}" class="reportItem" data-state="${esc(state)}">
    <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${time(r.time)}</time></div>
    <div class="flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt ? 'CheckCheck' : state === 'failed' ? 'TriangleAlert' : state === 'done' ? 'CircleCheck' : state === 'running' ? 'Activity' : 'Clock3')}${esc(label)}</span></div>
    <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
-   ${result ? `<p>${esc(result)}</p>` : state === 'ready' && Date.now() - r.time > 60000 ? '<p>Chưa có phản hồi từ máy nhận.</p>' : ''}
+   ${result || feedback ? `<p>${esc(result || feedback)}</p>` : state === 'ready' && Date.now() - r.time > 60000 ? '<p>Chưa có phản hồi từ máy nhận.</p>' : ''}
    ${details.length ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>Chi tiết</summary><p>${esc(details.join('\n'))}</p></details>` : ''}
    ${pending(r) && !db.waiting && !db.quotaPaused ? `<div class="reportActions">${btn('approve-job:' + r.id, 'Check', 'Duyệt', 'primary')}</div>` : ''}
    </article>`

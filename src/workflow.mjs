@@ -34,6 +34,30 @@ export const memoryKinds = [
   'Bàn giao',
 ]
 export const current = (job) => job.steps[job.index]
+export function waitingOnDevice(job, device) {
+  return !!(
+    device?.id &&
+    job.type === 'job' &&
+    !job.deleted &&
+    job.state === 'ready' &&
+    job.approvedAt &&
+    job.steps?.[job.index] &&
+    job.os === device.os &&
+    job.senderId !== device.id &&
+    (!job.deviceId || job.deviceId === device.id)
+  )
+}
+export function recordDelivery(job, device, now = Date.now()) {
+  if (!waitingOnDevice(job, device) || current(job).delivery) return
+  return {
+    ...job,
+    steps: job.steps.map((step, index) =>
+      index === job.index
+        ? { ...step, delivery: { deviceId: device.id, time: now } }
+        : step,
+    ),
+  }
+}
 export const sameScope = (a, b) => a === b || a === 'Chung' || b === 'Chung'
 export const active = (job) => !['cancelled', 'done'].includes(job.state)
 export function makeJob({
