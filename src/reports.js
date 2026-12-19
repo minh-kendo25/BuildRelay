@@ -74,6 +74,7 @@ export function reportPage({
   esc,
   time,
   open,
+  deferred = new Map(),
 }) {
   const { env, scope } = db
   const self = env.device
@@ -91,10 +92,24 @@ export function reportPage({
         Number(b.id === highlightedJob) - Number(a.id === highlightedJob) ||
         Number(pending(b)) - Number(pending(a)),
     )
+  const groups = { quiet: [], history: [] }
+  const counts = new Map(),
+    runningByDevice = new Map()
+  const recentRows = []
   const status = (r) => reportState(r, now)
-  const recentRows = rows.filter(
-    (r) => !['quiet', 'history'].includes(status(r)),
-  )
+  for (const row of rows) {
+    const state = status(row)
+    if (state === 'quiet' || state === 'history') {
+      groups[state].push(row)
+      continue
+    }
+    recentRows.push(row)
+    counts.set(state, (counts.get(state) || 0) + 1)
+    if (state === 'running') {
+      const id = row.steps?.[row.index]?.workerDeviceId || row.deviceId
+      runningByDevice.set(id, (runningByDevice.get(id) || 0) + 1)
+    }
+  }
   const metrics = [
     ['ready', 'Chờ nhận', 'Clock3'],
     ['running', 'Đang làm', 'Activity'],
@@ -103,7 +118,7 @@ export function reportPage({
   ]
     .map(
       ([state, label, image]) =>
-        `<article data-state="${state}"><div class="flex">${icon(image)}${label}</div><strong>${recentRows.filter((r) => status(r) === state).length}</strong></article>`,
+        `<article data-state="${state}"><div class="flex">${icon(image)}${label}</div><strong>${counts.get(state) || 0}</strong></article>`,
     )
     .join('')
   const devices = [self, ...db.devices.filter((d) => d.id !== self.id)]
@@ -133,11 +148,7 @@ export function reportPage({
               linked.push(side)
           }
         }
-      const receiving = rows.filter(
-        (r) =>
-          (r.steps?.[r.index]?.workerDeviceId || r.deviceId) === d.id &&
-          status(r) === 'running',
-      ).length
+      const receiving = runningByDevice.get(d.id) || 0
       const capability = sides.length
         ? (!project && linked.length
             ? 'Chat Codex × ' + linked.length + ' · '
@@ -199,13 +210,15 @@ export function reportPage({
     </article>`
   }
   const group = (key, title, hint) => {
-    const list = rows.filter((r) => status(r) === key)
+    const list = groups[key]
     if (!list.length) return ''
     const id = key + '/' + scope + '/' + (project?.id || 'all')
+    const content = () => list.map(entry).join('')
+    if (!open.has(id)) deferred.set(id, content)
     return `<details class="reportGroup" data-id="${esc(id)}" ${open.has(id) ? 'open' : ''}>
       <summary>${icon('ChevronRight')}${title}<small>${list.length}</small></summary>
       ${hint ? `<small class="groupHint">${hint}</small>` : ''}
-      <div class="reportList">${list.map(entry).join('')}</div>
+      <div class="reportList">${open.has(id) ? content() : ''}</div>
     </details>`
   }
   return `<div class="reportPage">

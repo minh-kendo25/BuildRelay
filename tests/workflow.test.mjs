@@ -353,3 +353,55 @@ test('history groups old results and errors but keeps pending approvals', async 
   assert.equal(reportState({ state: 'pending', time: 0 }, 24 * hour), 'pending')
   assert.equal(reportState({ state: 'cancelled', time: 0 }, 1), 'history')
 })
+
+test('closed report groups defer history and keep device and project counts isolated', async () => {
+  const { reportPage } = await import('../src/reports.js')
+  const project = { id: 'p', name: 'Current' }
+  const old = Array.from({ length: 3000 }, (_, i) => ({
+    id: String(i),
+    type: 'chat',
+    project: 'p',
+    time: 1,
+    state: 'done',
+    answer: 'historical answer',
+  }))
+  const db = {
+    env: { device: { id: 'win', os: 'win32' } },
+    scope: 'test',
+    devices: [],
+    rows: [
+      ...old,
+      {
+        ...old[0],
+        id: 'now',
+        state: 'running',
+        time: Date.now(),
+        deviceId: 'win',
+        answer: 'new answer',
+      },
+      { ...old[1], id: 'other', project: 'q', answer: 'other project' },
+    ],
+  }
+  const deferred = new Map()
+  const input = {
+    db,
+    project,
+    projects: [project],
+    open: new Set(),
+    deferred,
+    esc: String,
+    time: String,
+    icon: String,
+  }
+  const html = reportPage(input)
+  assert.match(html, /1 đang làm/)
+  assert.match(html, /new answer/)
+  assert.doesNotMatch(html, /historical answer|other project/)
+  assert.equal(deferred.size, 1)
+  const [[id, render]] = deferred
+  const history = render()
+  assert.equal(history.match(/historical answer/g).length, 3000)
+  assert.doesNotMatch(history, /other project/)
+  input.open.add(id)
+  assert.ok(reportPage(input).includes(history))
+})

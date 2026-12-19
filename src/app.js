@@ -9,7 +9,7 @@ import {
   recordDelivery,
 } from './workflow.mjs'
 import { eligible } from './auto.mjs'
-import { studioPage } from './studio'
+import { backgroundServices } from './studio'
 import { clients, connection, promptFor, cliFor } from './prompts'
 import * as db from './store'
 import {
@@ -223,6 +223,7 @@ function draw() {
   const open = new Set(
     [...main.querySelectorAll('details[open]')].map((d) => d.dataset.id),
   )
+  const deferred = new Map()
   main.innerHTML =
     page === 'devices'
       ? devices.render()
@@ -234,12 +235,23 @@ function draw() {
             projects,
             project: page === 'reports' ? project : null,
             highlightedJob,
+            deferred,
             btn,
             icon,
             esc,
             time,
             open,
           })
+  for (const group of main.querySelectorAll('.reportGroup:not([open])')) {
+    const render = deferred.get(group.dataset.id)
+    if (!render) continue
+    group.ontoggle = () => {
+      if (!group.open || !group.isConnected) return
+      group.ontoggle = null
+      group.querySelector('.reportList').innerHTML = render()
+      createIcons({ icons, root: group })
+    }
+  }
   createIcons({ icons })
 }
 
@@ -607,20 +619,14 @@ async function changeAI(id, writing = false) {
   draw()
   return true
 }
-const studio = studioPage({
-  aiSwitch,
+const services = backgroundServices({
   btn,
-  icon,
   esc,
-  time,
   modal,
   dialog,
-  field,
-  select,
   draw,
   msg,
   selected: () => project,
-  act,
 })
 const devices = devicePage({
   quickButton,
@@ -942,8 +948,16 @@ async function act(action) {
   }
   if (cmd === 'quick') return quickConnect(id, action.split(':')[2])
   if (cmd === 'device') return devices.handle(action)
-  if (['studio:notifications', 'studio:push', 'studio:test'].includes(action))
-    return studio.handle(action)
+  if (
+    [
+      'studio:notifications',
+      'studio:push',
+      'studio:test',
+      'studio:phone',
+      'studio:url',
+    ].includes(action)
+  )
+    return services.handle(action)
   if (['close', 'min', 'max'].includes(cmd)) return relay.window(cmd)
   if (cmd === 'cancel') return dialog.close()
   if (cmd === 'go' || ['nav:all', 'nav:devices'].includes(action)) {
@@ -1162,7 +1176,7 @@ setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {
   draw()
   presentIncoming()
-  studio.refresh()
+  services.refresh()
   if (dialog.open && $('#sessions')) monitor()
 })
 env.autoReports = await relay.reportSettings()
@@ -1170,7 +1184,7 @@ draw()
 document.addEventListener('routes', () => {
   if (page !== 'devices' && !dialog.open && project) draw()
 })
-setInterval(studio.tick, 1100)
+setInterval(services.tick, 1100)
 setInterval(confirmDelivery, 1100)
 setInterval(() => {
   if (env.mcp)

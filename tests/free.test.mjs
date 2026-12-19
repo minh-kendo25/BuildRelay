@@ -17,7 +17,9 @@ test('default reports stay read-only and project mode has no direct metered API'
     'main.cjs',
     'runner.cjs',
     'preload.cjs',
-    'src/control.js',
+    'src/studio.js',
+    'src/auto.mjs',
+    'src/chat.js',
     'src/app.js',
   ])
     assert.doesNotMatch(

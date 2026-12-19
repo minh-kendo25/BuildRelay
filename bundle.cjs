@@ -46,7 +46,9 @@ async function build() {
       bundle: true,
       format: 'esm',
       minify: true,
-      outfile: 'dist/app.js',
+      outdir: 'dist',
+      splitting: true,
+      chunkNames: 'lazy/[name]',
     })
 }
 build().catch((err) => {

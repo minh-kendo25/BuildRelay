@@ -184,8 +184,10 @@ async function poll() {
       update(data.result)
     } else if (status !== 'Đã đồng bộ') update(items)
   } catch {
-    status = 'Mất kết nối'
-    render()
+    if (status !== 'Mất kết nối') {
+      status = 'Mất kết nối'
+      render()
+    }
   } finally {
     nextPoll = setTimeout(
       () => {

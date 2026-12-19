@@ -51,6 +51,14 @@ module.exports = async (win, app) => {
       /Công cụ dự án|Giao việc|Nhập kết quả|Sao chép prompt|Trạm AI/,
     )
   }
+  await settingsPage('studio:notifications')
+  await click('studio:phone')
+  assert.ok(
+    await run(
+      "document.querySelector('.phoneQr')?.naturalWidth > 0 && !!document.querySelector('[data-act=\"studio:url\"]')",
+    ),
+  )
+  await click('cancel')
   await settingsPage('nav:devices')
   await click('device:lan')
   await click('device:join')
@@ -503,7 +511,7 @@ module.exports = async (win, app) => {
       let i = 0;
       i < 16 &&
       !(await run(
-        '!!document.querySelector(".reportGroup .reportItem[data-state=quiet]")',
+        '!!document.querySelector(".reportGroup[data-id^=quiet] summary")',
       ));
       i++
     )
@@ -514,7 +522,12 @@ module.exports = async (win, app) => {
       ),
       '0',
     )
+    assert.equal(
+      await run("document.querySelectorAll('.reportGroup .reportItem').length"),
+      0,
+    )
     await run("document.querySelector('.reportGroup > summary').click()")
+    await wait(150)
     await click('close-quiet:' + old.id)
     await run("document.querySelector('dialog form').requestSubmit();true")
     await wait(550)

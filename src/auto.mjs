@@ -149,9 +149,13 @@ export function scheduler(db, api, notify) {
       !Object.keys(db.env.autoReports || {}).length
     )
       return
-    const row = db.rows
-      .filter((r) => ['job', 'chat'].includes(r.type) && eligible(db, r))
-      .sort((a, b) => a.time - b.time)[0]
+    // Preserve queue order for equal timestamps without sorting or allocating a list.
+    let row
+    for (const candidate of db.rows) {
+      if (candidate.state !== 'ready' || (row && row.time <= candidate.time))
+        continue
+      if (eligible(db, candidate)) row = candidate
+    }
     if (!row) return
     const token = crypto.randomUUID(),
       scope = db.scope,
