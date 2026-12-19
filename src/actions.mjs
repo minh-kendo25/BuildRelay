@@ -41,6 +41,10 @@ export function receivers(devices, project, sender) {
         os: d.os,
         platform,
         lastSeen: d.time,
+        ...(Array.isArray(d.codexProjects) &&
+        d.codexProjects.includes(project + '/' + platform)
+          ? { projectMode: true }
+          : {}),
       }))
   })
 }
@@ -105,12 +109,13 @@ export const actions = {
   },
   request_job: {
     description:
-      'Queue a project handoff for user approval. OS win32 or darwin. Specify both reviewer and tester to run three stages.',
+      'Queue a project handoff for human approval. Use reports to find a projectMode deviceId for Codex to run the prompt automatically after approval. OS win32 or darwin. Specify both reviewer and tester to run three stages.',
     inputSchema: {
       projectId: id,
       platform: side,
       os: z.enum(['win32', 'darwin']),
       agent,
+      deviceId: id.optional(),
       title: text(100),
       details: z.string().trim().max(1200).default(''),
       role: z.enum(['work', 'inspect']).default('work'),
@@ -274,7 +279,7 @@ export function prepare(
     const job = scoped('job').find((j) => j.id === data.jobId)
     if (
       !deviceId ||
-      !job?.relayReport ||
+      !(job?.relayReport || job?.projectRun) ||
       job.senderId !== deviceId ||
       job.deviceId === deviceId ||
       job.state !== 'done' ||
@@ -328,7 +333,11 @@ export function prepare(
     }
   if (['claim_job', 'job_progress', 'finish_job'].includes(action)) {
     const job = scoped('job').find((j) => j.id === data.jobId)
-    if (job?.relayReport || (job?.deviceId && job.deviceId !== deviceId))
+    if (
+      job?.relayReport ||
+      (job?.projectRun && job.index === 0) ||
+      (job?.deviceId && job.deviceId !== deviceId)
+    )
       throw Error('Reserved for the destination receiver')
     const op =
       { claim_job: 'claim', job_progress: 'progress' }[action] ||
@@ -367,6 +376,21 @@ export function prepare(
     }
   }
   if (action === 'request_job') {
+    const targets =
+      data.agent === 'Codex' && deviceId
+        ? receivers(devices, project, deviceId).filter(
+            (d) =>
+              d.projectMode &&
+              d.os === data.os &&
+              d.platform === data.platform &&
+              (!data.deviceId || data.deviceId === d.deviceId),
+          )
+        : []
+    if (targets.length > 1)
+      throw Error('Multiple Codex projects. Choose deviceId via reports.')
+    if (data.deviceId && !targets.length)
+      throw Error('No matching Codex project on this device')
+    const target = targets[0]
     const job = makeJob({
       ...data,
       project,
@@ -376,6 +400,7 @@ export function prepare(
     const existing = scoped('job').find(
       (j) =>
         !j.relayReport &&
+        j.deviceId === target?.deviceId &&
         !['done', 'cancelled'].includes(j.state) &&
         j.os === job.os &&
         j.platform === job.platform &&
@@ -384,7 +409,23 @@ export function prepare(
         JSON.stringify(j.steps.map(({ agent, role }) => ({ agent, role }))) ===
           JSON.stringify(job.steps),
     )
-    return existing ? { existing } : { item: { ...job, id: eventId } }
+    return existing
+      ? { existing }
+      : {
+          item: {
+            ...job,
+            id: eventId,
+            ...(target
+              ? {
+                  projectRun: true,
+                  requestedAt: Date.now(),
+                  deviceId: target.deviceId,
+                  senderId: deviceId,
+                  senderOs: os,
+                }
+              : {}),
+          },
+        }
   }
   if (action === 'update_task') {
     const item = rows.find(

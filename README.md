@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Giao việc cho AI ở một máy. Nhận báo cáo từ máy kia ngay trong cuộc trò chuyện.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.8</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.9</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,7 +11,7 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-## Giám sát AI · v0.12.8
+## Giám sát AI · v0.12.9
 
 ![Dashboard BuildRelay trong bài kiểm thử LAN với ba máy mô phỏng](docs/reports.png)
 
@@ -23,10 +23,30 @@ Việc chờ nhận hoặc đang chạy mà **30 phút** chưa cập nhật sẽ
 
 ### Thiết lập một lần
 
-2. Tạo dự án nếu cần. Trong **Thiết bị và mạng**, chọn dự án và nền tảng của máy này.
-3. Bấm **Kết nối Codex** trên thẻ **Máy này**. Lần đầu, chọn thư mục Git nếu cần và xác nhận tự nhận báo cáo. Thực hiện một lần trên mỗi máy. Giữ riêng Android và iOS.
-4. Nếu phiên Codex hiện tại chưa thấy MCP, mở lại Codex. Tự nhận qua CLI hoạt động độc lập với cửa sổ chat. Dự án chỉ đọc chỉ đăng ký MCP. Muốn tắt tự nhận, mở **Cài đặt → Thiết lập AI** của dự án.
+1. Tạo dự án nếu cần. Trong **Thiết bị và mạng**, chọn dự án và nền tảng của máy này.
+2. Bấm **Kết nối Codex** trên thẻ **Máy này**. Lần đầu, chọn thư mục Git nếu cần và xác nhận tự nhận báo cáo. Thực hiện một lần trên mỗi máy. Giữ riêng Android và iOS.
+3. Nếu phiên Codex hiện tại chưa thấy MCP, mở lại Codex. Tự nhận qua CLI hoạt động độc lập với cửa sổ chat. Dự án chỉ đọc chỉ đăng ký MCP. Muốn tắt tự nhận, mở **Cài đặt → Thiết lập AI** của dự án.
 4. Dùng CLI hoặc kết nối MCP với AI bên gửi. Nếu đã cấu hình, mở lại phiên AI sau nâng cấp để nhận danh sách công cụ mới. Khi cần cấu hình lần đầu, mục **Kết nối và quyền AI** có hướng dẫn theo từng trợ lý.
+
+## Chạy prompt trong dự án Codex có sẵn
+
+<details>
+<summary>Xem vị trí công tắc trên máy nhận</summary>
+
+![Thiết lập chạy trong Codex với dự án thử nghiệm](docs/codex-setup.png)
+
+</details>
+
+1. Cập nhật cả hai máy. Trên máy nhận, chọn dự án → **Cài đặt → Thiết lập AI**.
+2. Liên kết đúng thư mục gốc đã có trong Codex cho Android hoặc iOS. Bật tự nhận rồi bật **Chạy trong Codex** một lần. Xem tên dự án và đường dẫn trước khi xác nhận. Chỉ bật nếu tin cậy tất cả máy trong tài khoản hoặc phòng LAN.
+3. Giao việc mới qua CLI hoặc MCP. Mỗi việc có một chat mới trong dự án đã liên kết. Báo cáo chỉ đọc. Việc sửa tệp cần **Duyệt** trước khi chạy, có thể duyệt ngay trên máy gửi.
+4. Theo dõi trong BuildRelay. Nếu hệ điều hành không mở liên kết chat, xem dự án trong Codex. Không giao lại khi việc vẫn đang chạy.
+
+Cần Codex đã đăng nhập ChatGPT và hỗ trợ `project/list`, `thread/start` với `projectId`. Nếu thư mục khớp nhiều dự án, sai quyền hoặc hết hạn mức, BuildRelay sẽ dừng. Không tự chuyển việc cũ sang chế độ mới. Phiên dùng hạn mức Codex hiện có. Hãy tắt tự nạp và chi tiêu vượt hạn mức trước khi bật.
+
+CLI và MCP dùng `reports` để xem `targets` có `projectMode: true`. Gọi `request_job` hoặc `handoff --device <UUID> --platform iOS --os darwin --agent Codex --role work --title "…"` trong đúng dự án. Nếu có nhiều máy phù hợp, bắt buộc chọn máy. Kiểm tra `projectRun: true` và dùng `reports --id <UUID việc>` để lấy kết quả. Việc cũ chỉ định hệ điều hành vẫn cần phiên AI nhận thủ công. Với chuỗi nhiều trợ lý, chế độ mới tự chạy bước sửa của Codex, các bước sau cần trợ lý tương ứng.
+
+BuildRelay gọi [Codex app-server](https://developers.openai.com/codex/app-server) qua CLI trên máy nhận, xác minh mã dự án và thư mục, gửi prompt rồi yêu cầu hệ điều hành [mở chat bằng mã phiên](https://learn.chatgpt.com/docs/app/commands). Tính năng chọn dự án dùng giao thức thử nghiệm. Mỗi lượt chạy tối đa 25 phút. Việc sửa dùng quyền ghi trong thư mục đã chọn, tắt truy cập mạng của lệnh chạy trong sandbox. Hạn chế này có thể khiến một số bài kiểm thử cần tải thư viện bị chặn.
 
 ### Phạm vi tự động
 
@@ -36,7 +56,7 @@ Máy nhận hiện **Máy này có việc mới** ở đầu cửa sổ. Hộp b
 
 Trong **Hộp báo cáo**, chọn **Duyệt** trên thẻ yêu cầu, xem nội dung và máy đích rồi xác nhận. Việc đã duyệt chuyển sang **Chờ nhận**.
 
-AI bên gửi gọi lệnh qua MCP hoặc CLI. Khi chỉ có một đích phù hợp, BuildRelay tự chọn máy. Codex trên máy nhận chạy một phiên chỉ đọc và trả báo cáo từ dữ liệu dự án và tóm tắt Git. Không cần chờ sẵn trong cửa sổ chat bên nhận. AI bên gửi cần đọc kết quả và xác nhận qua công cụ. Trạng thái **Đã xác nhận** cho biết bên gửi đã xác nhận nhận được báo cáo.
+AI bên gửi gọi lệnh qua MCP hoặc CLI. Khi chỉ có một đích phù hợp, BuildRelay tự chọn máy. Ở chế độ báo cáo mặc định, Codex trên máy nhận chạy một phiên chỉ đọc và trả báo cáo từ dữ liệu dự án và tóm tắt Git. Không cần chờ sẵn trong cửa sổ chat bên nhận. AI bên gửi cần đọc kết quả và xác nhận qua công cụ. Trạng thái **Đã xác nhận** cho biết bên gửi đã xác nhận nhận được báo cáo.
 
 - Luồng tự động dùng Codex CLI đăng nhập bằng ChatGPT, trong hạn mức sẵn có. Tắt tự nạp và chi tiêu vượt hạn mức trước khi bật. Máy nhận không dùng API key hoặc mua lượt. Khi hết hạn mức Firestore, đồng bộ tạm dừng.
 - Máy đã bật tự nhận có thể đang ngoại tuyến. Mốc thời gian là tín hiệu gần nhất. LAN cập nhật trực tiếp. Với Firebase, vào **Cài đặt → Thiết bị và mạng** để kiểm tra lại khi cần.
@@ -132,7 +152,7 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.8/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.9/`.
 
 Trước khi phát hành, chạy `npm run maps -- <đường-dẫn-bộ-cài>` cho từng EXE và DMG cuối cùng. Đăng tệp `.brmap` cạnh từng bộ cài trên GitHub Releases, kèm `SHA256SUMS.txt`. Tạo lại bản đồ nếu thay đổi hoặc ký lại bộ cài.
 

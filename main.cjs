@@ -83,14 +83,19 @@ const reports = require('./runner.cjs').receiver({
           if (!pick.canceled) return pick.filePaths[0]
         }
       : undefined,
-  ask: async (detail) =>
+  openThread: (url) => shell.openExternal(url),
+  progress: (id, token, note) =>
+    win?.webContents.send('codexProgress', { id, token, note }),
+  ask: async (detail, projectMode = false) =>
     (
       await dialog.showMessageBox(win, {
         type: 'question',
         title: 'BuildRelay · Codex',
-        message: 'Tự nhận báo cáo trên máy này?',
+        message: projectMode
+          ? 'Chạy việc trong dự án Codex này?'
+          : 'Tự nhận báo cáo trên máy này?',
         detail,
-        buttons: ['Hủy', 'Bật chỉ đọc'],
+        buttons: ['Hủy', projectMode ? 'Cho phép chạy' : 'Bật chỉ đọc'],
         defaultId: 0,
         cancelId: 0,
       })
@@ -233,7 +238,7 @@ function publish(payload, access) {
         !['chat', 'job'].includes(row.type) ||
         row.deviceId === settings.deviceId ||
         (row.type === 'job' &&
-          row.relayReport &&
+          (row.relayReport || row.projectRun) &&
           row.senderId === settings.deviceId)) &&
       ![
         'channel',
@@ -253,7 +258,12 @@ function publish(payload, access) {
       grants: access.grants,
       deviceId: settings.deviceId,
       devices: (payload.devices || [])
-        .map(({ id, name, os, time, reports }) => ({
+        .map(({ id, name, os, time, reports, codexProjects }) => ({
+          codexProjects: Array.isArray(codexProjects)
+            ? codexProjects.filter(
+                (v) => typeof v === 'string' && ids.has(v.split('/')[0]),
+              )
+            : [],
           id,
           name,
           os,
@@ -278,6 +288,9 @@ let roomServer, roomData, roomConfig, opening
 function identity() {
   return {
     id: settings.deviceId,
+    codexProjects: Object.entries(reports.active())
+      .filter(([, v]) => v.projectSince)
+      .map(([k]) => JSON.parse(k).slice(1).join('/')),
     reports: Object.keys(reports.active()).map((k) =>
       JSON.parse(k).slice(1).join('/'),
     ),
@@ -483,6 +496,7 @@ const handlers = {
     notification.show()
   },
   toggleReports: reports.toggle,
+  toggleProject: reports.toggleProject,
   runReport: reports.run,
   stopReport: reports.stop,
   startRun: builder.start,

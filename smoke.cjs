@@ -527,6 +527,100 @@ module.exports = async (win, app) => {
     console.log(
       'Quiet LAN task excluded from dashboard counts and closed on both devices',
     )
+    // Use the connected LAN peer and a mock model, never spend account quota.
+    ipcMain.removeHandler('toggleProject')
+    ipcMain.handle('toggleProject', (_, key, on) => ({
+      active: {
+        [key]: {
+          since: autoRow.sent,
+          ...(on
+            ? { projectSince: autoRow.sent, projectName: 'BuildRelay' }
+            : {}),
+        },
+      },
+    }))
+    await settingsPage('setup')
+    await click('project-mode:iOS')
+    assert.equal(
+      await run(
+        `document.querySelector('[data-act="project-mode:iOS"]').getAttribute('aria-checked')`,
+      ),
+      'true',
+    )
+    await screenshot('codex-setup')
+    await click('cancel')
+    mac.codexProjects = [project.id + '/Android']
+    await lan.exchange(remote, { device: mac })
+    let routes
+    for (let i = 0; i < 22; i++) {
+      await wait(350)
+      routes = await cli('reports')
+      if (routes.targets.some((t) => t.deviceId === mac.id && t.projectMode))
+        break
+    }
+    assert.ok(
+      routes.targets.some((t) => t.deviceId === mac.id && t.projectMode),
+    )
+    const handed = await cli(
+      'handoff',
+      '--device',
+      mac.id,
+      '--agent',
+      'Codex',
+      '--os',
+      mac.os,
+      '--platform',
+      'Android',
+      '--title',
+      'Kiểm tra chat Codex',
+    )
+    assert.ok(handed.projectRun)
+    assert.equal(handed.state, 'pending')
+    await click('approve-job:' + handed.id)
+    await run("document.querySelector('dialog form').requestSubmit();true")
+    await wait(650)
+    const outgoing = (await lan.exchange(remote, { device: mac })).result.find(
+      (r) => r.id === handed.id,
+    )
+    assert.ok(
+      outgoing.approvedAt &&
+        outgoing.deviceId === mac.id &&
+        outgoing.senderId === pc.id,
+    )
+    const prompt = prepare(
+      [project],
+      project.id,
+      'request_job',
+      {
+        projectId: project.id,
+        title: 'Việc đã duyệt trên máy kia',
+        os: pc.os,
+        platform: 'iOS',
+        agent: 'Codex',
+      },
+      require('node:crypto').randomUUID(),
+      mac.os,
+      mac.id,
+      [
+        {
+          ...pc,
+          reports: [project.id + '/iOS'],
+          codexProjects: [project.id + '/iOS'],
+        },
+      ],
+    ).item
+    await lan.exchange(remote, {
+      device: mac,
+      item: { ...transition(prompt, 'approve'), time: Date.now(), revision: 1 },
+    })
+    const finalJob = (
+      await cli('reports', '--id', prompt.id, '--seconds', '12')
+    ).reports[0]
+    assert.equal(finalJob?.state, 'done')
+    assert.equal(finalJob?.projectRun, true)
+    console.log(
+      'Project switch + LAN Codex route + CLI handoff + approval + simulated Codex result OK',
+    )
     await win.setContentSize(1320, 865)
     await settingsPage('mcp')
     await click('toggle')

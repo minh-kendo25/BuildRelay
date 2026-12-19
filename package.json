@@ -1,7 +1,7 @@
 {
   "name": "buildrelay",
   "productName": "BuildRelay",
-  "version": "0.12.8",
+  "version": "0.12.9",
   "description": "Android and iOS project handoff for desktop",
   "author": "The Ocean Dev",
   "main": "main.cjs",
@@ -20,6 +20,7 @@
     "files": [
       "main.cjs",
       "runner.cjs",
+      "project-codex.cjs",
       "access.cjs",
       "presence.cjs",
       "preload.cjs",
@@ -33,7 +34,7 @@
       "firebase-config.json"
     ],
     "directories": {
-      "output": "release/v0.12.8"
+      "output": "release/v0.12.9"
     },
     "win": {
       "extraResources": [

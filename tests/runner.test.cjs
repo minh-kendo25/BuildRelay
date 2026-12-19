@@ -422,3 +422,263 @@ test('fixed Git queries and redacted answer', async () => {
   assert.match(seen, /untrusted/)
   assert.doesNotMatch(result.answer, /supersecret/)
 })
+
+test('Codex matches only the exact local root, including paged or ambiguous project lists', async () => {
+  const { lookup } = require('../project-codex.cjs')
+  const { randomUUID } = require('node:crypto')
+  const folder = require('fs').realpathSync(process.cwd())
+  const item = { id: randomUUID(), name: 'same', roots: [{ path: folder }] }
+  const api = {
+    call: async (_, p) =>
+      p.cursor
+        ? { data: [item] }
+        : {
+            data: [
+              {
+                ...item,
+                id: randomUUID(),
+                roots: [{ path: require('node:path').dirname(folder) }],
+              },
+            ],
+            nextCursor: 'p2',
+          },
+  }
+  assert.equal((await lookup(api, folder)).id, item.id)
+  assert.equal(
+    await lookup(
+      { call: async () => ({ data: [item, { ...item, id: randomUUID() }] }) },
+      folder,
+    ),
+    null,
+  )
+})
+test('only the approved device runs a Codex project prompt, reports progress, and returns one result', async () => {
+  const { prepare } = await import('../src/actions.mjs')
+  const { transition, inbox } = await import('../src/workflow.mjs')
+  const { eligible, scheduler, receiverKey } = await import('../src/auto.mjs')
+  const { randomUUID } = require('node:crypto')
+  const pid = randomUUID(),
+    deviceId = randomUUID(),
+    sender = randomUUID()
+  const dest = {
+    id: deviceId,
+    os: process.platform,
+    reports: [pid + '/iOS'],
+    codexProjects: [pid + '/iOS'],
+  }
+  const source = { id: pid, type: 'project' }
+  const send = (targets, extra = {}) =>
+    prepare(
+      [source],
+      pid,
+      'request_job',
+      {
+        title: 'Change the theme',
+        details: 'Only iOS',
+        projectId: pid,
+        platform: 'iOS',
+        os: dest.os,
+        agent: 'Codex',
+        ...extra,
+      },
+      randomUUID(),
+      'win32',
+      sender,
+      targets,
+    ).item
+  assert.throws(() => send([dest, { ...dest, id: randomUUID() }]), /Multiple/)
+  assert.throws(() => send([dest], { deviceId: randomUUID() }), /No matching/)
+  assert.throws(
+    () => send([dest], { deviceId, platform: 'Android' }),
+    /No matching/,
+  )
+  assert.equal(send([]).projectRun, undefined)
+  const pending = { ...send([dest]), revision: 1, time: Date.now() }
+  assert.equal(pending.deviceId, deviceId)
+  assert.equal(pending.senderId, sender)
+  const db = store(pending)
+  const route = receiverKey(scope, pending)
+  const settings = {
+    folders: { [route]: process.cwd() },
+    deviceId,
+    grants: { [pid]: true },
+    shared: [pid],
+  }
+  const linked = randomUUID()
+  let notify,
+    called = 0
+  const runner = receiver({
+    settings,
+    scope: () => scope,
+    save() {},
+    ask: async () => true,
+    find: () => '/trusted/codex',
+    resolveProject: async () => ({ name: 'Codex project', id: linked }),
+    progress: (id, token, note) => notify({ id, token, note }),
+    executeProject: async (opts) => {
+      called++
+      assert.equal(opts.projectId, linked)
+      assert.equal(opts.write, true)
+      assert.match(opts.prompt, /Change the theme/)
+      assert.match(opts.prompt, /Only iOS/)
+      assert.equal(opts.options.shell, false)
+      opts.progress('started')
+      opts.progress('edited')
+      return { ok: true, answer: 'Verified' }
+    },
+  })
+  await runner.toggle(route, true, 'Name')
+  const { active } = await runner.toggleProject(route, true)
+  pending.requestedAt = Date.now()
+  Object.assign(db.env, {
+    shared: [pid],
+    writable: [pid],
+    device: dest,
+    autoReports: active,
+  })
+  assert.equal(eligible(db, pending), false)
+  const job = {
+    ...transition(pending, 'approve', { revision: 1 }),
+    revision: 2,
+  }
+  assert.equal(eligible(db, job), true)
+  assert.equal(inbox([job], pid, dest.os, 'Codex', 'iOS').length, 0)
+  for (const patch of [
+    { deviceId: sender },
+    { senderId: deviceId },
+    { projectRun: false },
+    { requestedAt: 1 },
+    { approvedAt: 1 },
+    { relayReport: true },
+  ])
+    assert.equal(eligible(db, { ...job, ...patch }), false)
+  db.rows = [job]
+  const w = scheduler(
+    db,
+    {
+      onCodexProgress: (fn) => (notify = fn),
+      runReport: runner.run,
+      stopReport: async () => {},
+    },
+    () => {},
+  )
+  await Promise.all([w.tick(), w.tick()])
+  const done = db.rows[0]
+  assert.equal(called, 1)
+  assert.equal(done.state, 'done')
+  assert.equal(done.steps[0].result, 'Verified')
+  assert.deepEqual(
+    done.steps[0].progress.map((p) => p.note),
+    ['started', 'edited'],
+  )
+  const ack = prepare(
+    [source, done],
+    pid,
+    'acknowledge_report',
+    { projectId: pid, jobId: done.id, revision: done.revision },
+    randomUUID(),
+    'win32',
+    sender,
+  ).item
+  assert.ok(ack.acknowledgedAt)
+  db.env.autoReports = (await runner.toggleProject(route, false)).active
+  assert.equal(eligible(db, job), false)
+})
+test('Codex project API validates thread, model, scope and turn before reporting results', async () => {
+  const { runProject } = require('../project-codex.cjs')
+  const { randomUUID } = require('node:crypto')
+  const folder = require('fs').realpathSync(process.cwd())
+  const projectId = randomUUID(),
+    threadId = randomUUID(),
+    turnId = randomUUID()
+  for (const mode of [
+    'quota',
+    'wrong',
+    'root',
+    'policy',
+    'ok',
+    'failed',
+    'noWindow',
+  ]) {
+    let sent = 0,
+      shown = 0,
+      closed = 0
+    const api = {
+      close() {
+        closed++
+      },
+      async call(method, p) {
+        if (method === 'project/list')
+          return { data: [{ id: projectId, roots: [{ path: folder }] }] }
+        if (method === 'account/read') return { account: { type: 'chatgpt' } }
+        if (method === 'config/read')
+          return { config: { mcp_servers: { example: {} } } }
+        if (method === 'thread/start') {
+          assert.equal(p.projectId, projectId)
+          assert.equal(p.ephemeral, false)
+          assert.equal(p.config.mcp_servers.example.enabled, false)
+          assert.deepEqual(p.runtimeWorkspaceRoots, [folder])
+          return {
+            thread: {
+              id: threadId,
+              projectId: mode === 'wrong' ? randomUUID() : projectId,
+              cwd: folder,
+            },
+            modelProvider: 'openai',
+            approvalPolicy: 'never',
+            cwd: folder,
+            runtimeWorkspaceRoots: mode === 'root' ? [] : [folder],
+            sandbox: { type: 'readOnly', networkAccess: mode === 'policy' },
+          }
+        }
+        assert.equal(method, 'turn/start')
+        assert.equal(p.threadId, threadId)
+        assert.equal(p.input[0].text, 'Test')
+        sent++
+        const event = {
+          threadId,
+          turnId,
+          item: {
+            type: 'agentMessage',
+            text: JSON.stringify({ ok: true, answer: 'Report' }),
+          },
+        }
+        this.event('item/completed', event)
+        this.event('item/completed', {
+          ...event,
+          threadId: randomUUID(),
+          item: { ...event.item, text: 'wrong' },
+        })
+        this.event('turn/completed', {
+          threadId,
+          turn: {
+            id: turnId,
+            status: mode === 'failed' ? 'failed' : 'completed',
+          },
+        })
+        return { turn: { id: turnId } }
+      },
+    }
+    const result = await runProject({
+      folder,
+      projectId,
+      write: false,
+      valid: () => true,
+      failures,
+      verify: async () => (mode === 'quota' ? 'limit' : 'ok'),
+      dial: async () => api,
+      prompt: 'Test',
+      progress: () => {},
+      open: async (url) => {
+        assert.equal(url, 'codex://threads/' + threadId)
+        shown++
+        if (mode === 'noWindow') throw Error('blocked')
+      },
+    })
+    assert.equal(sent, ['failed', 'ok', 'noWindow'].includes(mode) ? 1 : 0)
+    assert.equal(shown, sent)
+    assert.equal(closed, mode === 'quota' ? 0 : 1)
+    assert.equal(result.ok, ['ok', 'noWindow'].includes(mode))
+    if (result.ok) assert.match(result.answer, /Report$/)
+  }
+})

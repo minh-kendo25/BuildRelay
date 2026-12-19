@@ -6,6 +6,7 @@ const methods = [
   'reportSettings',
   'incomingAlert',
   'toggleReports',
+  'toggleProject',
   'runReport',
   'stopReport',
   'deviceName',
@@ -49,6 +50,12 @@ contextBridge.exposeInMainWorld(
       'onUpdateProgress',
       (fn) => {
         ipcRenderer.on('updateProgress', (_, data) => fn(data))
+      },
+    ],
+    [
+      'onCodexProgress',
+      (fn) => {
+        ipcRenderer.on('codexProgress', (_, data) => fn(data))
       },
     ],
     ...methods.map((method) => [

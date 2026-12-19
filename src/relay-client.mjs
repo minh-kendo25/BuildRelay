@@ -71,7 +71,7 @@ export async function readReports(
       .filter(
         (r) =>
           r.type === 'job' &&
-          r.relayReport &&
+          (r.relayReport || r.projectRun) &&
           !r.deleted &&
           (r.senderId === deviceId || r.deviceId === deviceId) &&
           (!jobId || r.id === jobId),
@@ -85,7 +85,10 @@ export async function readReports(
         deviceId: r.deviceId,
         sentByMe: r.senderId === deviceId,
         state: r.state,
-        result: r.steps?.[0]?.result,
+        result: r.steps?.[r.index]?.result,
+        ...(r.projectRun
+          ? { projectRun: true, progress: r.steps?.[r.index]?.progress }
+          : {}),
         delivery: r.steps?.[r.index]?.delivery,
         acknowledgedAt: r.acknowledgedAt,
         time: r.time,

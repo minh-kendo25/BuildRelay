@@ -5,9 +5,14 @@ import { randomUUID } from 'node:crypto'
 import { build } from 'esbuild'
 import { duplicateSession, exhausted, quotaMessage } from '../src/free.mjs'
 
-test('the opt-in receiver has no direct metered API or write sandbox', () => {
+test('default reports stay read-only and project mode has no direct metered API', () => {
   const manifest = JSON.parse(readFileSync('package.json'))
   assert.ok(manifest.build.files.includes('runner.cjs'))
+  assert.ok(manifest.build.files.includes('project-codex.cjs'))
+  assert.doesNotMatch(
+    readFileSync('project-codex.cjs', 'utf8'),
+    /dangerously-bypass|api\.openai\.com|api\.anthropic\.com/,
+  )
   for (const file of [
     'main.cjs',
     'runner.cjs',

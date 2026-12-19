@@ -83,7 +83,7 @@ export function devicePage({
  <div class="flex"><span class="machine">${icon('Monitor')}</span><div class="machineName"><h2>${esc(d.name)}</h2><small>${esc(osLabel[d.os])} · v${esc(d.version)} · ${esc(d.id.slice(0, 5))}</small></div>
  <span class="end badge ${up ? 'up' : ''}">● ${label}</span></div>
  <div class="deviceMeta flex"><span>${icon('Clock3')} ${esc(info)}</span><span>${icon('Plug')} ${up && d.agents?.length ? 'MCP · ' + esc(d.agents.join(', ')) : up ? 'MCP chưa hoạt động' : 'MCP · —'}</span></div>
- ${p && up ? `<p class="reportState">${d.reports?.includes(p.id + '/' + platform) ? '● Đã bật tự nhận' : 'Tự nhận chưa bật'} · ${esc(platform)}</p>` : ''}
+ ${p && up ? `<p class="reportState">${d.codexProjects?.includes(p.id + '/' + platform) ? '● Chạy trong Codex' : d.reports?.includes(p.id + '/' + platform) ? '● Đã bật tự nhận' : 'Tự nhận chưa bật'} · ${esc(platform)}</p>` : ''}
  ${self && p ? quickButton(p, platform) : ''}
  ${self ? button('name', 'Pencil', 'Đổi tên', '') : ''}</section>`
       })

@@ -162,7 +162,12 @@ async function poll() {
         update(packet.result || items)
       else {
         const routes = JSON.stringify(
-          devices.map(({ id, name, reports }) => [id, name, reports]),
+          devices.map(({ id, name, reports, codexProjects }) => [
+            id,
+            name,
+            reports,
+            codexProjects,
+          ]),
         )
         if (routes !== lastRoutes) {
           lastRoutes = routes
@@ -309,9 +314,13 @@ function executeCommand(event) {
     )
       throw Error('Project not ready, expired or read only')
     if (
-      ['reply_chat', 'claim_chat', 'claim_job', 'job_progress', 'finish_job'].includes(
-        event.action,
-      ) &&
+      [
+        'reply_chat',
+        'claim_chat',
+        'claim_job',
+        'job_progress',
+        'finish_job',
+      ].includes(event.action) &&
       !addressed(
         rows.find(
           (r) => r.id === (event.input.jobId || event.input.messageId),
@@ -354,6 +363,9 @@ function executeCommand(event) {
       id: saved.id,
       type: saved.type,
       revision: saved.revision,
+      ...(saved.projectRun
+        ? { projectRun: true, deviceId: saved.deviceId, state: saved.state }
+        : {}),
       ...(saved.relayReport
         ? {
             state: saved.state,

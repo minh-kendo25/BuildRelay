@@ -545,12 +545,14 @@ function projectSetup() {
    .map((side) => {
      const folder = env.folders[key(side)]
      const on = !!env.autoReports?.[key(side)]
+     const inCodex = !!env.autoReports?.[key(side)]?.projectSince
      return `<div class="aiSetting"><div><b>${esc(side)}</b><small>${esc(folder || 'Chưa liên kết thư mục')}</small></div>
  ${btn('choose:' + side, 'FolderOpen', '', 'outline', 'Liên kết thư mục ' + side)}
- ${allowed && ['cloud', 'lan'].includes(env.mode) ? aiSwitch('receiver:' + side, 'Tự nhận ' + side, on, 'Tự nhận báo cáo chỉ đọc') : ''}</div>`
+ ${allowed && ['cloud', 'lan'].includes(env.mode) ? aiSwitch('receiver:' + side, 'Tự nhận ' + side, on, 'Tự nhận báo cáo') : ''}</div>
+ ${on && allowed ? `<div class="aiSetting">${icon('Command')}<div><b>Chạy trong Codex · ${side}</b><small>${inCodex ? esc(env.autoReports[key(side)].projectName || 'Codex') + ' · Chat mới cho từng việc đã duyệt' : 'Dùng dự án Codex có sẵn trong thư mục trên'}</small></div>${aiSwitch('project-mode:' + side, 'Chạy trong Codex ' + side, inCodex, 'Chạy prompt trong đúng dự án Codex')}</div>` : ''}`
    })
    .join('')}
- <small>${!allowed ? 'Cần quyền đọc và ghi để tự nhận.' : !['cloud', 'lan'].includes(env.mode) ? 'Tự nhận cần LAN hoặc Google.' : 'Tự nhận chỉ phân tích và báo cáo qua Codex.'}</small>`,
+ <small>${!allowed ? 'Cần quyền đọc và ghi để tự nhận.' : !['cloud', 'lan'].includes(env.mode) ? 'Tự nhận cần LAN hoặc Google.' : platforms.some((side) => env.autoReports?.[key(side)]?.projectSince) ? 'Chỉ sửa mã sau khi bạn duyệt việc.' : 'Bật tự nhận trước để kết nối dự án Codex.'}</small>`,
   )
 }
 function mcp() {
@@ -912,6 +914,7 @@ async function act(action) {
       'Duyệt yêu cầu',
       `<p><strong>${esc(job.name)}</strong></p>
       <small>${esc([name, job.platform, systems[job.os]].filter(Boolean).join(' · '))}</small>
+      ${job.projectRun ? `<p>Codex · ${esc(db.destination(job.deviceId)?.name || systems[job.os])} · ${esc(job.deviceId.slice(0, 5))}<br>${job.steps[0]?.role === 'work' ? 'Cho phép sửa tệp và chạy kiểm thử trong thư mục đã liên kết.' : 'Chỉ đọc và báo cáo.'}</p>` : ''}
       <p>${esc(job.detail || '')}</p>
       <ul>${steps.map((label) => `<li>${esc(label)}</li>`).join('')}</ul>`,
       'Duyệt',
@@ -951,6 +954,30 @@ async function act(action) {
   if (cmd === 'setup') return projectSetup()
   if (cmd === 'new' && id === 'project') return createProject()
   if (cmd === 'search') search()
+  if (cmd === 'project-mode' && project && platforms.includes(id)) {
+    const route = key(id)
+    const enabled = !!env.autoReports?.[route]?.projectSince
+    const switchLabel = dialog.querySelector(
+      '[data-act="project-mode:' + id + '"] span',
+    )
+    const label = switchLabel?.textContent
+    if (switchLabel) switchLabel.textContent = 'Đang kiểm tra…'
+    let result
+    try {
+      result = await relay.toggleProject(route, !enabled)
+    } finally {
+      if (switchLabel) switchLabel.textContent = label
+    }
+    if (!project || route !== key(id)) return
+    if (result.error) return ($('.error').textContent = result.error)
+    if (!result.active) return
+    env.autoReports = result.active
+    env.device = await relay.deviceInfo()
+    draw()
+    projectSetup()
+    await db.announce(false, true)
+    return
+  }
   if (cmd === 'receiver' && project && platforms.includes(id)) {
     const p = project,
       route = key(id)

@@ -191,6 +191,7 @@ export function inbox(rows, project, os, agent, platform) {
       (j) =>
         j.type === 'job' &&
         !j.relayReport &&
+        !(j.projectRun && j.index === 0) &&
         j.project === project &&
         !j.deleted &&
         j.os === os &&

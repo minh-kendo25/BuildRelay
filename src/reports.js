@@ -114,15 +114,24 @@ export function reportPage({
         db.status === 'Đã đồng bộ' &&
         d.time <= Date.now() + 5000 &&
         Date.now() - d.time < (env.mode === 'lan' ? 10500 : 60000)
-      const sides = []
+      const sides = [],
+        linked = []
       for (const id of ids.keys())
         for (const side of ['Android', 'iOS']) {
           if (
             local
               ? env.autoReports?.[JSON.stringify([scope, id, side])]
               : Array.isArray(d.reports) && d.reports.includes(id + '/' + side)
-          )
+          ) {
             sides.push(side)
+            if (
+              local
+                ? env.autoReports?.[JSON.stringify([scope, id, side])]
+                    ?.projectSince
+                : d.codexProjects?.includes(id + '/' + side)
+            )
+              linked.push(side)
+          }
         }
       const receiving = rows.filter(
         (r) =>
@@ -130,9 +139,13 @@ export function reportPage({
           status(r) === 'running',
       ).length
       const capability = sides.length
-        ? 'Codex · ' +
+        ? (!project && linked.length
+            ? 'Chat Codex × ' + linked.length + ' · '
+            : 'Codex · ') +
           (project
-            ? [...new Set(sides)].join(' / ')
+            ? [...new Set(sides)]
+                .map((s) => (linked.includes(s) ? s + ' (chat)' : s))
+                .join(' / ')
             : sides.length + ' kết nối tự nhận')
         : 'Chưa bật tự nhận'
       return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])} · ${local ? 'Máy này' : recent ? 'Vừa phản hồi' : d.time ? 'Lần cuối ' + new Date(d.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xác nhận'}</small></div><i class="end lamp ${local || recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving} đang làm</b>` : ''}</div></article>`
