@@ -75,6 +75,7 @@ module.exports = async (win, app) => {
     safeStorage.decryptString(Buffer.from(saved.room, 'base64')),
   )
   const remote = lan.parse(lan.invite(room, '127.0.0.1'))
+  await click('nav:devices')
   await click('device:address')
   await run("document.querySelector('dialog form').requestSubmit(); true")
   await wait(350)
@@ -155,6 +156,7 @@ module.exports = async (win, app) => {
   )
   await click('new:project')
   await submit('Relay QA')
+  await click('nav:home')
   await click('nav:studio')
   await click('studio:inbox')
   assert.equal(await run('document.querySelectorAll(".st-letter").length'), 0)
@@ -164,6 +166,7 @@ module.exports = async (win, app) => {
   )
   await click('cancel')
   await click('go:' + project.id)
+  await click('nav:home')
   await click('nav:studio')
   await click('studio:inbox')
   await click('studio:letter:' + incoming.id)
@@ -266,7 +269,12 @@ module.exports = async (win, app) => {
     }))
     ipcMain.handle('runReport', (_, key, r) => ({
       ok: true,
-      answer: r.id === autoRow.id ? 'Automatic report' : 'Wrong request',
+      answer:
+        r.type === 'job'
+          ? 'Windows đã nhận và phân tích.'
+          : r.id === autoRow.id
+            ? 'Automatic report'
+            : 'Wrong request',
     }))
     await click('studio:reports')
     pickerDialog.showOpenDialog = pickFolder
@@ -281,6 +289,107 @@ module.exports = async (win, app) => {
     assert.equal(received?.answer, 'Automatic report')
     assert.equal(received?.revision, 4)
     console.log('Auto receiver on LAN: receipt, claim and reply OK')
+    await click('nav:reports')
+    const { prepare } = await import('./src/actions.mjs')
+    const { transition } = await import('./src/workflow.mjs')
+    const cli = (cmd, ...opts) =>
+      require('./dist/cli.cjs').run(snapshot, [
+        cmd,
+        '--project',
+        project.id,
+        ...opts,
+      ])
+    const input = {
+      projectId: project.id,
+      title: 'Kiểm tra tiến độ trên Windows',
+    }
+    const inbound = prepare(
+      [project],
+      project.id,
+      'dispatch',
+      input,
+      require('node:crypto').randomUUID(),
+      mac.os,
+      mac.id,
+      [{ ...pc, reports: [project.id + '/iOS'] }],
+    ).item
+    mac.reports = [project.id + '/Android']
+    await lan.exchange(remote, {
+      device: mac,
+      item: { ...inbound, revision: 1, time: Date.now() },
+    })
+    const inboundStatus = await cli(
+      'reports',
+      '--id',
+      inbound.id,
+      '--seconds',
+      '18',
+    )
+    assert.equal(inboundStatus.reports[0]?.state, 'done')
+    assert.equal(
+      inboundStatus.reports[0]?.result,
+      'Windows đã nhận và phân tích.',
+    )
+    assert.equal(inboundStatus.targets[0].deviceId, mac.id)
+    const sent = await cli('dispatch', '--title', 'Kiểm tra tiến độ trên Mac')
+    assert.equal(sent.deviceId, mac.id)
+    assert.equal(sent.state, 'ready')
+    const job = (await lan.exchange(remote, { device: mac })).result.find(
+      (r) => r.id === sent.id,
+    )
+    const worker = {
+      agent: 'Codex',
+      os: mac.os,
+      sessionId: require('node:crypto').randomUUID(),
+    }
+    const claimedJob = transition(job, 'claim', {
+      ...worker,
+      revision: job.revision,
+    })
+    claimedJob.revision++
+    await lan.exchange(remote, {
+      device: mac,
+      item: { ...claimedJob, time: Date.now() },
+    })
+    const completed = transition(claimedJob, 'finish', {
+      ...worker,
+      revision: claimedJob.revision,
+      result: 'Mac đã kiểm tra lịch sử Git.',
+    })
+    await lan.exchange(remote, {
+      device: mac,
+      item: {
+        ...completed,
+        revision: completed.revision + 1,
+        time: Date.now(),
+      },
+    })
+    const response = (await cli('reports', '--id', sent.id, '--seconds', '12'))
+      .reports[0]
+    assert.equal(response.result, 'Mac đã kiểm tra lịch sử Git.')
+    assert.equal(
+      (
+        await cli(
+          'ack',
+          '--id',
+          sent.id,
+          '--revision',
+          String(response.revision),
+        )
+      ).acknowledged,
+      true,
+    )
+    await wait(600)
+    assert.match(
+      await run('document.querySelector("main").innerText'),
+      /Đã xác nhận/,
+    )
+    win.webContents.invalidate()
+    await wait(450)
+    await screenshot('reports')
+    console.log(
+      'LAN automatic dispatch, receive, shared report and sender confirmation OK',
+    )
     await click('quickAI:' + project.id)
     console.log(
       'Legacy message paired via UI prompt, claimed and answered across LAN',
@@ -305,6 +414,8 @@ module.exports = async (win, app) => {
   )
   await click('new:project')
   await submit('BuildRelay')
+  assert.ok(await run('!!document.querySelector(".reportPage")'))
+  await click('nav:home')
   assert.equal(await run('document.querySelectorAll(".card").length'), 2)
   await click('new:task')
   await submit('Check')
@@ -356,7 +467,7 @@ module.exports = async (win, app) => {
   assert.match(copied, /--cli ping --project/)
   assert.match(
     await run('document.querySelector(".aiSignals").innerText'),
-    /Chờ AI phản hồi/,
+    /Chờ AI kết nối/,
   )
   assert.equal(await switchState('dialog [data-act=toggle]'), 'true')
   await click('writes')
@@ -569,6 +680,8 @@ module.exports = async (win, app) => {
   await wait(1500)
   assert.equal(await switchState('header [role=switch]'), 'true')
   assert.deepEqual(await run('relay.init().then(e=>e.writable)'), config.shared)
+  assert.ok(await run('!!document.querySelector(".reportPage")'))
+  await click('nav:home')
   assert.match(await run('document.body.innerText'), /Check/)
   // Run the real loopback and renderer transitions with an isolated fake identity.
   const updates = require('./updates.cjs')
@@ -655,6 +768,7 @@ module.exports = async (win, app) => {
     await run('document.querySelectorAll(".projects button").length'),
     1,
   )
+  await click('nav:home')
   assert.match(await run('document.body.innerText'), /Check/)
   assert.match(await run('document.body.innerText'), /1\.2\.3/)
   assert.doesNotMatch(
@@ -678,6 +792,7 @@ module.exports = async (win, app) => {
   await click('settings')
   await click('retrySync')
   await wait(1500)
+  await click('nav:home')
   assert.match(await run('document.body.innerText'), /Check/)
   assert.match(
     await run('document.querySelector(".account").innerText'),
@@ -686,6 +801,7 @@ module.exports = async (win, app) => {
   await click('settings')
   await click('local')
   await wait(1400)
+  await click('nav:home')
   assert.match(await run('document.body.innerText'), /Check/)
   assert.equal(await run('window.relay.init().then(env=>env.mode)'), 'local')
   assert.deepEqual(
@@ -704,6 +820,7 @@ module.exports = async (win, app) => {
   )
   await click('new:project')
   await submit('Nori Studio')
+  await click('nav:home')
   await click('new:task')
   await submit('Thiết kế màn hình đăng nhập')
   await click('new:task')
@@ -772,6 +889,7 @@ module.exports = async (win, app) => {
     other.slice(3),
   )
   await click(initial)
+  await click('nav:home')
   assert.doesNotMatch(
     await run('document.querySelector("main").innerText'),
     /Thiết kế màn hình/,

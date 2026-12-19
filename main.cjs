@@ -229,7 +229,10 @@ function publish(payload, access) {
     (row) =>
       (!row.deviceId ||
         !['chat', 'job'].includes(row.type) ||
-        row.deviceId === settings.deviceId) &&
+        row.deviceId === settings.deviceId ||
+        (row.type === 'job' &&
+          row.relayReport &&
+          row.senderId === settings.deviceId)) &&
       ![
         'channel',
         'device',
@@ -247,6 +250,19 @@ function publish(payload, access) {
       connections: keys,
       grants: access.grants,
       deviceId: settings.deviceId,
+      devices: (payload.devices || [])
+        .map(({ id, name, os, time, reports }) => ({
+          id,
+          name,
+          os,
+          time,
+          reports: Array.isArray(reports)
+            ? reports.filter(
+                (v) => typeof v === 'string' && ids.has(v.split('/')[0]),
+              )
+            : [],
+        }))
+        .filter((d) => d.reports.length),
       items,
       roots,
       source: payload.source,

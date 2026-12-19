@@ -62,8 +62,47 @@ function macExecutable({
   return files.find(usable)
 }
 
+// Explorer does not inherit Codex's PATH, and WindowsApps may deny directory
+// enumeration. Query only the signed Store package at initial setup.
+async function windowsPackageCLI() {
+  if (process.platform !== 'win32') return
+  try {
+    const ps = path.join(
+      process.env.SystemRoot,
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe',
+    )
+    const { stdout } = await runFile(
+      ps,
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        "(Get-AppxPackage -Name OpenAI.Codex | Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Select-Object -First 1).InstallLocation",
+      ],
+      { windowsHide: true, timeout: 8000 },
+    )
+    const root = stdout.trim()
+    if (
+      !path.isAbsolute(root) ||
+      !/^OpenAI\.Codex_.*__2p2nqsd0c76g0$/i.test(path.basename(root))
+    )
+      return
+    const file = path.join(root, 'app', 'resources', 'codex.exe')
+    if (canExecute(file)) return file
+  } catch {}
+}
 function executable(options) {
   if (process.platform === 'darwin') return macExecutable(options)
+  // A desktop launch may have a smaller PATH than the first Terminal launch.
+  if (process.platform === 'win32' && options?.approved)
+    return path.isAbsolute(options.approved) &&
+      path.basename(options.approved).toLowerCase() === 'codex.exe' &&
+      canExecute(options.approved)
+      ? options.approved
+      : undefined
   const name = process.platform === 'win32' ? 'codex.exe' : 'codex'
   const dirs = (process.env.PATH || '').split(path.delimiter)
   if (process.platform === 'win32') {
@@ -396,6 +435,7 @@ function receiver({
       if (!folder) return { error: failures.folder }
       let exe = find(),
         selected
+      if (!exe && find === executable) exe = await windowsPackageCLI()
       if (!exe && pickCLI) {
         selected = await pickCLI()
         if (!selected) return {}
@@ -522,4 +562,5 @@ module.exports = {
   failures,
   executable,
   macExecutable,
+  windowsPackageCLI,
 }

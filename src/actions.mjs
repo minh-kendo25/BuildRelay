@@ -23,6 +23,27 @@ const states = { todo: 'Cần làm', doing: 'Đang làm', done: 'Hoàn tất' }
 const entry = { projectId: id, platform, title: text(100), details }
 const side = z.enum(['Android', 'iOS'])
 const agent = z.enum(agents)
+export function receivers(devices, project, sender) {
+  return devices.flatMap((d) => {
+    if (
+      d.id === sender ||
+      d.deleted ||
+      !id.safeParse(d.id).success ||
+      !['win32', 'darwin'].includes(d.os) ||
+      !Array.isArray(d.reports)
+    )
+      return []
+    return ['Android', 'iOS']
+      .filter((p) => d.reports.includes(project + '/' + p))
+      .map((platform) => ({
+        deviceId: d.id,
+        name: d.name,
+        os: d.os,
+        platform,
+        lastSeen: d.time,
+      }))
+  })
+}
 const revision = z.number().int().positive()
 const worker = { projectId: id, jobId: id, revision, agent, sessionId: id }
 
@@ -43,6 +64,23 @@ const chat = {
   platform: side,
 }
 export const actions = {
+  dispatch: {
+    description:
+      'Delegate a read-only analysis to another computer’s automatic Codex receiver in this project. Use this instead of request_job for reports. No changes, code transfer or shell commands. Use the returned id with reports to wait for the result. Saved means queued only.',
+    inputSchema: {
+      projectId: id,
+      title: text(100),
+      details: z.string().trim().max(1200).default(''),
+      platform: side.optional(),
+      os: z.enum(['win32', 'darwin']).optional(),
+      deviceId: id.optional(),
+    },
+  },
+  acknowledge_report: {
+    description:
+      'Confirm receipt on the sending computer only after reading the completed report. Use its exact jobId and revision.',
+    inputSchema: { projectId: id, jobId: id, revision },
+  },
   connect_chat: {
     description:
       'Confirm the device and session from a BuildRelay pairing prompt once. This does not claim a message.',
@@ -161,7 +199,16 @@ export function validate(action, input) {
 
 // Validate again in the desktop app. Never allow callers to supply an item,
 // choose the owner, delete data or change the type/platform of an existing row.
-export function prepare(rows, project, action, input, eventId, os, deviceId) {
+export function prepare(
+  rows,
+  project,
+  action,
+  input,
+  eventId,
+  os,
+  deviceId,
+  devices = [],
+) {
   const data = validate(action, input)
   if (
     data.projectId !== project ||
@@ -172,6 +219,67 @@ export function prepare(rows, project, action, input, eventId, os, deviceId) {
     throw Error('Project mismatch')
   const scoped = (type) =>
     rows.filter((r) => r.project === project && r.type === type && !r.deleted)
+  if (action === 'dispatch') {
+    if (!deviceId) throw Error('Missing sender')
+    const targets = receivers(devices, project, deviceId).filter(
+      (d) =>
+        (!data.os || d.os === data.os) &&
+        (!data.platform || d.platform === data.platform) &&
+        (!data.deviceId || d.deviceId === data.deviceId),
+    )
+    if (targets.length !== 1)
+      throw Error(
+        targets.length
+          ? 'Multiple receivers. Use reports and specify deviceId and platform.'
+          : 'No matching automatic Codex receiver in this project. Check reports.',
+      )
+    const target = targets[0]
+    const existing = scoped('job').find(
+      (j) =>
+        j.relayReport &&
+        j.senderId === deviceId &&
+        j.deviceId === target.deviceId &&
+        j.platform === target.platform &&
+        j.name === data.title &&
+        j.detail === data.details &&
+        ['ready', 'running'].includes(j.state),
+    )
+    if (existing) return { existing }
+    const job = makeJob({
+      project,
+      platform: target.platform,
+      os: target.os,
+      agent: 'Codex',
+      role: 'inspect',
+      name: data.title,
+      detail: data.details,
+    })
+    return {
+      item: {
+        ...transition(job, 'approve'),
+        id: eventId,
+        relayReport: true,
+        deviceId: target.deviceId,
+        senderId: deviceId,
+        senderOs: os,
+      },
+    }
+  }
+  if (action === 'acknowledge_report') {
+    const job = scoped('job').find((j) => j.id === data.jobId)
+    if (
+      !deviceId ||
+      !job?.relayReport ||
+      job.senderId !== deviceId ||
+      job.deviceId === deviceId ||
+      job.state !== 'done' ||
+      !job.steps?.[0]?.result
+    )
+      throw Error('Only the sender can acknowledge a completed report')
+    if (job.revision !== data.revision) throw Error('409')
+    if (job.acknowledgedAt) return { existing: job }
+    return { item: { ...job, acknowledgedAt: Date.now() } }
+  }
   if (action === 'connect_chat') {
     if (deviceId !== data.deviceId) throw Error('Wrong destination device')
     const matches = rows.filter(
@@ -215,6 +323,8 @@ export function prepare(rows, project, action, input, eventId, os, deviceId) {
     }
   if (action === 'claim_job' || action === 'finish_job') {
     const job = scoped('job').find((j) => j.id === data.jobId)
+    if (job?.relayReport || (job?.deviceId && job.deviceId !== deviceId))
+      throw Error('Reserved for the destination receiver')
     const op =
       action === 'claim_job'
         ? 'claim'
@@ -257,6 +367,7 @@ export function prepare(rows, project, action, input, eventId, os, deviceId) {
     })
     const existing = scoped('job').find(
       (j) =>
+        !j.relayReport &&
         !['done', 'cancelled'].includes(j.state) &&
         j.os === job.os &&
         j.platform === job.platform &&

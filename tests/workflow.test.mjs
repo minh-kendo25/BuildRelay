@@ -14,6 +14,93 @@ import { analysisFeatures } from '../src/workflow.mjs'
 import { visible, card } from '../mobile/view.mjs'
 const project = randomUUID(),
   other = randomUUID()
+test('dispatch routes an inspect-only job and only its sender can confirm the completed report', async () => {
+  const { eligible, receiverKey } = await import('../src/auto.mjs')
+  const sender = randomUUID(),
+    mac = randomUUID(),
+    route = {
+      id: mac,
+      os: 'darwin',
+      name: 'Mac',
+      reports: [project + '/Android', other + '/iOS'],
+    }
+  const rows = [{ type: 'project', id: project }]
+  const send = (fields = {}, targets = [route]) =>
+    prepare(
+      rows,
+      project,
+      'dispatch',
+      { projectId: project, title: 'Report', ...fields },
+      randomUUID(),
+      'win32',
+      sender,
+      targets,
+    )
+  for (const opts of [
+    { platform: 'iOS' },
+    { os: 'win32' },
+    { deviceId: sender },
+    { role: 'work' },
+    { agent: 'Codex' },
+    { projectId: other },
+  ])
+    assert.throws(() => send(opts))
+  assert.throws(() => send({}, [{ ...route, id: sender }]))
+  const two = [route, { ...route, id: randomUUID() }]
+  assert.throws(() => send({}, two), /Multiple receivers/)
+  assert.throws(
+    () =>
+      send({}, [
+        { ...route, reports: [project + '/Android', project + '/iOS'] },
+      ]),
+    /Multiple receivers/,
+  )
+  const job = { ...send({ deviceId: mac }, two).item, revision: 1 }
+  rows.push(job)
+  assert.equal(job.deviceId, mac)
+  assert.equal(job.state, 'ready')
+  assert.deepEqual(job.steps, [{ agent: 'Codex', role: 'inspect' }])
+  assert.equal(send().existing, job)
+  assert.equal(inbox(rows, project, 'darwin', 'Codex').length, 0)
+  const env = {
+    autoReports: { [receiverKey('s', job)]: { since: job.approvedAt } },
+    device: route,
+    shared: [project],
+    writable: [project],
+  }
+  assert.equal(eligible({ env, scope: 's', rows }, job), true)
+  assert.equal(eligible({ env, scope: 'other', rows }, job), false)
+  const ack = (id, revision = 3) =>
+    prepare(
+      rows,
+      project,
+      'acknowledge_report',
+      { projectId: project, jobId: job.id, revision },
+      randomUUID(),
+      'win32',
+      id,
+    )
+  assert.throws(() => ack(sender, 1))
+  const worker = { agent: 'Codex', os: 'darwin', sessionId: randomUUID() }
+  const running = {
+    ...transition(job, 'claim', { ...worker, revision: 1 }),
+    revision: 2,
+  }
+  rows[1] = {
+    ...transition(running, 'finish', {
+      ...worker,
+      result: 'verified',
+      revision: 2,
+    }),
+    revision: 3,
+  }
+  assert.throws(() => ack(mac))
+  assert.throws(() => ack(sender, 1))
+  rows[1] = ack(sender).item
+  assert.ok(rows[1].acknowledgedAt)
+  assert.equal(rows[1].steps[0].result, 'verified')
+  assert.equal(ack(sender).existing, rows[1])
+})
 test('feature analysis is opt-in, uses only the audited side and filters unrelated or invalid output', () => {
   const checked = { ...newJob(), audit: true, featureId: randomUUID() }
   checked.steps[0].role = 'inspect'

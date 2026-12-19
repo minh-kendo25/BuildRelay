@@ -1,0 +1,139 @@
+.reportPage {
+  max-width: 1000px;
+  margin: auto;
+}
+.reportRoute {
+  display: grid;
+  grid-template-columns: 1fr 13% 1fr;
+  align-items: center;
+  gap: 24px;
+  padding: 26px 30px;
+  background: linear-gradient(110deg, #1d2336, #171b25 52%, #172628);
+}
+.reportEndpoint {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  overflow-wrap: anywhere;
+}
+.reportEndpoint > svg,
+.reportBlank > svg {
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: 13px;
+  color: #a9baff;
+  background: #2d3858;
+}
+.reportEndpoint:last-child > svg {
+  background: #1d3937;
+  color: #64e0bc;
+}
+.reportPage small {
+  display: block;
+  color: #afb7c8;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.reportPage h2 {
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 3px;
+}
+.reportLink {
+  display: flex;
+  align-items: center;
+  color: #96aaff;
+}
+.reportLink:before,
+.reportLink:after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed #59657f;
+}
+.reportSetup {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 12px 0 34px;
+}
+.reportSetup button {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.reportSetup .on {
+  color: #69dfbc;
+  background: #19322f;
+}
+.reportHeading {
+  margin-bottom: 16px;
+}
+.reportHeading h1 {
+  font-size: 19px;
+}
+.reportItem,
+.reportBlank {
+  padding: 22px 26px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.reportItem + .reportItem {
+  border-top: 1px solid var(--line);
+}
+.reportMeta {
+  color: #9ea8bb;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+.reportMeta svg,
+.reportItem b svg {
+  width: 15px;
+  height: 15px;
+}
+.reportItem h2 {
+  flex: 1;
+}
+.reportItem b {
+  font-size: 12px;
+  font-weight: 550;
+  color: #acbcff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reportItem b[data-state='done'] {
+  color: #6adbc2;
+}
+.reportItem b[data-state='failed'] {
+  color: #ff989f;
+}
+.reportItem p,
+.reportBlank p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #c5cbda;
+  white-space: pre-wrap;
+  margin: 10px 0 0;
+}
+.reportBlank {
+  text-align: center;
+  padding: 56px 24px;
+}
+.reportBlank h2 {
+  margin-top: 15px;
+  font-size: 18px;
+}
+.reportBlank small {
+  margin-top: 6px;
+}
+@media (max-width: 1200px) {
+  #projectTabs {
+    gap: 14px;
+  }
+  #projectTabs button svg {
+    display: none;
+  }
+  .reportRoute {
+    gap: 12px;
+    padding: 24px 20px;
+  }
+}

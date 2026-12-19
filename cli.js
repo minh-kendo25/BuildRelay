@@ -5,10 +5,13 @@ import {
   report,
   waitForJobs,
   waitChat,
+  readReports,
 } from './src/relay-client.mjs'
 import { scoped, status, write } from './src/relay-client.mjs'
 
 const commands = {
+  dispatch: 'dispatch',
+  ack: 'acknowledge_report',
   'chat-claim': 'claim_chat',
   reply: 'reply_chat',
   handoff: 'request_job',
@@ -24,6 +27,10 @@ const commands = {
 const help = [
   'BuildRelay --cli <command> --project <UUID> [options]',
   'projects     Show the selected shared project (can infer from cwd)',
+  'dispatch     --title TEXT [--details TEXT] [--os win32|darwin] [--platform Android|iOS] [--device UUID]   Remote read-only Codex analysis',
+  'reports      [--id JOB_UUID [--seconds 0..45]]   List targets and shared reports or wait for a result',
+  'ack          --id JOB_UUID --revision N   Sender confirms receipt after reading the report',
+  'dispatch, reports and ack infer the project only inside a unique shared project folder.',
   'ping         [--agent NAME] Confirm a live round trip to BuildRelay',
   'status       [--platform Android|iOS] [--limit 1..50] [--agent NAME]',
   'handoff      --platform Android|iOS --os win32|darwin --agent NAME --title TEXT [--details TEXT] [--role work|inspect] [--reviewer NAME --tester NAME]',
@@ -46,6 +53,7 @@ export async function run(snapshot, argv) {
   const [cmd, ...args] = argv
   if (!cmd || cmd === '--help' || cmd === 'help') return help
   const flags = [
+    'device',
     'project',
     'platform',
     'limit',
@@ -73,13 +81,29 @@ export async function run(snapshot, argv) {
     'output',
     'usd',
   ]
-  const {
+  let {
     values: { project, ...rest },
   } = parseArgs({
     args,
     options: Object.fromEntries(flags.map((k) => [k, { type: 'string' }])),
   })
+  if (!project && ['dispatch', 'reports', 'ack'].includes(cmd))
+    project = scoped(snapshot, undefined, true).id
   if (!project && cmd !== 'projects') throw Error('Provide --project UUID')
+  if (cmd === 'reports') {
+    if (Object.keys(rest).some((k) => !['id', 'seconds'].includes(k)))
+      throw Error(help)
+    const result = await readReports(snapshot, project, {
+      projectId: project,
+      jobId: rest.id,
+      seconds: Number(rest.seconds ?? 0),
+    })
+    report(snapshot, scoped(snapshot, project), {
+      transport: 'CLI',
+      agent: 'Terminal',
+    })
+    return result
+  }
   if (cmd === 'ping' || cmd === 'status') {
     if (rest.agent !== undefined && !agents.includes(rest.agent))
       throw Error(help)
@@ -148,6 +172,7 @@ export async function run(snapshot, argv) {
       const field =
         {
           number: 'buildNumber',
+          device: 'deviceId',
           session: 'sessionId',
           id: ['chat-claim', 'reply'].includes(cmd)
             ? 'messageId'

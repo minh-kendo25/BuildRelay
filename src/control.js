@@ -359,7 +359,7 @@ export function control({
     shown = j
     const step = current(j),
       pending = j.state === 'pending'
-    const local = j.os === os && db.addressed(j)
+    const local = !j.relayReport && j.os === os && db.addressed(j)
     const action = (key, ico, title, cls = 'outline') =>
       btn('hub:' + key + ':' + j.id, ico, title, cls)
     const controls = pending
@@ -486,6 +486,7 @@ export function control({
       throw Error('409')
     if (
       cmd === 'answer' &&
+      !row.relayReport &&
       db.addressed(row) &&
       row.os === os &&
       row.state === 'ready'

@@ -29,7 +29,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { validate } from './actions.mjs'
+import { validate, receivers } from './actions.mjs'
 import { inbox } from './workflow.mjs'
 
 export async function waitForJobs(
@@ -51,12 +51,61 @@ export async function waitForJobs(
   }
 }
 
-export function scoped(snapshot, pinned) {
+export async function readReports(
+  snapshot,
+  pinned,
+  { projectId, jobId, seconds = 0 },
+) {
+  if (
+    !Number.isInteger(seconds) ||
+    seconds < 0 ||
+    seconds > 45 ||
+    (seconds && !jobId)
+  )
+    throw Error('Wait 0..45 seconds for a specific report')
+  const end = Date.now() + seconds * 1000
+  for (;;) {
+    const { id, items, deviceId, syncedAt, targets } = scoped(snapshot, pinned)
+    if (id !== projectId) throw Error('Project mismatch')
+    const reports = items
+      .filter(
+        (r) =>
+          r.type === 'job' &&
+          r.relayReport &&
+          !r.deleted &&
+          (r.senderId === deviceId || r.deviceId === deviceId) &&
+          (!jobId || r.id === jobId),
+      )
+      .slice(0, 50)
+      .map((r) => ({
+        id: r.id,
+        revision: r.revision,
+        title: r.name,
+        platform: r.platform,
+        deviceId: r.deviceId,
+        sentByMe: r.senderId === deviceId,
+        state: r.state,
+        result: r.steps?.[0]?.result,
+        acknowledgedAt: r.acknowledgedAt,
+        time: r.time,
+      }))
+    if (
+      !jobId ||
+      Date.now() >= end ||
+      (reports.length && !['ready', 'running'].includes(reports[0].state))
+    )
+      return { projectId, syncedAt, targets, reports }
+    await sleep(Math.min(750, end - Date.now()))
+  }
+}
+
+export function scoped(snapshot, pinned, requireRoot = false) {
   if (!snapshot || !fs.existsSync(snapshot))
     throw Error('Open BuildRelay and enable sharing for this project.')
   const {
     items,
     roots = [],
+    devices = [],
     deviceId,
     source,
     syncedAt,
@@ -76,7 +125,7 @@ export function scoped(snapshot, pinned) {
     ? projects.find((p) => p.id === pinned)
     : matched.size === 1
       ? projects.find((p) => matched.has(p.id))
-      : projects.length === 1 && !roots.length
+      : !requireRoot && projects.length === 1 && !roots.length
         ? projects[0]
         : undefined
   if (!project)
@@ -91,6 +140,7 @@ export function scoped(snapshot, pinned) {
     grant: grants[id],
     deviceId,
     connectionKey: connections[id],
+    targets: receivers(devices, id, deviceId),
     items: items.filter((i) => i.id === id || i.project === id),
   }
 }

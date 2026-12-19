@@ -55,6 +55,7 @@ export function snapshot() {
     source: env.mode,
     scope,
     syncedAt: new Date().toISOString(),
+    devices,
     items: rows,
   }
 }
@@ -159,7 +160,17 @@ async function poll() {
       devices = packet.devices.map((d) => ({ ...d, time: Date.now() - d.age }))
       if (packet.result || status !== 'Đã đồng bộ')
         update(packet.result || items)
-      else document.dispatchEvent(new Event('devices'))
+      else {
+        const routes = JSON.stringify(
+          devices.map(({ id, name, reports }) => [id, name, reports]),
+        )
+        if (routes !== lastRoutes) {
+          lastRoutes = routes
+          share()
+          document.dispatchEvent(new Event('routes'))
+        }
+        document.dispatchEvent(new Event('devices'))
+      }
       return
     }
     const data = await relay.fetchHost(null, etag)
@@ -179,7 +190,8 @@ async function poll() {
     )
   }
 }
-let transferring = false
+let transferring = false,
+  lastRoutes
 let unsubscribe
 export let quotaPaused = false
 let pendingProjects = new Set()
@@ -285,6 +297,11 @@ function executeCommand(event) {
   const request = writes.then(async () => {
     if (quotaPaused) throw Error(quotaMessage)
     if (
+      ['dispatch', 'acknowledge_report'].includes(event.action) &&
+      (waiting || status !== 'Đã đồng bộ')
+    )
+      throw Error('Waiting for sync')
+    if (
       !env.shared.includes(event.project) ||
       !env.writable.includes(event.project) ||
       Date.now() - event.reported >= 20000 ||
@@ -310,6 +327,7 @@ function executeCommand(event) {
       event.eventId,
       env.mac ? 'darwin' : 'win32',
       env.device?.id,
+      devices,
     )
     const saved = existing || (await commit(item))
     // Firestore acknowledges the transaction before the listener necessarily
@@ -336,6 +354,14 @@ function executeCommand(event) {
       id: saved.id,
       type: saved.type,
       revision: saved.revision,
+      ...(saved.relayReport
+        ? {
+            state: saved.state,
+            deviceId: saved.deviceId,
+            platform: saved.platform,
+            acknowledged: !!saved.acknowledgedAt,
+          }
+        : {}),
     }
   })
   writes = request.catch(() => {})

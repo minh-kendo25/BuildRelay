@@ -139,6 +139,7 @@ export function inbox(rows, project, os, agent, platform) {
     .filter(
       (j) =>
         j.type === 'job' &&
+        !j.relayReport &&
         j.project === project &&
         !j.deleted &&
         j.os === os &&

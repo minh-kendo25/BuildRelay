@@ -1,4 +1,5 @@
 import { devicePage } from './devices'
+import { reportPage } from './reports'
 import { studioPage } from './studio'
 import { control } from './control'
 import { clients, connection, promptFor, cliFor } from './prompts'
@@ -115,6 +116,7 @@ const icon = (name) => `<i data-lucide="${name}"></i>`
 const btn = (action, ico, text = '', cls = '', title = '') =>
   `<button type="button" data-act="${esc(action)}" class="${cls}" title="${esc(title || text)}">${ico ? icon(ico) : ''}${esc(text)}</button>`
 const nav = {
+  reports: ['Radio', 'Hộp báo cáo'],
   hub: ['Radio', 'Điều phối AI'],
   studio: ['Command', 'Trạm AI'],
   devices: ['Monitor', 'Thiết bị'],
@@ -132,7 +134,7 @@ const names = {
 const platforms = ['Android', 'iOS']
 const states = ['Cần làm', 'Đang làm', 'Hoàn tất']
 const builds = ['Thành công', 'Đang build', 'Thất bại']
-let page = env.mode === 'lan' ? 'devices' : 'home',
+let page = 'reports',
   filter = 'Tất cả',
   project,
   list = [],
@@ -232,7 +234,7 @@ function welcome() {
   return `<section class="welcome">
   <div class="introart"><img src="../dist/icon.png" width="68" alt="">${wave()}</div>
   <h1>${local ? 'Chào bạn đến với BuildRelay' : 'Tạo dự án đầu tiên'}</h1>
-  <p>${local ? 'Đăng nhập để đồng bộ dự án giữa Windows và Mac.' : 'Chọn thư mục Android và iOS riêng trên từng máy.'}</p>
+  <p>${local ? 'Kết nối hai máy để AI giao việc và trả báo cáo.' : 'Mỗi dự án có một hộp báo cáo chung cho các máy.'}</p>
   <div class="stack">${local ? btn('login', 'Cloud', 'Đăng nhập bằng Google', 'primary') : ''}
    ${btn('new:project', 'Plus', local ? 'Tạo dự án trên máy' : 'Tạo dự án', local ? 'outline' : 'primary')}
    ${local ? btn('host', 'Server', 'Kết nối máy chủ riêng') : btn('settings', 'Settings2', 'Cài đặt tài khoản')}
@@ -254,11 +256,20 @@ function projectBadge(p) {
 }
 function navigation(all) {
   const scoped = page !== 'devices' && project
-  const jobs = new Map(),
+  const unread = new Map(),
+    jobs = new Map(),
     letters = new Map()
   const count = (map, id) => map.set(id, (map.get(id) || 0) + 1)
   for (const r of all)
     if (r.type === 'job' && r.state === 'pending') count(jobs, r.project)
+    else if (
+      r.type === 'job' &&
+      r.relayReport &&
+      r.senderId === env.device.id &&
+      r.state === 'done' &&
+      !r.acknowledgedAt
+    )
+      count(unread, r.project)
   for (const r of studio.mail()) count(letters, r.project)
   const counter = (n, label) =>
     n
@@ -271,8 +282,9 @@ function navigation(all) {
     .map((p) => {
       const active = scoped && p.id === project.id
       const waiting = jobs.get(p.id) || 0,
-        mail = letters.get(p.id) || 0
-      return `<button data-act="go:${esc(p.id)}" title="${esc(p.name)}"${active ? ' class="current" aria-current="true"' : ''}>${projectBadge(p)}<span>${esc(p.name)}</span>${counter(waiting + mail, waiting + ' việc chờ duyệt · ' + mail + ' tin nhắn')}</button>`
+        mail = letters.get(p.id) || 0,
+        reports = unread.get(p.id) || 0
+      return `<button data-act="go:${esc(p.id)}" title="${esc(p.name)}"${active ? ' class="current" aria-current="true"' : ''}>${projectBadge(p)}<span>${esc(p.name)}</span>${counter(reports + waiting + mail, reports + ' báo cáo · ' + waiting + ' việc chờ duyệt · ' + mail + ' tin nhắn')}</button>`
     })
     .join('')
   sidebar.innerHTML = `<div class="brand"><img src="../dist/icon.png" alt="">BuildRelay</div>
@@ -296,18 +308,20 @@ function navigation(all) {
   ${env.mac ? '' : btn('min', 'Minus') + btn('max', 'Square') + btn('close', 'X')}`
   const tabs = $('#projectTabs')
   tabs.innerHTML = scoped
-    ? ['home', 'task', 'build', 'note', 'hub', 'studio']
-        .map((k) => {
-          const [ico, label] = nav[k]
-          const badge =
-            k === 'hub'
-              ? counter(jobs.get(project.id), 'Việc chờ duyệt')
-              : k === 'studio'
-                ? counter(letters.get(project.id), 'Hộp thư')
-                : ''
-          return `<button data-act="nav:${k}"${page === k ? ' aria-current="page"' : ''}>${icon(ico)}${label}${badge}</button>`
-        })
-        .join('')
+    ? page === 'reports'
+      ? `<button data-act="nav:reports" aria-current="page">${icon('Radio')}Hộp báo cáo${counter(unread.get(project.id), 'Chờ xác nhận')}</button>${btn('nav:home', 'LayoutGrid', 'Công cụ dự án', 'end')}`
+      : ['reports', 'home', 'task', 'build', 'note', 'hub', 'studio']
+          .map((k) => {
+            const [ico, label] = nav[k]
+            const badge =
+              k === 'hub'
+                ? counter(jobs.get(project.id), 'Việc chờ duyệt')
+                : k === 'studio'
+                  ? counter(letters.get(project.id), 'Hộp thư')
+                  : ''
+            return `<button data-act="nav:${k}"${page === k ? ' aria-current="page"' : ''}>${icon(ico)}${label}${badge}</button>`
+          })
+          .join('')
     : ''
 }
 function draw() {
@@ -330,6 +344,8 @@ function draw() {
   const main = $('main')
   if (page === 'devices') main.innerHTML = devices.render()
   else if (!project) main.innerHTML = welcome()
+  else if (page === 'reports')
+    main.innerHTML = reportPage({ db, project, icon, esc, time, btn })
   else if (page === 'hub') main.innerHTML = hub.render(project)
   else if (page === 'studio') studio.render(project, restore)
   else if (page === 'home')
@@ -424,7 +440,7 @@ function editor(type, item = {}, platform) {
       const id = item.id || crypto.randomUUID()
       if (type === 'project') {
         choose(id)
-        page = 'home'
+        page = 'reports'
         filter = 'Tất cả'
       }
       await db.save({
@@ -495,7 +511,7 @@ function projectSignals(id) {
     label,
     detail:
       detail ||
-      '<div class="signalRow" data-state="waiting"><strong>Chờ AI phản hồi</strong><small>Dán prompt vào trợ lý trên máy này</small></div>',
+      '<div class="signalRow" data-state="waiting"><strong>Chờ AI kết nối</strong><small>CLI hoặc MCP</small></div>',
   }
 }
 function updatePresence(next) {
@@ -569,7 +585,7 @@ function mcp() {
     ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
     ${enabled ? '<details><summary>Cách kiểm tra kết nối</summary><p>Mở lại MCP sau khi cập nhật. BuildRelay kiểm tra phản hồi mỗi 15 giây và báo mất tín hiệu sau 45 giây. CLI chỉ ghi nhận lần gọi thành công. Giờ hiển thị theo máy này. Tên do trợ lý cung cấp. Để xem việc đang làm, mở Phiên AI.</p></details>' : ''}
     ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
-    <details><summary>Chi phí và quyền truy cập</summary><p>Tự nhận Codex dùng hạn mức ChatGPT. Tắt tự nạp và chi tiêu vượt hạn mức trước khi bật trong Trạm AI. Chế độ này chỉ lập báo cáo, không sửa mã.</p><p>AI dùng MCP hoặc CLI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. Bạn duyệt yêu cầu trước khi AI nhận việc.</p></details>`,
+    <details><summary>Chi phí và quyền truy cập</summary><p>Tự nhận Codex dùng hạn mức ChatGPT. Tắt tự nạp và chi tiêu vượt hạn mức trước khi bật tự nhận. Chế độ này chỉ lập báo cáo, không sửa mã.</p><p>AI dùng MCP hoặc CLI có thể ghi build, công việc, ghi chú, bộ nhớ và kết quả đối chiếu. AI tự giao báo cáo chỉ đọc. Việc sửa mã cần duyệt riêng.</p></details>`,
   )
 }
 async function changeAI(id, writing = false) {
@@ -836,7 +852,7 @@ async function act(action) {
   if (cmd === 'cancel') return dialog.close()
   if (cmd === 'go' || cmd === 'nav') {
     if (cmd === 'go') choose(id)
-    page = cmd === 'go' ? 'home' : id
+    page = cmd === 'go' ? 'reports' : id
     if (page === 'devices') devices.enter()
     filter = 'Tất cả'
     dialog.close()
@@ -844,6 +860,27 @@ async function act(action) {
     $('main').scrollTop = 0
   }
   if (cmd === 'search') search()
+  if (cmd === 'receiver' && project && platforms.includes(id)) {
+    const p = project,
+      route = key(id)
+    const enabled = !!env.autoReports?.[route]
+    if (!enabled) {
+      if (!env.writable.includes(p.id)) return act('mcp')
+      if (!env.folders[route]) {
+        const folder = await relay.folder(route)
+        if (!folder) return
+        env.folders[route] = folder
+        await db.share()
+      }
+    }
+    const result = await relay.toggleReports(route, !enabled, p.name)
+    if (result.error) return msg(result.error)
+    if (!result.active) return
+    env.autoReports = result.active
+    draw()
+    await db.announce(false, true)
+    return
+  }
   if (cmd === 'new' && !project) return editor('project')
   if (cmd === 'new') editor(id)
   if (cmd === 'edit' && item) {
@@ -1035,6 +1072,9 @@ await db.start(() => {
 })
 env.autoReports = await relay.reportSettings()
 draw()
+document.addEventListener('routes', () => {
+  if (page === 'reports' && !dialog.open && project) draw()
+})
 setInterval(studio.tick, 1100)
 setInterval(() => {
   if (env.mcp)

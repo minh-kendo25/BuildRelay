@@ -47,6 +47,9 @@ module.exports = async function exercise({ config, click, run, screenshot }) {
   try {
     const tools = (await client.listTools()).tools.map((t) => t.name)
     for (const tool of [
+      'dispatch',
+      'reports',
+      'acknowledge_report',
       'wait_for_chat',
       'claim_chat',
       'reply_chat',
