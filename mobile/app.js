@@ -1,3 +1,12 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
+i18n.setLanguage(navigator.language?.startsWith('vi') ? 'vi' : 'en')
+for (const node of document.querySelectorAll('title, h1, p, button')) {
+  if (!node.childElementCount) node.textContent = tr(node.textContent)
+}
+for (const node of document.querySelectorAll('[aria-label]')) {
+  node.setAttribute('aria-label', tr(node.getAttribute('aria-label')))
+}
 import { enablePhone } from './phone'
 import { doc, runTransaction } from 'firebase/firestore'
 import config from '../firebase-config.json'
@@ -49,7 +58,7 @@ function draw() {
   const projects = rows.filter((p) => p.type === 'project')
   if (!projects.some((p) => p.id === filter)) filter = ''
   $('#filter').replaceChildren(
-    new Option('Tất cả dự án', ''),
+    new Option(tr('Tất cả dự án'), ''),
     ...projects.map((p) => new Option(p.name, p.id)),
   )
   $('#filter').value = filter
@@ -58,7 +67,7 @@ function draw() {
     button.classList.toggle('on', button.dataset.tab === tab)
     if (button.dataset.tab === 'job')
       button.textContent =
-        'Giao việc · ' +
+        tr('Giao việc · ') +
         list.filter((r) => r.type === 'job' && r.state === 'pending').length
   }
   const feed = list
@@ -68,7 +77,7 @@ function draw() {
     )
   $('#feed').innerHTML =
     feed.map((r) => card(r, rows)).join('') ||
-    '<p>Chưa có dữ liệu trong mục này.</p>'
+    tr('<p>Chưa có dữ liệu trong mục này.</p>')
   for (const button of document.querySelectorAll('[data-op]'))
     button.disabled = !online
 }
@@ -87,15 +96,15 @@ $('#login').onclick = async () => {
   try {
     await signInWithRedirect(auth, new GoogleAuthProvider())
   } catch {
-    error('Không kết nối được Google. Hãy mở bằng Safari hoặc Chrome.')
+    error(tr('Không kết nối được Google. Hãy mở bằng Safari hoặc Chrome.'))
     $('#login').disabled = false
   }
 }
 const stopPush = enablePhone(db, () => ({ owner, rows, online }), notice)
 $('#logout').onclick = async () => {
   if (localStorage.pushId)
-    await stopPush().catch(() => notice('Kiểm tra lại quyền thông báo.'))
-  await signOut(auth).catch(() => error('Không đăng xuất được.'))
+    await stopPush().catch(() => notice(tr('Kiểm tra lại quyền thông báo.')))
+  await signOut(auth).catch(() => error(tr('Không đăng xuất được.')))
 }
 $('#feed').onclick = async (e) => {
   const op = e.target.dataset.op
@@ -106,7 +115,7 @@ $('#feed').onclick = async (e) => {
     if (
       !row ||
       !confirm(
-        (op === 'startRun' ? 'Chạy ' : 'Dừng ') +
+        (op === 'startRun' ? tr('Chạy ') : tr('Dừng ')) +
           row.kind +
           ' · ' +
           row.platform +
@@ -144,9 +153,9 @@ $('#feed').onclick = async (e) => {
         }
         tx.set(ref, { revision: next.revision, payload: JSON.stringify(next) })
       })
-      notice('Đã gửi yêu cầu')
+      notice(tr('Đã gửi yêu cầu'))
     } catch {
-      notice('Không lưu được. Kiểm tra lại trạng thái.')
+      notice(tr('Không lưu được. Kiểm tra lại trạng thái.'))
     }
     return
   }
@@ -157,7 +166,7 @@ $('#feed').onclick = async (e) => {
     !job ||
     job.revision !== Number(rev) ||
     !confirm(
-      (op === 'approve' ? 'Duyệt' : 'Từ chối hoặc thu hồi') +
+      (op === 'approve' ? tr('Duyệt') : tr('Từ chối hoặc thu hồi')) +
         ' “' +
         job.name +
         '”?',
@@ -174,10 +183,10 @@ $('#feed').onclick = async (e) => {
       op,
       () => owner === uid && auth.currentUser?.uid === uid,
     )
-    if (owner === uid) notice(op === 'approve' ? 'Đã duyệt' : 'Đã hủy')
+    if (owner === uid) notice(op === 'approve' ? tr('Đã duyệt') : tr('Đã hủy'))
   } catch {
     if (owner === uid)
-      notice('Không thể lưu. Kiểm tra kết nối và trạng thái mới.')
+      notice(tr('Không thể lưu. Kiểm tra kết nối và trạng thái mới.'))
   } finally {
     draw()
   }
@@ -197,7 +206,7 @@ function connect(user) {
   draw()
   if (!user) return
   let first = true
-  error('Đang đồng bộ…')
+  error(tr('Đang đồng bộ…'))
   disconnect = onSnapshot(
     collection(db, 'users', user.uid, 'items'),
     { includeMetadataChanges: true },
@@ -205,7 +214,7 @@ function connect(user) {
       if (owner !== user.uid) return
       online = !snap.metadata.fromCache && !snap.metadata.hasPendingWrites
       if (!online) {
-        error('Đang chờ đồng bộ…')
+        error(tr('Đang chờ đồng bộ…'))
         draw()
         return
       }
@@ -222,8 +231,8 @@ function connect(user) {
           notice(
             update.type === 'build'
               ? 'Build ' + update.platform + ' · ' + update.state
-              : 'Giao việc · ' +
-                  (update.state === 'pending' ? 'Chờ duyệt' : 'Có cập nhật'),
+              : tr('Giao việc · ') +
+                  (update.state === 'pending' ? tr('Chờ duyệt') : tr('Có cập nhật')),
             true,
           )
       }
@@ -236,13 +245,13 @@ function connect(user) {
         rows = []
         online = false
         draw()
-        error('Không tải được dự án. Đăng nhập lại để kiểm tra.')
+        error(tr('Không tải được dự án. Đăng nhập lại để kiểm tra.'))
       }
     },
   )
 }
 getRedirectResult(auth)
-  .catch(() => error('Google chưa đăng nhập được. Vui lòng thử lại.'))
+  .catch(() => error(tr('Google chưa đăng nhập được. Vui lòng thử lại.')))
   .finally(() => onAuthStateChanged(auth, connect))
 setInterval(() => {
   if (owner && tab === 'session') draw()

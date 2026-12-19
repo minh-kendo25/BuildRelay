@@ -1,3 +1,5 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
 import * as db from './store'
 const { env } = db
 export function chatInbox(msg) {
@@ -44,7 +46,7 @@ export function chatInbox(msg) {
       retryAt = Date.now() + 800
     } catch {
       retryAt = Date.now() + 30000
-      msg('Chưa xác nhận được tin đến. Kiểm tra đồng bộ.')
+      msg(tr('Chưa xác nhận được tin đến. Kiểm tra đồng bộ.'))
     } finally {
       saving = false
     }
@@ -56,11 +58,11 @@ export function chatInbox(msg) {
     const next = letters.find((r) => !known?.has(r.id))
     if (next)
       msg(
-        (next.answer ? 'Có trả lời từ ' : 'Có tin đến cho ') +
+        (next.answer ? tr('Có trả lời từ ') : tr('Có tin đến cho ')) +
           next.agent +
           ' · ' +
           (db.rows.find((p) => p.id === next.project)?.name || '') +
-          ' · Giám sát AI',
+          tr(' · Giám sát AI'),
       )
     known = new Set(letters.map((r) => r.id))
   }

@@ -1,3 +1,4 @@
+const { tr } = require('./locale.cjs')
 const http = require('node:http')
 const { randomBytes } = require('node:crypto')
 let pending
@@ -32,14 +33,14 @@ function login(shell, config, id) {
       res.setHeader('Referrer-Policy', 'no-referrer')
       if (req.method === 'GET') {
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        res.end(`<!doctype html><title>BuildRelay</title><body style="background:#101217;color:white;font:18px system-ui;text-align:center;padding:15%"><h2>BuildRelay</h2><p>Đang chờ ứng dụng xác nhận…</p><script>
+        res.end(`<!doctype html><title>BuildRelay</title><body style="background:#101217;color:white;font:18px system-ui;text-align:center;padding:15%"><h2>BuildRelay</h2><p>${tr("Đang chờ ứng dụng xác nhận…")}</p><script>
         const token=location.hash.slice(1)
         history.replaceState(null,'',location.pathname)
         const statusLine=document.querySelector('p')
-        const failed=()=>{statusLine.textContent='Chưa xác nhận được phiên. Hãy thử lại trong BuildRelay.'}
+        const failed=()=>{statusLine.textContent=${JSON.stringify(tr('Chưa xác nhận được phiên. Hãy thử lại trong BuildRelay.'))}}
         if(!token)failed()
         else fetch(location.pathname,{method:'POST',body:token}).then(response=>{
-          if(response.ok)statusLine.textContent='Đã đăng nhập vào BuildRelay. Bạn có thể đóng tab này.'
+if(response.ok)statusLine.textContent=${JSON.stringify(tr('Đã đăng nhập vào BuildRelay. Bạn có thể đóng tab này.'))}
           else failed()
         }).catch(failed)</script>`)
         return

@@ -1,3 +1,5 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
 import { recordDelivery, transition } from './workflow.mjs'
 export function receiverKey(scope, row) {
   return JSON.stringify([scope, row.project, row.platform])
@@ -90,7 +92,7 @@ export function scheduler(db, api, notify) {
     deferred.set(task.id,entry)
     try {
       globalThis.localStorage?.setItem(storageKey(task.scope) + task.id, JSON.stringify(entry))
-    } catch { notify('Không lưu được bản dự phòng. Giữ ứng dụng mở để đồng bộ.') }
+    } catch { notify(tr('Không lưu được bản dự phòng. Giữ ứng dụng mở để đồng bộ.')) }
   }
   function forget(entry) {
     deferred.delete(entry.id)
@@ -108,7 +110,7 @@ export function scheduler(db, api, notify) {
         if (entry.scope === db.scope && key === prefix + entry.id && !deferred.has(entry.id))
           deferred.set(entry.id,entry)
       }
-    } catch { notify('Không đọc được báo cáo chờ đồng bộ.') }
+    } catch { notify(tr('Không đọc được báo cáo chờ đồng bộ.')) }
   }
   const lookup = (id) => db.rows.find((r) => r.id === id)
   const matches = (r, task) =>
@@ -157,7 +159,7 @@ export function scheduler(db, api, notify) {
       })
       .catch(() => {
         task.syncFailed = true
-        notify('Không lưu được tiến độ. Đã yêu cầu dừng để xác minh phiên.')
+        notify(tr('Không lưu được tiến độ. Đã yêu cầu dừng để xác minh phiên.'))
         return api.stopReport(id).catch(() => {})
       })
   })
@@ -191,19 +193,19 @@ export function scheduler(db, api, notify) {
     let result = task.result
     if (!result) {
       // A restart after a claim must not trigger a second execution.
-      remember(task,{ok:false,answer:'Phiên trước bị gián đoạn. Kiểm tra kết quả trước khi thử lại.'})
+      remember(task,{ok:false,answer:tr('Phiên trước bị gián đoạn. Kiểm tra kết quả trước khi thử lại.')})
       task.started = true
       result = await api.runReport(task.key,row,context(db.rows,row))
-        .catch(()=>({ok:false,answer:'Máy nhận không thể chạy Codex.'}))
+        .catch(()=>({ok:false,answer:tr('Máy nhận không thể chạy Codex.')}))
       task.started = false
       await task.updates
-      if (task.syncFailed) result = {ok:false,answer:'Gián đoạn đồng bộ tiến độ. Kiểm tra kết quả trước khi thử lại.'}
+      if (task.syncFailed) result = {ok:false,answer:tr('Gián đoạn đồng bộ tiến độ. Kiểm tra kết quả trước khi thử lại.')}
       remember(task,result)
     }
     const latest = lookup(task.id)
     if (!matches(latest,task) || !db.env.autoReports?.[task.key] ||
         !db.env.writable.includes(row.project) || db.quotaPaused) return
-    const answer = String(result.answer || 'Chưa nhận được kết quả').slice(0,chat ? 1800 : 900)
+    const answer = String(result.answer || tr('Chưa nhận được kết quả')).slice(0,chat ? 1800 : 900)
     const value = chat
       ? {...latest,state:'done',answer,autoFailed:!result.ok,ended:Date.now()}
       : transition(latest,result.ok ? 'finish':'fail',{
@@ -211,7 +213,7 @@ export function scheduler(db, api, notify) {
         })
     await db.save(value)
     forget(task)
-    notify(result.ok ? 'Đã gửi báo cáo Codex' : answer)
+    notify(result.ok ? tr('Đã gửi báo cáo Codex') : answer)
   }
   async function tick() {
     changed()
@@ -245,7 +247,7 @@ export function scheduler(db, api, notify) {
       }
       busy = {...entry,key:receiverKey(db.scope,row),revision:row.revision,worker,claimed:row,updates:Promise.resolve()}
       try { await execute(busy) }
-      catch { blockedUntil = Date.now()+12000; notify('Đang giữ kết quả để đồng bộ lại.') }
+      catch { blockedUntil = Date.now()+12000; notify(tr('Đang giữ kết quả để đồng bộ lại.')) }
       finally { busy = null }
       return
     }
@@ -299,16 +301,16 @@ export function scheduler(db, api, notify) {
       Object.assign(task, { worker, claimed, updates: Promise.resolve() })
       if (!matches(lookup(row.id),task)) {
         if (lookup(row.id)?.revision < task.revision) {
-          remember(task,{ok:false,answer:'Phiên trước kết thúc trước khi xác nhận nhận việc. Chưa chạy Codex.'})
+          remember(task,{ok:false,answer:tr('Phiên trước kết thúc trước khi xác nhận nhận việc. Chưa chạy Codex.')})
           deferred.set(task.id,task)
-          notify('Đang chờ xác nhận nhận việc. Chưa chạy Codex.')
+          notify(tr('Đang chờ xác nhận nhận việc. Chưa chạy Codex.'))
         }
         return
       }
       await execute(task)
     } catch {
       blockedUntil = Date.now() + 12000
-      notify('Chưa đồng bộ được lượt tự nhận. Kiểm tra lại trạng thái.')
+      notify(tr('Chưa đồng bộ được lượt tự nhận. Kiểm tra lại trạng thái.'))
     } finally {
       busy = null
     }

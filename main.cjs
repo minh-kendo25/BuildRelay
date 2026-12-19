@@ -1,3 +1,4 @@
+const { tr } = require('./locale.cjs')
 const {
   app,
   BrowserWindow,
@@ -42,6 +43,8 @@ function save(name, value) {
 let win
 let incomingNotification
 const settings = read('settings', { mode: 'local', folders: {}, mcp: false })
+const locale = require('./locale.cjs')
+locale.setLanguage(settings.language)
 const builder = require('./builder.cjs').createBuilder(dialog, settings)
 const pushes = require('./dist/push.cjs').sender(safeStorage, read, save)
 let cloudUser
@@ -63,10 +66,10 @@ const reports = require('./runner.cjs').receiver({
           const answer = await dialog.showMessageBox(win, {
             type: 'info',
             title: 'BuildRelay · Codex',
-            message: 'Chưa tìm thấy Codex CLI',
+            message: tr('Chưa tìm thấy Codex CLI'),
             detail:
-              'Chọn ChatGPT.app, Codex.app hoặc tệp codex do bạn cài từ OpenAI. Nếu chưa cài, mở hướng dẫn và đăng nhập bằng ChatGPT.',
-            buttons: ['Chọn ứng dụng hoặc CLI…', 'Hướng dẫn cài', 'Hủy'],
+              tr('Chọn ChatGPT.app, Codex.app hoặc tệp codex do bạn cài từ OpenAI. Nếu chưa cài, mở hướng dẫn và đăng nhập bằng ChatGPT.'),
+            buttons: [tr('Chọn ứng dụng hoặc CLI…'), tr('Hướng dẫn cài'), tr('Hủy')],
             defaultId: 0,
             cancelId: 2,
           })
@@ -76,8 +79,8 @@ const reports = require('./runner.cjs').receiver({
             )
           if (answer.response !== 0) return
           const pick = await dialog.showOpenDialog(win, {
-            title: 'Chọn ChatGPT.app, Codex.app hoặc codex',
-            message: 'Chỉ chọn bản tin cậy từ OpenAI.',
+            title: tr('Chọn ChatGPT.app, Codex.app hoặc codex'),
+            message: tr('Chỉ chọn bản tin cậy từ OpenAI.'),
             defaultPath: '/Applications',
             properties: ['openFile', 'showHiddenFiles'],
           })
@@ -92,10 +95,10 @@ const reports = require('./runner.cjs').receiver({
         type: 'question',
         title: 'BuildRelay · Codex',
         message: projectMode
-          ? 'Chạy việc trong dự án Codex này?'
-          : 'Tự nhận báo cáo trên máy này?',
+          ? tr('Chạy việc trong dự án Codex này?')
+          : tr('Tự nhận báo cáo trên máy này?'),
         detail,
-        buttons: ['Hủy', projectMode ? 'Cho phép chạy' : 'Bật chỉ đọc'],
+        buttons: [tr('Hủy'), projectMode ? tr('Cho phép chạy') : tr('Bật chỉ đọc')],
         defaultId: 0,
         cancelId: 0,
       })
@@ -364,6 +367,12 @@ async function openRoom() {
   }
 }
 const handlers = {
+  setLanguage(value) {
+    if (!['vi','en'].includes(value)) throw Error('Invalid language')
+    save('settings', { ...settings, language: value })
+    settings.language = value
+    return locale.setLanguage(value)
+  },
   deviceName(name) {
     if (typeof name !== 'string' || !name.trim() || name.length > 48)
       throw Error('Invalid name')
@@ -377,7 +386,7 @@ const handlers = {
   async lanSetup(action, value) {
     if (!safeStorage.isEncryptionAvailable())
       return {
-        error: 'Không lưu được mã mời trong kho bảo mật của hệ điều hành.',
+        error: tr('Không lưu được mã mời trong kho bảo mật của hệ điều hành.'),
       }
     let room
     if (action === 'create') {
@@ -391,7 +400,7 @@ const handlers = {
         !settings.lanHost ||
         !lan.addresses().includes(value)
       )
-        return { error: 'Chọn địa chỉ Wi-Fi hoặc Ethernet hiện có trên máy.' }
+        return { error: tr('Chọn địa chỉ Wi-Fi hoặc Ethernet hiện có trên máy.') }
       const oldConfig = settings.room
       const oldRoom = unlock(oldConfig)
       if (value === oldRoom.ip) return { ip: value }
@@ -423,14 +432,14 @@ const handlers = {
       } catch {
         return {
           error:
-            'Mã mời chưa đủ hoặc sai định dạng. Hãy sao chép lại toàn bộ mã từ máy giữ phòng.',
+            tr('Mã mời chưa đủ hoặc sai định dạng. Hãy sao chép lại toàn bộ mã từ máy giữ phòng.'),
         }
       }
       try {
         const result = await lan.exchange(room, { device: identity() })
         if (!Array.isArray(result.devices)) throw Error('Invalid response')
       } catch (error) {
-        return { error: lan.joinError(error, room.ip, process.platform) }
+        return { error: lan.joinError(error, room.ip, process.platform, tr) }
       }
     } else throw Error('Invalid option')
     settings.room = protect(room)
@@ -453,7 +462,7 @@ const handlers = {
   async connectCodex(id, route) {
     const runner = require('./runner.cjs')
     if (test || !validId(id) || !settings.shared.includes(id))
-      return { error: 'Dự án chưa bật kết nối AI.' }
+      return { error: tr('Dự án chưa bật kết nối AI.') }
     const saved =
       reports.active()[route] &&
       JSON.parse(route)[1] === id &&
@@ -468,7 +477,7 @@ const handlers = {
         runner.executable() ||
         (await runner.windowsPackageCLI())
       if (!exe) return { error: runner.failures.missing }
-      if (!settings.shared.includes(id)) return { error: 'Kết nối AI đã tắt.' }
+      if (!settings.shared.includes(id)) return { error: tr('Kết nối AI đã tắt.') }
       return await runner.registerCodex({
         id,
         command: mcpCommand || process.execPath,
@@ -480,7 +489,7 @@ const handlers = {
     } catch {
       return {
         error:
-          'Chưa cấu hình được MCP. Kiểm tra Codex CLI và quyền ghi cấu hình.',
+          tr('Chưa cấu hình được MCP. Kiểm tra Codex CLI và quyền ghi cấu hình.'),
       }
     }
   },
@@ -495,7 +504,7 @@ const handlers = {
     incomingNotification?.close()
     const notification = new Notification({
       title: 'BuildRelay',
-      body: 'Máy này có việc chờ nhận.',
+      body: tr('Máy này có việc chờ nhận.'),
     })
     incomingNotification = notification
     notification.once('close', () => {
@@ -518,7 +527,7 @@ const handlers = {
     const valid = () => process.platform === 'darwin' && side === 'iOS' && folder &&
       settings.folders[key] === folder && scope === (settings.mode === 'cloud' ? cloudUser :
         settings.mode === 'lan' ? 'lan:' + settings.roomId : settings.mode === 'host' ? settings.host : 'local')
-    if (!project || !valid()) throw Error('Kiểm tra liên kết thư mục iOS.')
+    if (!project || !valid()) throw Error(tr('Kiểm tra liên kết thư mục iOS.'))
     return require('./iphone.cjs').debugPhone({folder,dialog,valid})
   },
   runReport: reports.run,
@@ -544,6 +553,7 @@ const handlers = {
     }
     return {
       version: app.getVersion(),
+      language: locale.language(),
       device: identity(),
       addresses: lan.addresses(),
       interfaces: lan.interfaces(),
@@ -615,7 +625,7 @@ const handlers = {
   async openFolder(key) {
     const folder = settings.folders[key]
     if (!folder || !fs.statSync(folder).isDirectory())
-      throw Error('Không tìm thấy thư mục')
+      throw Error(tr('Không tìm thấy thư mục'))
     return shell.openPath(folder)
   },
   async branch(key) {
@@ -823,9 +833,9 @@ const handlers = {
         ['localhost', '127.0.0.1'].includes(dest.hostname)
       )
     )
-      throw Error('Cần HTTPS')
+      throw Error(tr('Cần HTTPS'))
     if (dest.username || dest.password || dest.search || dest.hash)
-      throw Error('URL không hợp lệ')
+      throw Error(tr('URL không hợp lệ'))
     const host = dest.href.replace(/\/$/, '')
     const encrypted = safeStorage.encryptString(token).toString('base64')
     await request(host, token)
@@ -856,7 +866,7 @@ async function request(url, token, item, etag) {
   if (response.status === 304) return null
   if (!response.ok) throw Error('HTTP ' + response.status)
   const result = await response.json()
-  if (!item && !Array.isArray(result)) throw Error('Sai máy chủ')
+  if (!item && !Array.isArray(result)) throw Error(tr('Sai máy chủ'))
   return { result, etag: response.headers.get('etag') }
 }
 const cliIndex = app.isPackaged ? 1 : 2
@@ -928,9 +938,9 @@ else {
       const choice = dialog.showMessageBoxSync(win, {
         type: 'question',
         title: 'BuildRelay',
-        message: 'Bản cập nhật chưa tải xong.',
-        detail: 'Nếu thoát bây giờ, BuildRelay sẽ thử tải lại lần sau.',
-        buttons: ['Chờ tải xong', 'Vẫn thoát'],
+        message: tr('Bản cập nhật chưa tải xong.'),
+        detail: tr('Nếu thoát bây giờ, BuildRelay sẽ thử tải lại lần sau.'),
+        buttons: [tr('Chờ tải xong'), tr('Vẫn thoát')],
         defaultId: 0,
         cancelId: 0,
       })
@@ -986,7 +996,7 @@ else {
     )
       dialog.showErrorBox(
         'BuildRelay',
-        'Không thể bắt đầu cập nhật. Hãy mở lại ứng dụng và chọn tải bộ cài thủ công.',
+        tr('Không thể bắt đầu cập nhật. Hãy mở lại ứng dụng và chọn tải bộ cài thủ công.'),
       )
   })
   app.on('window-all-closed', () => app.quit())

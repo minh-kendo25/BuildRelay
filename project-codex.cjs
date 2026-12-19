@@ -1,9 +1,10 @@
+const { tr } = require('./locale.cjs')
 const fs = require('node:fs')
 const { spawn } = require('node:child_process')
 const { createInterface } = require('node:readline')
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const invalid =
-  'Codex không xác nhận đúng dự án và thư mục. Kiểm tra lại Thiết lập AI.'
+  ('Codex không xác nhận đúng dự án và thư mục. Kiểm tra lại Thiết lập AI.')
 function same(path, folder) {
   try {
     return fs.realpathSync(path) === folder
@@ -170,7 +171,7 @@ function startParams(projectId, folder, write, config = {}) {
       sandbox_workspace_write: { network_access: false, writable_roots: [] },
     },
     developerInstructions:
-      'Bạn đang làm một việc đã giao qua BuildRelay. Chỉ làm trong thư mục được chỉ định. Không dùng MCP, công cụ ngoài dự án, mạng, thông tin bí mật, không đẩy mã hoặc phát hành. Không tự cấp thêm quyền. Chỉ báo cáo kết quả đã xác minh.',
+      tr('Bạn đang làm một việc đã giao qua BuildRelay. Chỉ làm trong thư mục được chỉ định. Không dùng MCP, công cụ ngoài dự án, mạng, thông tin bí mật, không đẩy mã hoặc phát hành. Không tự cấp thêm quyền. Chỉ báo cáo kết quả đã xác minh.'),
   }
 }
 
@@ -199,7 +200,7 @@ async function runTurn(api, threadId, prompt, progress) {
   const failure = {
     ok: false,
     answer:
-      'Phiên Codex bị gián đoạn hoặc chưa trả kết quả hợp lệ. Kiểm tra kết nối và trạng thái trong BuildRelay.',
+      tr('Phiên Codex bị gián đoạn hoặc chưa trả kết quả hợp lệ. Kiểm tra kết nối và trạng thái trong BuildRelay.'),
   }
   const completed = new Promise((resolve) => {
     finish = resolve
@@ -210,7 +211,7 @@ async function runTurn(api, threadId, prompt, progress) {
       finish({
         ...failure,
         answer:
-          'Codex chưa hoàn tất sau 25 phút. Kiểm tra phiên trước khi giao lại.',
+          tr('Codex chưa hoàn tất sau 25 phút. Kiểm tra phiên trước khi giao lại.'),
       }),
     25 * 60 * 1000,
   )
@@ -235,7 +236,7 @@ async function runTurn(api, threadId, prompt, progress) {
         !editing
       ) {
         editing = true
-        progress('Codex đã áp dụng thay đổi trong dự án')
+        progress(tr('Codex đã áp dụng thay đổi trong dự án'))
       }
     }
     if (method === 'turn/completed') {
@@ -266,7 +267,7 @@ async function runTurn(api, threadId, prompt, progress) {
     })
     if (!turn?.id) return failure
     turnId = turn.id
-    progress('Codex đang chạy nền trong dự án')
+    progress(tr('Codex đang chạy nền trong dự án'))
     for (const event of early) handle(...event)
     return await completed
   } finally {
@@ -295,7 +296,7 @@ async function runProject({
   try {
     const project = await lookup(api, folder)
     if (!project || project.id !== projectId || !valid())
-      return { ok: false, answer: invalid }
+      return { ok: false, answer: tr(invalid) }
     const { account } = await api.call('account/read', { refreshToken: false })
     if (account?.type !== 'chatgpt')
       return { ok: false, answer: failures.login }
@@ -311,10 +312,10 @@ async function runProject({
       return {
         ok: false,
         answer:
-          'Codex chưa xác nhận phiên tạm. Đã dừng trước khi gửi việc. Hãy cập nhật Codex trên máy nhận.',
+          tr('Codex chưa xác nhận phiên tạm. Đã dừng trước khi gửi việc. Hãy cập nhật Codex trên máy nhận.'),
       }
     if (!confirmed(start, projectId, folder, write) || !valid())
-      return { ok: false, answer: invalid }
+      return { ok: false, answer: tr(invalid) }
     return await runTurn(api, start.thread.id, prompt, progress)
   } finally {
     api.close()

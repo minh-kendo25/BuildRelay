@@ -35,6 +35,24 @@ module.exports = async (win, app) => {
     }
   }
   await screenshot('preview')
+  async function switchLanguage(code) {
+    await click('settings')
+    await run(`(() => {
+      const select = document.querySelector('#language')
+      select.value = '${code}'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    })()`)
+    await wait(450)
+    assert.equal(await run("document.documentElement.lang"), code)
+    assert.equal(await run("document.querySelector('dialog h2').innerText"), code === 'en' ? 'Settings' : 'Cài đặt')
+    if (code === 'en') await screenshot('settings-en')
+    await click('cancel')
+  }
+  await switchLanguage('en')
+  assert.match(await run('document.body.innerText'), /All projects/)
+  await switchLanguage('vi')
+
   assert.equal(await run('document.querySelectorAll(".card").length'), 0)
   assert.equal(
     await run('document.querySelectorAll(".projects button").length'),
@@ -84,10 +102,10 @@ module.exports = async (win, app) => {
   assert.equal(await run("document.querySelector('#lanProgress').hidden"), true)
   await click('cancel')
   await click('device:name')
-  await submit('Máy Windows')
+  await submit('Windows PC')
   await click('device:filter:old')
   await click('device:filter:all')
-  assert.match(await run('document.body.innerText'), /Máy Windows/)
+  assert.match(await run('document.body.innerText'), /Windows PC/)
   await wait(600)
   win.webContents.invalidate()
   await wait(750)
@@ -202,7 +220,7 @@ module.exports = async (win, app) => {
       platform: 'Android',
       os: pc.os,
       agent: 'Codex',
-      name: 'Việc sửa giao diện đến máy này',
+      name: 'Review the dashboard layout',
     })
     const request = {
       ...transition(job, 'approve'),
@@ -297,7 +315,7 @@ module.exports = async (win, app) => {
       '--status',
       'done',
       '--result',
-      'Đã gửi kết quả kiểm thử.',
+      'Sent test results.',
     )
     assert.equal(finished.revision, 5)
     assert.ok(
@@ -318,7 +336,7 @@ module.exports = async (win, app) => {
   }
   {
     const incoming = {
-      name: 'Kiểm tra tiến độ',
+      name: 'Check project status',
       agent: 'Codex',
       os: pc.os,
       deviceId: pc.id,
@@ -349,7 +367,7 @@ module.exports = async (win, app) => {
       ok: true,
       answer:
         r.type === 'job'
-          ? 'Windows đã nhận và phân tích.'
+          ? 'Windows received and analyzed the request.'
           : r.id === autoRow.id
             ? 'Automatic report'
             : 'Wrong request',
@@ -398,7 +416,7 @@ module.exports = async (win, app) => {
       ])
     const input = {
       projectId: project.id,
-      title: 'Kiểm tra tiến độ trên Windows',
+      title: 'Check the Windows build',
     }
     const inbound = prepare(
       [project],
@@ -426,10 +444,10 @@ module.exports = async (win, app) => {
     assert.equal(inboundStatus.reports[0]?.delivery.deviceId, pc.id)
     assert.equal(
       inboundStatus.reports[0]?.result,
-      'Windows đã nhận và phân tích.',
+      'Windows received and analyzed the request.',
     )
     assert.equal(inboundStatus.targets[0].deviceId, mac.id)
-    const sent = await cli('dispatch', '--title', 'Kiểm tra tiến độ trên Mac')
+    const sent = await cli('dispatch', '--title', 'Review recent commits on Mac')
     assert.equal(sent.deviceId, mac.id)
     assert.equal(sent.state, 'ready')
     const job = (await lan.exchange(remote, { device: mac })).result.find(
@@ -452,7 +470,7 @@ module.exports = async (win, app) => {
     const completed = transition(claimedJob, 'finish', {
       ...worker,
       revision: claimedJob.revision,
-      result: 'Mac đã kiểm tra lịch sử Git.',
+      result: 'Reviewed the Git history on Mac.',
     })
     await lan.exchange(remote, {
       device: mac,
@@ -464,7 +482,7 @@ module.exports = async (win, app) => {
     })
     const response = (await cli('reports', '--id', sent.id, '--seconds', '12'))
       .reports[0]
-    assert.equal(response.result, 'Mac đã kiểm tra lịch sử Git.')
+    assert.equal(response.result, 'Reviewed the Git history on Mac.')
     assert.equal(
       (
         await cli(
@@ -485,6 +503,12 @@ module.exports = async (win, app) => {
     win.webContents.invalidate()
     await wait(450)
     await screenshot('reports')
+    await switchLanguage('en')
+    assert.match(await run("document.querySelector('main').innerText"), /Acknowledged/)
+    await run("document.querySelectorAll('main, main *').forEach(el => { el.scrollTop = 0 })")
+    await wait(500)
+    await screenshot('reports-en')
+    await switchLanguage('vi')
     console.log(
       'LAN automatic dispatch, receive, shared report and sender confirmation OK',
     )

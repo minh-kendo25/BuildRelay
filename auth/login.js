@@ -1,3 +1,12 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
+i18n.setLanguage(navigator.language?.startsWith('vi') ? 'vi' : 'en')
+for (const node of document.querySelectorAll('title, h1, p, button')) {
+  if (!node.childElementCount) node.textContent = tr(node.textContent)
+}
+for (const node of document.querySelectorAll('[aria-label]')) {
+  node.setAttribute('aria-label', tr(node.getAttribute('aria-label')))
+}
 import config from '../firebase-config.json'
 import { initializeApp } from 'firebase/app'
 import {
@@ -27,7 +36,7 @@ async function login(){
   const expired=()=>Date.now()-pending.started>175000
   function expire(){
     sessionStorage.removeItem(key)
-    message.textContent='Phiên đã hết hạn. Mở BuildRelay và chọn Đăng nhập lại.'
+    message.textContent=tr('Phiên đã hết hạn. Mở BuildRelay và chọn Đăng nhập lại.')
     button.hidden=true
   }
   if(expired())return expire()
@@ -38,22 +47,22 @@ async function login(){
   const provider=new GoogleAuthProvider()
   provider.setCustomParameters({prompt:'select_account'})
   function retry(error){
-    message.textContent='Chưa kết nối được với Google. '+ (error.code||'Vui lòng thử lại.')
+    message.textContent=tr('Chưa kết nối được với Google. ')+ (error.code||tr('Vui lòng thử lại.'))
     button.hidden=false
     button.disabled=false
   }
   button.onclick=async()=>{
     if(expired()) return expire()
     button.disabled=true
-    message.textContent='Đang chuyển đến Google…'
+    message.textContent=tr('Đang chuyển đến Google…')
     try{await signInWithRedirect(auth,provider)}catch(error){retry(error)}
   }
-  message.textContent='Đang kiểm tra phiên đăng nhập…'
+  message.textContent=tr('Đang kiểm tra phiên đăng nhập…')
   try{
     const result=await getRedirectResult(auth)
     if(!result || incoming){
       if(result) await signOut(auth)
-      message.textContent='Kết nối tài khoản với BuildRelay trên máy này.'
+      message.textContent=tr('Kết nối tài khoản với BuildRelay trên máy này.')
       button.hidden=false
       return
     }
@@ -63,8 +72,8 @@ async function login(){
     if(!token)throw Error('Missing Google ID token')
     if(expired())return expire()
     sessionStorage.removeItem(key)
-    message.textContent='Đang quay lại BuildRelay…'
+    message.textContent=tr('Đang quay lại BuildRelay…')
     location.replace('http://127.0.0.1:'+pending.callback+'#'+token)
   }catch(error){retry(error)}
 }
-login().catch(()=>{message.textContent='Cho phép lưu dữ liệu của trang rồi thử lại từ BuildRelay.'})
+login().catch(()=>{message.textContent=tr('Cho phép lưu dữ liệu của trang rồi thử lại từ BuildRelay.')})

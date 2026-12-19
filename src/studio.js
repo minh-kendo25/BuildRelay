@@ -1,3 +1,5 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
 import * as db from './store'
 import * as live from './live'
 import { chatInbox } from './chat'
@@ -31,23 +33,23 @@ export function backgroundServices({
   function notifications() {
     const action =
       env.mode !== 'cloud'
-        ? btn('settings', 'Cloud', 'Đăng nhập Google', 'outline')
+        ? btn('settings', 'Cloud', tr('Đăng nhập Google'), 'outline')
         : !selected()
-          ? btn('new:project', 'Plus', 'Tạo dự án', 'outline')
+          ? btn('new:project', 'Plus', tr('Tạo dự án'), 'outline')
           : button(
               'push',
               enabled() ? 'Check' : 'Smartphone',
-              enabled() ? 'Đang bật · Tắt' : 'Bật trên máy này',
+              enabled() ? tr('Đang bật · Tắt') : tr('Bật trên máy này'),
               enabled() ? 'active' : 'outline',
             )
     modal(
-      'Báo tin trên điện thoại',
+      tr('Báo tin trên điện thoại'),
       `<div class="stack" id="notifications">
-    <p>Dùng chung cho mọi dự án trong tài khoản. Giữ BuildRelay mở trên một máy để gửi thông báo.</p>
+    <p>${tr("Dùng chung cho mọi dự án trong tài khoản. Giữ BuildRelay mở trên một máy để gửi thông báo.")}</p>
     ${action}
-    ${!enabled() && keyRow()?.publicKey ? '<p>Bật ở đây sẽ thay máy gửi. Hãy tắt và bật lại báo tin trên điện thoại.</p>' : ''}
-    ${btn('studio:phone', 'Smartphone', 'Mở trên điện thoại', 'outline')}${enabled() ? button('test', 'Send', 'Gửi thử · ' + devices().length + ' thiết bị') : ''}
-    <p>Trên điện thoại, chọn Bật báo tin. Với iPhone, thêm trang vào Màn hình chính trước.</p></div>`,
+    ${!enabled() && keyRow()?.publicKey ? tr('<p>Bật ở đây sẽ thay máy gửi. Hãy tắt và bật lại báo tin trên điện thoại.</p>') : ''}
+    ${btn('studio:phone', 'Smartphone', tr('Mở trên điện thoại'), 'outline')}${enabled() ? button('test', 'Send', tr('Gửi thử · ') + devices().length + tr(' thiết bị')) : ''}
+    <p>${tr("Trên điện thoại, chọn Bật báo tin. Với iPhone, thêm trang vào Màn hình chính trước.")}</p></div>`,
     )
   }
   async function handle(action) {
@@ -58,14 +60,14 @@ export function backgroundServices({
       if (op === 'url') {
         await relay.copy(link)
         dialog.close()
-        return msg('Đã sao chép liên kết')
+        return msg(tr('Đã sao chép liên kết'))
       }
       const { default: QRCode } = await import('qrcode')
       const qr = await QRCode.toDataURL(link, { width: 208, margin: 3 })
       if (!dialog.open || !$('#notifications')) return
       return modal(
-        'BuildRelay trên điện thoại',
-        `<img class="phoneQr" src="${qr}" alt="Mã QR mở trang điện thoại"><p>Quét mã và đăng nhập cùng tài khoản Google.</p><small>${esc(link)}</small>${button('url', 'Copy', 'Sao chép liên kết')}`,
+        tr('BuildRelay trên điện thoại'),
+        `<img class="phoneQr" src="${qr}" alt="${tr("Mã QR mở trang điện thoại")}"><p>${tr("Quét mã và đăng nhập cùng tài khoản Google.")}</p><small>${esc(link)}</small>${button('url', 'Copy', tr('Sao chép liên kết'))}`,
       )
     }
     const project = selected()?.id
@@ -92,8 +94,8 @@ export function backgroundServices({
     if (op === 'test')
       return msg(
         (await notify('test'))
-          ? 'Dịch vụ đã nhận báo tin'
-          : 'Chưa gửi được. Kiểm tra thiết bị hoặc thử lại sau.',
+          ? tr('Dịch vụ đã nhận báo tin')
+          : tr('Chưa gửi được. Kiểm tra thiết bị hoặc thử lại sau.'),
       )
   }
   function refresh() {

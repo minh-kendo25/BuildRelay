@@ -1,3 +1,5 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
 import * as db from './store'
 import { runnable } from './studio-model.mjs'
 const running = new Map(),
@@ -40,7 +42,7 @@ async function connect(run, wire) {
         if (links.get(id) === link && typeof e.data === 'string')
           paint(id, e.data.slice(-7000))
       }
-      c.onopen = () => paint(id, 'Đã kết nối · Đang chờ log…')
+      c.onopen = () => paint(id, tr('Đã kết nối · Đang chờ log…'))
     }
   }
   peer.ondatachannel = (e) => channel(e.channel)
@@ -121,7 +123,7 @@ export async function allow(project, kind, scheme, platform) {
   try {
     const item = await db.save({
       ...ticket,
-      name: kind === 'LOG' ? 'Theo dõi log' : kind,
+      name: kind === 'LOG' ? tr('Theo dõi log') : kind,
       type: 'pipeline',
       deviceId: db.env.device.id,
       deviceName: db.env.device.name,
@@ -136,14 +138,14 @@ export async function allow(project, kind, scheme, platform) {
   }
 }
 export const localRun = (id) => running.has(id)
-export const logOf = (run) => logs.get(run.id) || run.log || 'Đang chờ đầu ra…'
+export const logOf = (run) => logs.get(run.id) || run.log || tr('Đang chờ đầu ra…')
 export async function watch(run) {
   if (run.state !== 'running' || localRun(run.id) || !run.wire) return
-  paint(run.id, 'Đang kết nối trực tiếp…')
+  paint(run.id, tr('Đang kết nối trực tiếp…'))
   try {
     await connect(run)
   } catch {
-    paint(run.id, 'Chưa kết nối được. Thử lại khi cả hai máy đang mở.')
+    paint(run.id, tr('Chưa kết nối được. Thử lại khi cả hai máy đang mở.'))
   }
 }
 export async function command(run, op) {
@@ -215,12 +217,12 @@ async function advance(id, local) {
       await relay.startRun(id, scope)
       return
     } catch {
-      local.failed = 'Không khởi chạy được. Kiểm tra quyền, thời hạn và thư mục.'
+      local.failed = tr('Không khởi chạy được. Kiểm tra quyền, thời hạn và thư mục.')
     }
   }
   const status = local.failed ? null : await relay.runStatus(id)
   if (!status) {
-    await db.save({ ...fresh, state:'failed', log:local.failed || 'Mất trạng thái tiến trình. Kiểm tra máy nhận trước khi thử lại.' })
+    await db.save({ ...fresh, state:'failed', log:local.failed || tr('Mất trạng thái tiến trình. Kiểm tra máy nhận trước khi thử lại.') })
     return clear(id, fresh)
   }
   const { state, log } = status
@@ -261,7 +263,7 @@ export async function tick() {
           close(id)
           paint(
             id,
-            'Mạng không cho kết nối trực tiếp hoặc máy đích đã tắt. Log cuối sẽ hiện khi chạy xong.',
+            tr('Mạng không cho kết nối trực tiếp hoặc máy đích đã tắt. Log cuối sẽ hiện khi chạy xong.'),
           )
         } else await signal(run).catch(() => close(id))
       }

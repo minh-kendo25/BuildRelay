@@ -1,3 +1,5 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
 import { doc, runTransaction } from 'firebase/firestore'
 import { decode } from '../src/migration.mjs'
 export function enablePhone(db, context, notice) {
@@ -10,7 +12,7 @@ export function enablePhone(db, context, notice) {
     button.hidden = false
     button.onclick = () =>
       notice(
-        'Cần trình duyệt hỗ trợ báo tin. Trên iPhone, thêm trang vào Màn hình chính.',
+        tr('Cần trình duyệt hỗ trợ báo tin. Trên iPhone, thêm trang vào Màn hình chính.'),
       )
     return async () => {}
   }
@@ -20,7 +22,7 @@ export function enablePhone(db, context, notice) {
     .catch(() => null)
   const label = () => {
     button.hidden = false
-    button.textContent = localStorage.pushId ? 'Tắt báo tin' : 'Bật báo tin'
+    button.textContent = localStorage.pushId ? tr('Tắt báo tin') : tr('Bật báo tin')
   }
   label()
   async function stop() {
@@ -49,17 +51,17 @@ export function enablePhone(db, context, notice) {
   button.onclick = async () => {
     const { owner, rows, online } = context()
     const key = rows.find((r) => r.type === 'pushkey' && r.publicKey)
-    if (!owner || !online) return notice('Chờ đồng bộ xong.')
+    if (!owner || !online) return notice(tr('Chờ đồng bộ xong.'))
     button.disabled = true
     try {
       if (localStorage.pushId) {
         await stop()
-        return notice('Đã tắt báo tin')
+        return notice(tr('Đã tắt báo tin'))
       }
       if (!key)
-        return notice('Bật gửi báo tin trong Trạm AI trên máy tính trước.')
+        return notice(tr('Bật gửi báo tin trong Trạm AI trên máy tính trước.'))
       if ((await Notification.requestPermission()) !== 'granted')
-        return notice('Hãy cho phép thông báo.')
+        return notice(tr('Hãy cho phép thông báo.'))
       const reg = await ready
       const existing = await reg.pushManager.getSubscription()
       if (existing) await existing.unsubscribe()
@@ -97,13 +99,13 @@ export function enablePhone(db, context, notice) {
           })
         })
         localStorage.pushId = id
-        notice('Đã bật báo tin cả khi đóng trang.')
+        notice(tr('Đã bật báo tin cả khi đóng trang.'))
       } catch (err) {
         await subscription.unsubscribe()
         throw err
       }
     } catch {
-      notice('Chưa bật được. Kiểm tra mạng và quyền thông báo.')
+      notice(tr('Chưa bật được. Kiểm tra mạng và quyền thông báo.'))
     } finally {
       label()
       button.disabled = false

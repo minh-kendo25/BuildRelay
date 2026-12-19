@@ -1,3 +1,5 @@
+import i18n from '../locale.cjs'
+const { tr } = i18n
 import { deviceOnline } from './device-state.mjs'
 import { phases, roles, systems } from './workflow.mjs'
 import { reportState } from './report-state.mjs'
@@ -11,40 +13,40 @@ function jobProgress(job, { esc, time, icon, quiet }) {
     job.state === 'done'
   const ended = ['done', 'failed', 'cancelled'].includes(job.state)
   const marks = [
-    { label: 'Đã giao', reached: true },
-    { label: 'Đã duyệt', reached: !!job.approvedAt },
-    { label: 'Tới máy nhận', reached: arrived },
+    { label: tr('Đã giao'), reached: true },
+    { label: tr('Đã duyệt'), reached: !!job.approvedAt },
+    { label: tr('Tới máy nhận'), reached: arrived },
     ...steps.map((step, index) => ({
-      label: roles[step.role] || step.agent || 'Xử lý',
+      label: tr(roles[step.role]) || step.agent || tr('Xử lý'),
       reached: job.state === 'done' || index < job.index,
     })),
-    { label: 'Kết quả', reached: job.state === 'done' },
+    { label: tr('Kết quả'), reached: job.state === 'done' },
   ]
   const value = marks.filter((mark) => mark.reached).length
   const activeIndex = ended || quiet ? -1 : marks.findIndex((m) => !m.reached)
   const agent = current?.agent || 'AI'
-  const role = roles[current?.role] || 'Xử lý'
+  const role = tr(roles[current?.role]) || tr('Xử lý')
   const status = ended
     ? job.state === 'failed'
-      ? 'Gặp lỗi ở bước ' + role
-      : phases[job.state]
+      ? tr('Gặp lỗi ở bước ') + role
+      : tr(phases[job.state])
     : quiet
-      ? 'Mốc cuối · ' +
-        (job.state === 'running' ? role : arrived ? 'Tới máy nhận' : 'Đã duyệt')
+      ? tr('Mốc cuối · ') +
+        (job.state === 'running' ? role : arrived ? tr('Tới máy nhận') : tr('Đã duyệt'))
       : job.state === 'running'
-        ? agent + ' đang ' + role.toLocaleLowerCase('vi')
+        ? agent + (i18n.language() === 'en' ? ' · ' + role : ' đang ' + role.toLocaleLowerCase('vi'))
         : arrived
-          ? 'Đợi ' + agent + ' nhận bước ' + (job.index + 1)
+          ? tr('Đợi ') + agent + tr(' nhận bước ') + (job.index + 1)
           : job.approvedAt
-            ? 'Đợi máy nhận xác nhận'
-            : 'Đợi bạn duyệt'
+            ? tr('Đợi máy nhận xác nhận')
+            : tr('Đợi bạn duyệt')
   const updates = steps
     .flatMap((step) => step.progress || [])
     .slice(-5)
     .reverse()
   return `<div class="jobProgress">
-    <div class="jobSummary"><strong>${esc(status)}</strong><small>${value}/${marks.length} mốc</small></div>
-    <progress max="${marks.length}" value="${value}" aria-label="Tiến trình theo mốc" aria-valuetext="${esc(status)}"></progress>
+    <div class="jobSummary"><strong>${esc(status)}</strong><small>${value}/${marks.length}${tr(" mốc")}</small></div>
+    <progress max="${marks.length}" value="${value}" aria-label="${tr("Tiến trình theo mốc")}" aria-valuetext="${esc(status)}"></progress>
     <ol class="jobMilestones ${steps.length > 1 ? 'multi' : ''}">${marks
       .map(
         ({ label, reached }, index) =>
@@ -53,7 +55,7 @@ function jobProgress(job, { esc, time, icon, quiet }) {
       .join('')}</ol>
     ${
       updates.length
-        ? `<ul class="jobUpdates" aria-label="Mốc AI đã báo">${updates
+        ? `<ul class="jobUpdates" aria-label="${tr("Mốc AI đã báo")}">${updates
             .map(
               (update) =>
                 `<li><time>${esc(time(update.time))}</time><span>${esc(update.note)}</span></li>`,
@@ -112,10 +114,10 @@ export function reportPage({
     }
   }
   const metrics = [
-    ['ready', 'Chờ nhận', 'Clock3'],
-    ['running', 'Đang làm', 'Activity'],
-    ['done', 'Đã báo cáo', 'CheckCheck'],
-    ['failed', 'Có lỗi', 'TriangleAlert'],
+    ['ready', tr('Chờ nhận'), 'Clock3'],
+    ['running', tr('Đang làm'), 'Activity'],
+    ['done', tr('Đã báo cáo'), 'CheckCheck'],
+    ['failed', tr('Có lỗi'), 'TriangleAlert'],
   ]
     .map(
       ([state, label, image]) =>
@@ -129,7 +131,7 @@ export function reportPage({
       const recent = deviceOnline(db,d,now)
       const version = d.version ? ' v' + esc(String(d.version).slice(0,20)) : ''
       const download = d.downloadedVersion && recent
-        ? ' · Đã tải v' + esc(String(d.downloadedVersion).slice(0,20)) : ''
+        ? tr(' · Đã tải v') + esc(String(d.downloadedVersion).slice(0,20)) : ''
       const sides = [],
         linked = []
       for (const id of ids.keys())
@@ -152,15 +154,15 @@ export function reportPage({
       const receiving = runningByDevice.get(d.id) || 0
       const capability = sides.length
         ? (!project && linked.length
-            ? 'Dự án Codex × ' + linked.length + ' · '
+            ? tr('Dự án Codex × ') + linked.length + ' · '
             : 'Codex · ') +
           (project
             ? [...new Set(sides)]
-                .map((s) => (linked.includes(s) ? s + ' (chạy nền)' : s))
+                .map((s) => (linked.includes(s) ? s + tr(' (chạy nền)') : s))
                 .join(' / ')
-            : sides.length + ' kết nối tự nhận')
-        : 'Chưa bật tự nhận'
-      return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])}${version}${download} · ${local ? (recent ? 'Máy này' : 'Máy này · Mất kết nối') : recent ? 'Đang kết nối' : d.offline ? 'Đã ngắt kết nối' : d.time ? 'Lần cuối ' + new Date(d.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xác nhận'}</small></div><i class="end lamp ${recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving} đang làm</b>` : ''}</div></article>`
+            : sides.length + tr(' kết nối tự nhận'))
+        : tr('Chưa bật tự nhận')
+      return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])}${version}${download} · ${local ? (recent ? tr('Máy này') : tr('Máy này · Mất kết nối')) : recent ? tr('Đang kết nối') : d.offline ? tr('Đã ngắt kết nối') : d.time ? tr('Lần cuối ') + new Date(d.time).toLocaleString(i18n.language() === 'en' ? 'en-US' : 'vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : tr('Chưa xác nhận')}</small></div><i class="end lamp ${recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving}${tr(" đang làm")}</b>` : ''}</div></article>`
     })
     .join('')
   const name = (id, os) => devices.find((d) => d.id === id)?.name || systems[os]
@@ -177,16 +179,16 @@ export function reportPage({
       ) || r.deviceName
     const label = quiet
       ? r.state === 'running'
-        ? 'Mất tín hiệu tiến độ'
-        : 'Chưa nhận việc'
+        ? tr('Mất tín hiệu tiến độ')
+        : tr('Chưa nhận việc')
       : state === 'done'
         ? r.acknowledgedAt
-          ? 'Đã xác nhận'
-          : 'Đã báo cáo'
-        : state === 'failed' && r.acknowledgedAt ? 'Có lỗi · Đã đọc'
+          ? tr('Đã xác nhận')
+          : tr('Đã báo cáo')
+        : state === 'failed' && r.acknowledgedAt ? tr('Có lỗi · Đã đọc')
         : state === 'ready' && step?.delivery
-          ? 'Đã tới máy'
-          : phases[state] || 'Chưa rõ'
+          ? tr('Đã tới máy')
+          : tr(phases[state]) || tr('Chưa rõ')
     const details = [
       r.detail,
       ...(r.steps || []).filter((s) => s !== step).map((s) => s.result),
@@ -201,14 +203,14 @@ export function reportPage({
       cancelled: 'X',
     }
     return `<article id="report-${esc(r.id)}" class="reportItem${r.id === highlightedJob && !quiet && status(r) !== 'history' ? ' reportFocused' : ''}" data-state="${esc(state)}">
-      <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${quiet ? 'Cập nhật cuối · ' : ''}${time(r.time)}</time></div>
+      <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${quiet ? tr('Cập nhật cuối · ') : ''}${time(r.time)}</time></div>
       <div class="reportTitle flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt && state === 'done' ? 'CheckCheck' : badge[state] || 'Clock3')}${esc(label)}</span></div>
       <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
       ${compact ? '' : progress}
       ${result ? `<p>${esc(result)}</p>` : ''}
-      ${details.length || (compact && progress) ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>Chi tiết</summary>${compact ? progress : ''}${details.length ? `<p>${esc(details.join('\n'))}</p>` : ''}</details>` : ''}
-      ${canAct && pending(r) ? `<div class="reportActions">${btn('approve-job:' + r.id, 'Check', 'Duyệt', 'primary')}</div>` : ''}
-      ${canAct && quiet ? `<div class="reportActions">${btn('close-quiet:' + r.id, 'X', 'Đóng yêu cầu', 'outline')}</div>` : ''}
+      ${details.length || (compact && progress) ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>${tr("Chi tiết")}</summary>${compact ? progress : ''}${details.length ? `<p>${esc(details.join('\n'))}</p>` : ''}</details>` : ''}
+      ${canAct && pending(r) ? `<div class="reportActions">${btn('approve-job:' + r.id, 'Check', tr('Duyệt'), 'primary')}</div>` : ''}
+      ${canAct && quiet ? `<div class="reportActions">${btn('close-quiet:' + r.id, 'X', tr('Đóng yêu cầu'), 'outline')}</div>` : ''}
     </article>`
   }
   const group = (key, title, hint) => {
@@ -225,11 +227,11 @@ export function reportPage({
   }
   return `<div class="reportPage">
     <div class="reportMetrics">${metrics}</div>
-    <div class="reportHeading flex"><h1>Thiết bị</h1><small>${devices.length}</small></div>
+    <div class="reportHeading flex"><h1>${tr("Thiết bị")}</h1><small>${devices.length}</small></div>
     <div class="reportMachines">${machines}</div>
-    <div class="reportHeading flex"><h1>Hộp báo cáo</h1><small>${recentRows.length}</small></div>
-    ${group('quiet', 'Lâu chưa cập nhật', 'Đã 30 phút chưa có cập nhật. Việc vẫn có thể tiếp tục và sẽ tự hiện lại khi có phản hồi.')}
-    <div class="reportList" aria-live="polite">${recentRows.length ? recentRows.map(entry).join('') : `<div class="reportBlank">${icon('Radio')}<h2>${rows.length ? 'Không có hoạt động mới' : 'Chưa có hoạt động'}</h2><small>Yêu cầu và báo cáo của AI sẽ tự hiện ở đây.</small></div>`}</div>
-    ${group('history', 'Lịch sử', '')}
+    <div class="reportHeading flex"><h1>${tr("Hộp báo cáo")}</h1><small>${recentRows.length}</small></div>
+    ${group('quiet', tr('Lâu chưa cập nhật'), tr('Đã 30 phút chưa có cập nhật. Việc vẫn có thể tiếp tục và sẽ tự hiện lại khi có phản hồi.'))}
+    <div class="reportList" aria-live="polite">${recentRows.length ? recentRows.map(entry).join('') : `<div class="reportBlank">${icon('Radio')}<h2>${rows.length ? tr('Không có hoạt động mới') : tr('Chưa có hoạt động')}</h2><small>${tr("Yêu cầu và báo cáo của AI sẽ tự hiện ở đây.")}</small></div>`}</div>
+    ${group('history', tr('Lịch sử'), '')}
   </div>`
 }

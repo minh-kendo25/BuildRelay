@@ -1,3 +1,4 @@
+const { tr } = require('./locale.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
@@ -71,7 +72,7 @@ function redact(line) {
       s,
     )
   )
-    return '[đã ẩn]'
+    return tr('[đã ẩn]')
   return s
     .replace(/(?:[A-Z]:[\\/]Users[\\/]|\/Users\/|\/home\/)[^\\/\s]+/gi, '~')
     .slice(0, 400)
@@ -132,7 +133,7 @@ function createBuilder(dialog, settings) {
     const key = JSON.stringify([scope, project, platform]),
       folder = settings.folders[key]
     if (!folder || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
-      throw Error('Thư mục dự án không còn khả dụng. Hãy liên kết lại trên máy nhận.')
+      throw Error(tr('Thư mục dự án không còn khả dụng. Hãy liên kết lại trên máy nhận.'))
     const id = randomUUID(),
       output = path.join(folder, 'build', 'BuildRelay', id)
     let steps, logFile
@@ -166,18 +167,18 @@ function createBuilder(dialog, settings) {
     }
     const prompt =
       kind === 'LOG'
-        ? 'Chia sẻ 30 phút các dòng mới trong tệp này với tài khoản đã đồng bộ?'
-        : 'Cho phép chạy một lần ' +
+        ? tr('Chia sẻ 30 phút các dòng mới trong tệp này với tài khoản đã đồng bộ?')
+        : tr('Cho phép chạy một lần ') +
           kind +
           (kind === 'IPA' ? ' · ' + scheme : '') +
-          ' trong 30 phút tới? Mã trong thư mục có thể chạy với quyền của bạn. Chỉ dùng dự án tin cậy.'
+          tr(' trong 30 phút tới? Mã trong thư mục có thể chạy với quyền của bạn. Chỉ dùng dự án tin cậy.')
     const { response } = await dialog.showMessageBox({
       type: 'warning',
       message: prompt,
       detail:
         (logFile || folder) +
-        '\nLog có thể chứa dữ liệu nhạy cảm. Phần cuối được lưu vào dự án.',
-      buttons: ['Hủy', 'Cho phép'],
+        tr('\nLog có thể chứa dữ liệu nhạy cảm. Phần cuối được lưu vào dự án.'),
+      buttons: [tr('Hủy'), tr('Cho phép')],
       defaultId: 0,
       cancelId: 0,
     })
@@ -298,13 +299,13 @@ function createBuilder(dialog, settings) {
               (e) => e.isFile() && e.name.endsWith('.' + t.kind.toLowerCase()),
             )
         ) {
-          append(t, 'Chưa thấy tệp ' + t.kind + ' ở thư mục đầu ra chuẩn.')
+          append(t, tr('Chưa thấy tệp ') + t.kind + tr(' ở thư mục đầu ra chuẩn.'))
           throw Error()
         }
         finish(t, 'done')
       } catch {
         if (!t.finished) {
-          append(t, 'Không thể hoàn tất ' + t.kind)
+          append(t, tr('Không thể hoàn tất ') + t.kind)
           finish(t, 'failed')
         }
       }

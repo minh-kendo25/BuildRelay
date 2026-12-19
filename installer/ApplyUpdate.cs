@@ -9,6 +9,10 @@ using System.Windows.Forms;
 // Run outside the app directory. Keep the window responsive while NSIS
 // replaces the application, including when Electron has already quit.
 internal sealed class ApplyUpdate : Form {
+    private static string L(string vi, string en)
+    {
+        return Environment.GetEnvironmentVariable("BUILDRELAY_UPDATE_LANGUAGE") == "en" ? en : vi;
+    }
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Result = Path.Combine(Root, "result.txt");
     static readonly string Reopen = Path.Combine(Root, "reopen");
@@ -45,7 +49,7 @@ internal sealed class ApplyUpdate : Form {
         wanted = version;
         digest = hash;
         restart = launch;
-        Text = "Cập nhật BuildRelay";
+        Text = L("Cập nhật BuildRelay", "Update BuildRelay");
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -64,7 +68,7 @@ internal sealed class ApplyUpdate : Form {
         stage = Caption("", 183, 40, 13, Muted, false);
         stage.Width = 254;
         done = new Button {
-            Text = "Đóng", Visible = false, FlatStyle = FlatStyle.Flat,
+            Text = L("Đóng", "Close"), Visible = false, FlatStyle = FlatStyle.Flat,
             Font = new Font("Segoe UI", 14, FontStyle.Bold, GraphicsUnit.Pixel),
             BackColor = Color.FromArgb(72, 94, 202), ForeColor = Color.White,
             Bounds = new Rectangle(302, 186, 150, 36)
@@ -81,7 +85,7 @@ internal sealed class ApplyUpdate : Form {
         };
         timer.Tick += delegate {
             if (complete) Close();
-            else stage.Text = "Bước " + step + " / 4    ·    " +
+            else stage.Text = L("Bước ", "Step ") + step + " / 4    ·    " +
                 TimeSpan.FromTicks(DateTime.UtcNow.Ticks - since).ToString(@"mm\:ss");
         };
         timer.Interval = 1000;
@@ -92,7 +96,7 @@ internal sealed class ApplyUpdate : Form {
             }
         };
         since = DateTime.UtcNow.Ticks;
-        ShowStep(1, "Đang chờ BuildRelay đóng");
+        ShowStep(1, L("Đang chờ BuildRelay đóng", "Waiting for BuildRelay to close"));
         Shown += delegate {
             timer.Start();
             ThreadPool.QueueUserWorkItem(delegate { RunInstaller(); });
@@ -102,9 +106,9 @@ internal sealed class ApplyUpdate : Form {
     void ShowStep(int number, string title) {
         step = number;
         heading.Text = title;
-        detail.Text = restart ? "Cài xong, BuildRelay sẽ tự mở lại."
-            : "Cài xong, BuildRelay sẽ vẫn đóng.";
-        stage.Text = "Bước " + step + " / 4";
+        detail.Text = restart ? L("Cài xong, BuildRelay sẽ tự mở lại.", "BuildRelay will reopen after installation.")
+            : L("Cài xong, BuildRelay sẽ vẫn đóng.", "BuildRelay will stay closed after installation.");
+        stage.Text = L("Bước ", "Step ") + step + " / 4";
         for (int i = 0; i < bars.Length; i++)
             bars[i].BackColor = i < step - 1 ? Green : i == step - 1 ? Accent : Color.FromArgb(53, 58, 73);
     }
@@ -129,13 +133,13 @@ internal sealed class ApplyUpdate : Form {
         int comparison = CompareInstalled(exe, wanted);
         if (comparison > 0) return "newer";
         if (comparison == 0) return "installed";
-        Step(2, "Đang kiểm tra bộ cài");
+        Step(2, L("Đang kiểm tra bộ cài", "Checking the installer"));
         var installer = Path.Combine(Root, "BuildRelay-Windows-x64.exe");
         using (var file = new FileStream(installer, FileMode.Open, FileAccess.Read, FileShare.Read))
         using (var sha = SHA256.Create()) {
             var actual = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
             if (!String.Equals(actual, digest, StringComparison.OrdinalIgnoreCase)) return "checksum";
-            Step(3, "Đang cài BuildRelay");
+            Step(3, L("Đang cài BuildRelay", "Installing BuildRelay"));
             // NSIS requires /D last, without quotes even for paths with spaces.
             var info = new ProcessStartInfo(installer, "/S --updated /D=" + Path.GetDirectoryName(exe));
             info.UseShellExecute = false;
@@ -148,21 +152,21 @@ internal sealed class ApplyUpdate : Form {
                 if (setup.ExitCode != 0) return "setup:" + setup.ExitCode;
             }
         }
-        Step(4, "Đang xác nhận phiên bản");
+        Step(4, L("Đang xác nhận phiên bản", "Checking the version"));
         return CompareInstalled(exe, wanted) == 0 ? "installed" : "unchanged";
     }
 
     static string Explain(string code) {
         switch (code) {
             case "busy":
-            case "newer": return "Máy đã có phiên bản mới hơn. Đã dừng để giữ nguyên bản đang cài.";
-            case "setup:10": return "BuildRelay hoặc lệnh CLI vẫn đang chạy. Chờ lệnh hoàn tất rồi thử lại.";
-            case "setup:11": return "Kết nối AI đang giữ tệp ứng dụng. Mở bộ cài thủ công để chọn ngắt kết nối.";
-            case "setup:12": return "Không kiểm tra được ứng dụng đang chạy. Hãy mở bộ cài thủ công để thử lại.";
-            case "setup:2": return "Bộ cài đã dừng. Kiểm tra kết nối AI hoặc mở bộ cài thủ công.";
-            case "unchanged": return "Bộ cài đã chạy nhưng phiên bản chưa đổi. Hãy tải bộ cài thủ công.";
-            case "checksum": return "Tệp cài không khớp mã SHA-256. Vui lòng tải lại bộ cài.";
-            default: return "Hãy mở lại BuildRelay và thử cập nhật từ Cài đặt.";
+            case "newer": return L("Máy đã có phiên bản mới hơn. Đã dừng để giữ nguyên bản đang cài.", "A newer version is already installed. Update stopped.");
+            case "setup:10": return L("BuildRelay hoặc lệnh CLI vẫn đang chạy. Chờ lệnh hoàn tất rồi thử lại.", "BuildRelay or its CLI is still running. Wait for it to finish and try again.");
+            case "setup:11": return L("Kết nối AI đang giữ tệp ứng dụng. Mở bộ cài thủ công để chọn ngắt kết nối.", "An AI connection is using the app files. Open the installer manually to disconnect it.");
+            case "setup:12": return L("Không kiểm tra được ứng dụng đang chạy. Hãy mở bộ cài thủ công để thử lại.", "Could not check for running apps. Open the installer manually and try again.");
+            case "setup:2": return L("Bộ cài đã dừng. Kiểm tra kết nối AI hoặc mở bộ cài thủ công.", "Setup stopped. Check AI connections or run the installer manually.");
+            case "unchanged": return L("Bộ cài đã chạy nhưng phiên bản chưa đổi. Hãy tải bộ cài thủ công.", "The installer finished but the version did not change. Download the installer manually.");
+            case "checksum": return L("Tệp cài không khớp mã SHA-256. Vui lòng tải lại bộ cài.", "The installer failed SHA-256 verification. Download it again.");
+            default: return L("Hãy mở lại BuildRelay và thử cập nhật từ Cài đặt.", "Reopen BuildRelay and try updating from Settings.");
         }
     }
 
@@ -171,16 +175,16 @@ internal sealed class ApplyUpdate : Form {
         complete = true;
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         bool ok = status == "installed";
-        heading.Text = ok ? "Đã cập nhật BuildRelay" : "Cập nhật chưa hoàn tất";
+        heading.Text = ok ? L("Đã cập nhật BuildRelay", "BuildRelay updated") : L("Cập nhật chưa hoàn tất", "Update incomplete");
         heading.ForeColor = ok ? Green : Red;
         detail.Text = !ok ? Explain(status) : launchFailed ?
-            "Đã cài xong nhưng không tự mở được. Hãy mở BuildRelay từ menu Start." :
-            launch ? "Đang mở lại BuildRelay v" + wanted + "…" : "Bạn có thể mở BuildRelay bất cứ lúc nào.";
-        stage.Text = ok ? "Đã cài v" + wanted : "Mã lỗi  ·  " + status;
+            L("Đã cài xong nhưng không tự mở được. Hãy mở BuildRelay từ menu Start.", "Installation finished. Open BuildRelay from the Start menu.") :
+            launch ? L("Đang mở lại BuildRelay v", "Reopening BuildRelay v") + wanted + "…" : L("Bạn có thể mở BuildRelay bất cứ lúc nào.", "You can open BuildRelay at any time.");
+        stage.Text = ok ? L("Đã cài v", "Installed v") + wanted : L("Mã lỗi  ·  ", "Error code  ·  ") + status;
         foreach (var bar in bars) bar.BackColor = ok ? Green : Red;
         done.Visible = true;
         openOnClick = ok && !launch;
-        done.Text = openOnClick ? "Mở BuildRelay" : "Đóng";
+        done.Text = openOnClick ? L("Mở BuildRelay", "Open BuildRelay") : L("Đóng", "Close");
         if (ok && !launchFailed) {
             timer.Interval = launch ? 1800 : 12000;
             timer.Start();
@@ -237,7 +241,7 @@ internal sealed class ApplyUpdate : Form {
                 Application.Run(window);
         } catch (Exception error) {
             try { if (!File.Exists(Result)) File.WriteAllText(Result, "error:" + error.GetType().Name); } catch {}
-            MessageBox.Show("Không thể hiển thị tiến trình. Hãy mở BuildRelay để kiểm tra phiên bản.", "BuildRelay");
+            MessageBox.Show(L("Không thể hiển thị tiến trình. Hãy mở BuildRelay để kiểm tra phiên bản.", "Could not display progress. Open BuildRelay to check the version."), "BuildRelay");
         }
     }
 }

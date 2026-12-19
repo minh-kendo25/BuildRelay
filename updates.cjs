@@ -427,7 +427,8 @@ function onQuit(
         asset.digest.slice(7),
         restart ? 'restart' : 'quit',
       ],
-      { detached: true, windowsHide: false, stdio: 'ignore', cwd: root },
+      { detached: true, windowsHide: false, stdio: 'ignore', cwd: root,
+        env: { ...process.env, BUILDRELAY_UPDATE_LANGUAGE: require('./locale.cjs').language() } },
     )
     child.on('error', () => {
       try {

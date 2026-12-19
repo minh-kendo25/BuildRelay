@@ -28,24 +28,24 @@ function interfaces(source = os.networkInterfaces()) {
     .sort((a, b) => Number(a.virtual) - Number(b.virtual))
 }
 const addresses = () => interfaces().map((entry) => entry.ip)
-function joinError(error, ip, platform) {
+function joinError(error, ip, platform, tr = (value) => value) {
   const machine = ip + ':' + port
   if (error.message === 'HTTP 403')
-    return 'Mã mời đã hết hiệu lực. Hãy sao chép mã mới từ máy giữ phòng.'
+    return tr('Mã mời đã hết hiệu lực. Hãy sao chép mã mới từ máy giữ phòng.')
   if (['EACCES', 'EPERM'].includes(error.code) && platform === 'darwin')
-    return 'macOS chưa cho BuildRelay truy cập mạng nội bộ. Vào Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Mạng cục bộ.'
+    return tr('macOS chưa cho BuildRelay truy cập mạng nội bộ. Vào Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Mạng cục bộ.')
   if (/CERT|SELF_SIGNED|VERIFY_LEAF|ALTNAME/.test(error.code || ''))
-    return 'Không xác thực được máy giữ phòng. Hãy sao chép mã mời mới từ đúng máy.'
+    return tr('Không xác thực được máy giữ phòng. Hãy sao chép mã mời mới từ đúng máy.')
   if (error.code === 'ECONNREFUSED')
     return (
-      'Máy giữ phòng không nhận kết nối tại ' +
+      tr('Máy giữ phòng không nhận kết nối tại ') +
       machine +
-      '. Mở BuildRelay và kiểm tra phòng đang hoạt động.'
+      tr('. Mở BuildRelay và kiểm tra phòng đang hoạt động.')
     )
   return (
-    'Không kết nối được đến ' +
+    tr('Không kết nối được đến ') +
     machine +
-    '. Kiểm tra hai máy cùng mạng, quyền Mạng cục bộ trên Mac và tường lửa máy giữ phòng.'
+    tr('. Kiểm tra hai máy cùng mạng, quyền Mạng cục bộ trên Mac và tường lửa máy giữ phòng.')
   )
 }
 function create() {

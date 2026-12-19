@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 const methods = [
   'init',
+  'setLanguage',
   'deviceInfo',
   'connectCodex',
   'reportSettings',

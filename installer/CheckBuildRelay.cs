@@ -105,7 +105,7 @@ internal static class CheckBuildRelay {
         var watch = Stopwatch.StartNew();
         while (true) {
             int state = Check(exe, false);
-            if (state != Busy || watch.ElapsedMilliseconds >= 4000) return state;
+            if ((state != Busy && state != Unknown) || watch.ElapsedMilliseconds >= 4000) return state;
             Thread.Sleep(200);
         }
     }

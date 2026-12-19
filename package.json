@@ -1,7 +1,7 @@
 {
   "name": "buildrelay",
   "productName": "BuildRelay",
-  "version": "0.12.17",
+  "version": "0.12.18",
   "description": "Android and iOS project handoff for desktop",
   "author": "The Ocean Dev",
   "main": "main.cjs",
@@ -11,7 +11,7 @@
     "start": "npm run bundle && electron .",
     "win": "npm run bundle && node installer/compile.cjs && electron-builder --win nsis --x64",
     "smoke": "npm run bundle && electron . --smoke",
-    "test": "node --experimental-detect-module --test tests/toolchain.test.cjs tests/migration.test.mjs tests/updates.test.cjs tests/workflow.test.mjs tests/runner.test.cjs tests/mobile.test.mjs tests/access.test.cjs tests/presence.test.cjs tests/free.test.mjs tests/studio.test.mjs tests/devices.test.cjs tests/reliability.test.mjs tests/iphone.test.cjs",
+    "test": "node --experimental-detect-module --test tests/toolchain.test.cjs tests/migration.test.mjs tests/updates.test.cjs tests/workflow.test.mjs tests/runner.test.cjs tests/mobile.test.mjs tests/access.test.cjs tests/presence.test.cjs tests/free.test.mjs tests/studio.test.mjs tests/devices.test.cjs tests/reliability.test.mjs tests/iphone.test.cjs tests/language.test.cjs",
     "mac": "npm run bundle && electron-builder --mac dmg --arm64 --x64",
     "server": "node server.cjs"
   },
@@ -19,6 +19,8 @@
     "appId": "com.theoceandev.buildrelay",
     "files": [
       "main.cjs",
+      "locale.cjs",
+      "english.json",
       "runner.cjs",
       "project-codex.cjs",
       "access.cjs",
@@ -36,7 +38,7 @@
       "firebase-config.json"
     ],
     "directories": {
-      "output": "release/v0.12.17"
+      "output": "release/v0.12.18"
     },
     "win": {
       "extraResources": [
@@ -62,9 +64,12 @@
       "allowElevation": true,
       "installerSidebar": "build/installerSidebar.bmp",
       "installerLanguages": [
+        "en_US",
         "vi_VN"
       ],
-      "language": "1066",
+      "language": "1033",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true,
       "include": "installer/setup.nsh",
       "createDesktopShortcut": true,
       "runAfterFinish": true

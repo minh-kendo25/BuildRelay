@@ -1,3 +1,4 @@
+const { tr } = require('./locale.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 const { promisify } = require('node:util')
@@ -49,7 +50,7 @@ async function toolchain(platform, {
         if (!(await valid(dir))) dir = null
       }
     }
-    if (!dir) return { issue: 'Chưa tìm thấy Xcode có SDK iOS. Kiểm tra Xcode và Command Line Tools trên Mac.' }
+    if (!dir) return { issue: tr('Chưa tìm thấy Xcode có SDK iOS. Kiểm tra Xcode và Command Line Tools trên Mac.') }
     return { vars: { DEVELOPER_DIR: dir } }
   }
   if (platform === 'Android') {
@@ -62,7 +63,7 @@ async function toolchain(platform, {
         await check(p.join(dir, 'build-tools'), 'directory'))
         return { vars: { ANDROID_HOME: dir, ANDROID_SDK_ROOT: dir } }
     }
-    return { issue: 'Chưa tìm thấy Android SDK mặc định. Kiểm tra sdk.dir trong local.properties hoặc SDK Manager.' }
+    return { issue: tr('Chưa tìm thấy Android SDK mặc định. Kiểm tra sdk.dir trong local.properties hoặc SDK Manager.') }
   }
   return {}
 }

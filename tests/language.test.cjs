@@ -1,0 +1,20 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { tr, language, setLanguage } = require('../locale.cjs')
+
+test('switch language without changing unknown content or project identifiers', async () => {
+  const { promptFor } = await import('../src/prompts.js')
+  const id = '8549d80a-8df7-4465-a053-a23041d47a93'
+  const prompt = () => promptFor({command:'BuildRelay',args:[],writable:[id]}, { id }, 'Codex', 'iOS', [])
+  assert.equal(language(), 'vi')
+  assert.equal(tr('Cài đặt'), 'Cài đặt')
+  const vi = prompt()
+  setLanguage('en')
+  assert.equal(tr(' Cài đặt '), ' Settings ')
+  assert.equal(tr('Dự án của Minh'), 'Dự án của Minh')
+  const en = prompt()
+  assert.ok(vi.includes(id) && en.includes(id))
+  assert.match(en, /English/)
+  assert.doesNotMatch(en, /[À-ỹ]/)
+  assert.equal(setLanguage('unknown'), 'vi')
+})
