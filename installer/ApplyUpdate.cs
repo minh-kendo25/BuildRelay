@@ -113,11 +113,11 @@ internal sealed class ApplyUpdate : Form {
         Invoke(new Action(delegate { ShowStep(number, title); }));
     }
 
-    static bool Installed(string exe, Version wanted) {
-        if (!File.Exists(exe)) return false;
+    static int CompareInstalled(string exe, Version wanted) {
+        if (!File.Exists(exe)) return -1;
         var info = FileVersionInfo.GetVersionInfo(exe);
-        return info.FileMajorPart == wanted.Major && info.FileMinorPart == wanted.Minor &&
-            info.FileBuildPart == wanted.Build;
+        var found = new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
+        return found.CompareTo(new Version(wanted.Major, wanted.Minor, wanted.Build));
     }
 
     string Install() {
@@ -126,7 +126,9 @@ internal sealed class ApplyUpdate : Form {
                 if (!process.WaitForExit(90000)) return "busy";
             }
         } catch (ArgumentException) { /* Already exited. */ }
-        if (Installed(exe, wanted)) return "installed";
+        int comparison = CompareInstalled(exe, wanted);
+        if (comparison > 0) return "newer";
+        if (comparison == 0) return "installed";
         Step(2, "Đang kiểm tra bộ cài");
         var installer = Path.Combine(Root, "BuildRelay-Windows-x64.exe");
         using (var file = new FileStream(installer, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -138,18 +140,22 @@ internal sealed class ApplyUpdate : Form {
             var info = new ProcessStartInfo(installer, "/S --updated /D=" + Path.GetDirectoryName(exe));
             info.UseShellExecute = false;
             info.WorkingDirectory = Root;
+            comparison = CompareInstalled(exe, wanted);
+            if (comparison > 0) return "newer";
+            if (comparison == 0) return "installed";
             using (var setup = Process.Start(info)) {
                 setup.WaitForExit();
                 if (setup.ExitCode != 0) return "setup:" + setup.ExitCode;
             }
         }
         Step(4, "Đang xác nhận phiên bản");
-        return Installed(exe, wanted) ? "installed" : "unchanged";
+        return CompareInstalled(exe, wanted) == 0 ? "installed" : "unchanged";
     }
 
     static string Explain(string code) {
         switch (code) {
             case "busy":
+            case "newer": return "Máy đã có phiên bản mới hơn. Đã dừng để giữ nguyên bản đang cài.";
             case "setup:10": return "BuildRelay hoặc lệnh CLI vẫn đang chạy. Chờ lệnh hoàn tất rồi thử lại.";
             case "setup:11": return "Kết nối AI đang giữ tệp ứng dụng. Mở bộ cài thủ công để chọn ngắt kết nối.";
             case "setup:12": return "Không kiểm tra được ứng dụng đang chạy. Hãy mở bộ cài thủ công để thử lại.";

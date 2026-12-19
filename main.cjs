@@ -258,7 +258,15 @@ function publish(payload, access) {
       grants: access.grants,
       deviceId: settings.deviceId,
       devices: (payload.devices || [])
-        .map(({ id, name, os, time, reports, codexProjects }) => ({
+        .map(({ id, name, os, time, reports, codexProjects, receiverEpochs, iphoneDebug }) => ({
+          iphoneDebug: os === 'darwin' && iphoneDebug === true,
+          receiverEpochs: Object.fromEntries(
+            Object.entries(receiverEpochs || {}).filter(([route, since]) =>
+              Number.isSafeInteger(since) && since > 0 &&
+              ids.has(route.split('/')[0]) &&
+              Array.isArray(codexProjects) && codexProjects.includes(route),
+            ),
+          ),
           codexProjects: Array.isArray(codexProjects)
             ? codexProjects.filter(
                 (v) => typeof v === 'string' && ids.has(v.split('/')[0]),
@@ -289,6 +297,7 @@ let roomServer, roomData, roomConfig, opening
 function identity() {
   return {
     id: settings.deviceId,
+    iphoneDebug: process.platform === 'darwin',
     receiverEpochs: Object.fromEntries(Object.entries(reports.active())
       .filter(([, v]) => v.projectSince)
       .map(([k,v]) => [JSON.parse(k).slice(1).join('/'),v.projectSince])),

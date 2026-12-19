@@ -221,7 +221,8 @@ async function poll() {
         update(packet.result || items)
       else {
         const routes = JSON.stringify(
-          devices.map(({ id, name, reports, codexProjects, receiverEpochs }) => [
+          devices.map(({ id, name, reports, codexProjects, receiverEpochs, iphoneDebug }) => [
+            iphoneDebug,
             receiverEpochs,
             id,
             name,

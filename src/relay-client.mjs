@@ -84,6 +84,7 @@ export async function readReports(
         platform: r.platform,
         deviceId: r.deviceId,
         sentByMe: r.senderId === deviceId,
+        ...(r.operation === 'iphone-debug' ? { operation: r.operation } : {}),
         state: r.state,
         result: r.steps?.[r.index]?.result,
         role: r.steps?.[r.index]?.role,

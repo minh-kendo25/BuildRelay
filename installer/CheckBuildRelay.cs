@@ -85,9 +85,13 @@ internal static class CheckBuildRelay {
                         process.Kill();
                         if (!process.WaitForExit(4000)) return Unknown;
                     }
+                } catch (ManagementException) {
+                    if (!process.HasExited) return Unknown;
                 } catch (InvalidOperationException) {
                     if (!process.HasExited) return Unknown;
-                } catch (Win32Exception) {
+                } catch (Win32Exception e) {
+                    // ERROR_INVALID_PARAMETER when a PID disappeared after enumeration.
+                    if (e.NativeErrorCode == 87 && process.HasExited) continue;
                     return Unknown;
                 }
             }
@@ -95,11 +99,22 @@ internal static class CheckBuildRelay {
         return result;
     }
 
+    // Electron children can outlive the desktop for a moment. Only wait
+    // for busy processes in this installation. Never disconnect a bridge here.
+    static int WaitForExit(string exe) {
+        var watch = Stopwatch.StartNew();
+        while (true) {
+            int state = Check(exe, false);
+            if (state != Busy || watch.ElapsedMilliseconds >= 4000) return state;
+            Thread.Sleep(200);
+        }
+    }
+
     static int Main(string[] args) {
         try {
             if (args.Length != 2 || !String.Equals(Path.GetFileName(args[0]), "BuildRelay.exe", StringComparison.OrdinalIgnoreCase))
                 return Unknown;
-            if (args[1] == "check") return Check(args[0], false);
+            if (args[1] == "check") return WaitForExit(args[0]);
             if (args[1] != "disconnect") return Unknown;
             int result = Check(args[0], true);
             if (result != 0) return result;

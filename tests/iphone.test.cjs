@@ -4,8 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {debugPhone} = require('../iphone.cjs')
 const tmp = require('node:os').tmpdir()
-for (const mode of ['success','cancel','changed','busy','locked','bad-install','crash','abort']) {
-  test('local Debug flow with mocked Xcode · '+mode,{skip:process.platform!=='darwin' || !fs.existsSync('/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild')},async t=>{
+for (const mode of ['success','cancel','changed','busy','locked','bad-install','crash','abort','sdk','denied','no-signing']) {
+  test('local Debug flow with mocked Xcode · '+mode,async t=>{
     const folder=fs.mkdtempSync(path.join(tmp,'br-fixture-'))
     t.after(()=>fs.rmSync(folder,{recursive:true,force:true}))
     const dir=path.join(folder,'iosApp','Demo.xcodeproj','xcshareddata','xcschemes')
@@ -16,8 +16,12 @@ for (const mode of ['success','cancel','changed','busy','locked','bad-install','
     const run=async(file,args)=>{
       let stdout=''
       if(args.includes('-version'))stdout='Xcode 27.3'
-      if(file==='/bin/ps' && mode==='busy')stdout='/usr/bin/xcodebuild'
-      if(file==='/usr/bin/security')stdout='Apple Development: demo'
+      if(args.includes('--show-sdk-version') && mode!=='sdk')stdout='27.3'
+      if(file==='/bin/ps') {
+        if(mode==='denied') throw Error('operation not permitted')
+        stdout=mode==='busy'?'/usr/bin/xcodebuild':'/usr/bin/other'
+      }
+      if(file==='/usr/bin/security' && mode!=='no-signing')stdout='Apple Development: demo'
       if(file==='/usr/bin/plutil')stdout='org.example.app'
       if(args.includes('devicectl')){
         let result={}
@@ -44,7 +48,7 @@ for (const mode of ['success','cancel','changed','busy','locked','bad-install','
       }
       return {stdout}
     }
-    const value=await debugPhone({folder,valid:()=>valid,dialog:{showMessageBox:async()=>({response:mode==='cancel'?0:1})}},run)
+    const value=await debugPhone({folder,valid:()=>valid,dialog:{showMessageBox:async()=>({response:mode==='cancel'?0:1})}},run,async()=>({vars:{DEVELOPER_DIR:'/mock/Xcode.app/Contents/Developer'}}))
     assert.equal(value.ok,mode==='success',value.answer)
     assert.deepEqual(calls,mode==='abort'?['build']:mode==='bad-install'?['build','install']:['success','crash'].includes(mode)?['build','install','launch']:[])
   })

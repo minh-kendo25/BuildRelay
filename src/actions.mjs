@@ -43,7 +43,12 @@ export function receivers(devices, project, sender) {
         lastSeen: d.time,
         ...(Array.isArray(d.codexProjects) &&
         d.codexProjects.includes(project + '/' + platform)
-          ? { projectMode: true, receiverEpoch: d.receiverEpochs?.[project + '/' + platform] }
+          ? {
+              projectMode: true,
+              receiverEpoch: d.receiverEpochs?.[project + '/' + platform],
+              ...(platform === 'iOS' && d.os === 'darwin' && d.iphoneDebug === true
+                ? { iphoneDebug: true } : {}),
+            }
           : {}),
       }))
   })
@@ -109,7 +114,7 @@ export const actions = {
   },
   request_job: {
     description:
-      'Queue a project handoff for human approval. Use reports to find a projectMode deviceId for Codex to run the prompt automatically after approval. OS win32 or darwin. For a build-only Debug install on a USB iPhone, set operation=iphone-debug (local confirmation on Mac). Specify both reviewer and tester to run three stages.',
+      'Queue a project handoff for human approval. Use reports to find a projectMode deviceId for Codex to run the prompt automatically after approval. OS win32 or darwin. For a build-only Debug install on a USB iPhone, choose a target with iphoneDebug=true and set operation=iphone-debug (local confirmation on Mac). Specify both reviewer and tester to run three stages.',
     inputSchema: {
       projectId: id,
       platform: side,
@@ -395,6 +400,8 @@ export function prepare(
     const target = targets[0]
     if (data.operation && (!target || data.os !== 'darwin' || data.platform !== 'iOS' || data.role !== 'work'))
       throw Error('iPhone Debug requires an enabled Mac iOS project receiver.')
+    if (data.operation && !target?.iphoneDebug)
+      throw Error('Update BuildRelay on the Mac and wait for iphoneDebug=true in reports.')
     const job = makeJob({
       ...data,
       project,
@@ -405,6 +412,7 @@ export function prepare(
       (j) =>
         !j.relayReport &&
         j.operation === data.operation &&
+        (j.state === 'running' || !target?.receiverEpoch || j.receiverEpoch === target.receiverEpoch) &&
         j.deviceId === target?.deviceId &&
         (!target || j.senderId === deviceId) &&
         !['done', 'cancelled', 'failed'].includes(j.state) &&

@@ -150,6 +150,7 @@ function roomState(initial, save) {
       id: device.id,
       os: device.os,
       name: device.name.slice(0, 48),
+      iphoneDebug: device.os === 'darwin' && device.iphoneDebug === true,
       version: String(device.version).slice(0, 20),
       receiverEpochs: Object.fromEntries(Object.entries(device.receiverEpochs || {})
         .filter(([k,v]) => k.length <= 48 && Number.isSafeInteger(v) && v > 0)

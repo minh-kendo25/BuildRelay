@@ -288,12 +288,22 @@ test(
           '/target:winexe',
           '/codepage:65001',
           '/define:UPDATE_TEST',
+          '/reference:System.Management.dll',
           '/out:' + path.join(dir, name + '.exe'),
           src,
         ],
         { windowsHide: true },
       )
     }
+    compile('CheckBuildRelay', fs.readFileSync('installer/CheckBuildRelay.cs', 'utf8'))
+    compile('BuildRelay', 'class Dummy { static void Main(){System.Threading.Thread.Sleep(1400);} }')
+    const fixture = path.join(dir, 'BuildRelay.exe')
+    const check = path.join(dir, 'CheckBuildRelay.exe')
+    const closing = cp.spawn(fixture, [], { windowsHide: true, stdio: 'ignore' })
+    const closed = new Promise(resolve => closing.once('exit', resolve))
+    const checked = cp.spawnSync(check, [fixture, 'check'], { windowsHide: true, timeout: 10000 })
+    assert.equal(await closed, 0)
+    assert.equal(checked.status, 0)
     compile(
       'ApplyUpdate',
       fs.readFileSync(path.resolve('installer/ApplyUpdate.cs'), 'utf8'),
@@ -339,6 +349,7 @@ test(
     }
     for (const [mode, result] of [
       ['tamper', 'checksum'],
+      ['newer', 'newer'],
       ['error', 'setup:2'],
       ['bridge', 'setup:11'],
       ['check', 'setup:12'],
@@ -353,7 +364,8 @@ test(
         path.join(root, 'preview.png'),
       ])
         fs.rmSync(f, { force: true })
-      fs.writeFileSync(exe, 'original')
+      if (mode === 'newer') fs.copyFileSync(process.execPath, exe)
+      else fs.writeFileSync(exe, 'original')
       fs.writeFileSync(
         path.join(dir, 'mode'),
         ['quit', 'restart'].includes(mode) ? 'replace' : mode,
@@ -382,7 +394,7 @@ test(
         () => fs.existsSync(receipt) && fs.readFileSync(receipt, 'utf8'),
       )
       assert.equal(fs.readFileSync(receipt, 'utf8'), result)
-      if (mode === 'tamper')
+      if (mode === 'tamper' || mode === 'newer')
         assert.ok(!fs.existsSync(path.join(dir, 'invoked')))
       const preview = path.join(root, 'preview.png')
       await until(

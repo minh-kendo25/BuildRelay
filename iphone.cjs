@@ -58,12 +58,12 @@ function pickPhone(devices) {
   return d
 }
 
-async function debugPhone({folder,dialog,valid,signal,progress=()=>{},checkOnly=false}, execute=exec) {
+async function debugPhone({folder,dialog,valid,signal,progress=()=>{},checkOnly=false}, execute=exec, resolveTools=toolchain) {
   let release, temp, stage = 'kiểm tra dự án'
   try {
     const root = fs.realpathSync(folder)
     const {project,scheme} = projectAt(root)
-    const {vars,issue} = await toolchain('iOS')
+    const {vars,issue} = await resolveTools('iOS', {signal})
     if (!vars?.DEVELOPER_DIR) throw Error(issue || 'Cần Xcode trên Mac.')
     const env = {...process.env,...vars}
     for (const k of Object.keys(env)) if (/TOKEN|SECRET|API_KEY|ELECTRON_RUN_AS_NODE/i.test(k)) delete env[k]
@@ -92,6 +92,7 @@ async function debugPhone({folder,dialog,valid,signal,progress=()=>{},checkOnly=
     stage='kiểm tra Xcode và SDK'
     const sdk=await run('/usr/bin/xcrun',['--sdk','iphoneos','--show-sdk-version'])
     const version=(await run('/usr/bin/xcodebuild',['-version'])).split('\n')[0]
+    if (!sdk || !version) throw Error('Chưa xác nhận được Xcode và SDK iOS.')
     const phone = async () => {
       stage='nhận iPhone USB'
       const d=pickPhone((await device('list','devices')).devices)
@@ -104,6 +105,7 @@ async function debugPhone({folder,dialog,valid,signal,progress=()=>{},checkOnly=
     const checkIdle=async()=>{
       stage='kiểm tra tiến trình'
       const ps=await run('/bin/ps',['-A','-o','comm='])
+      if (!ps) throw Error('Chưa xác nhận được trạng thái build trên Mac.')
       if (/(^|\/)xcodebuild\s*$/m.test(ps)) throw Error('Đã có xcodebuild đang chạy. Chờ build đó kết thúc.')
     }
     await checkIdle()

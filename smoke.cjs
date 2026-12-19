@@ -18,11 +18,22 @@ module.exports = async (win, app) => {
     await wait(240)
   }
   await wait(900)
-  const screenshot = async (name) =>
-    fs.writeFileSync(
-      'work/' + name + '.png',
-      (await win.webContents.capturePage()).toPNG(),
-    )
+  const screenshot = async (name) => {
+    // A resized or occluded Windows surface may not have a frame yet.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const image = await win.webContents.capturePage()
+        assert.ok(!image.isEmpty(), 'Empty screenshot: ' + name)
+        fs.writeFileSync('work/' + name + '.png', image.toPNG())
+        return
+      } catch (error) {
+        if (error.message !== 'UnknownVizError' || attempt >= 2) throw error
+        console.warn('Retrying capture', name)
+        win.webContents.invalidate()
+        await wait(300)
+      }
+    }
+  }
   await screenshot('preview')
   assert.equal(await run('document.querySelectorAll(".card").length'), 0)
   assert.equal(
@@ -563,6 +574,8 @@ module.exports = async (win, app) => {
     await screenshot('codex-setup')
     await click('cancel')
     mac.codexProjects = [project.id + '/Android']
+    const epoch = Date.now() - 5000
+    mac.receiverEpochs = { [project.id + '/Android']: epoch }
     await lan.exchange(remote, { device: mac })
     let routes
     for (let i = 0; i < 22; i++) {
@@ -574,6 +587,7 @@ module.exports = async (win, app) => {
     assert.ok(
       routes.targets.some((t) => t.deviceId === mac.id && t.projectMode),
     )
+    assert.equal(routes.targets.find(t => t.deviceId === mac.id && t.projectMode).receiverEpoch, epoch)
     const handed = await cli(
       'handoff',
       '--device',
@@ -596,7 +610,7 @@ module.exports = async (win, app) => {
       (r) => r.id === handed.id,
     )
     assert.ok(
-      outgoing.approvedAt &&
+      outgoing.approvedAt && outgoing.receiverEpoch === epoch &&
         outgoing.deviceId === mac.id &&
         outgoing.senderId === pc.id,
     )

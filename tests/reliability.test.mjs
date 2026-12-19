@@ -12,7 +12,7 @@ import {card} from '../mobile/view.mjs'
 import {acquire,pickPhone} from '../iphone.cjs'
 
 const project = {type:'project',id:uuid()}, projectId=project.id
-const receiver = {id:uuid(),os:'darwin',reports:[projectId+'/iOS'],codexProjects:[projectId+'/iOS'],receiverEpochs:{[projectId+'/iOS']:100}}
+const receiver = {id:uuid(),os:'darwin',iphoneDebug:true,reports:[projectId+'/iOS'],codexProjects:[projectId+'/iOS'],receiverEpochs:{[projectId+'/iOS']:100}}
 const sender = uuid()
 const send = (rows,op,input,origin=sender) => prepare([project,...rows],projectId,op,{projectId,platform:'iOS',...input},uuid(),'win32',origin,[receiver])
 const request = {title:'Check',agent:'Codex',os:'darwin'}
@@ -62,6 +62,11 @@ test('different sender, retry, and device-specific review queue',()=>{
 test('Debug operation cannot fall back to an unrelated manual job',()=>{
   const input={...request,operation:'iphone-debug'}
   assert.ok(send([job],'request_job',input).item.operation)
+  const old = {...receiver,iphoneDebug:undefined}
+  assert.throws(()=>prepare([project],projectId,'request_job',
+    {projectId,platform:'iOS',...input},uuid(),'win32',sender,[old]), /iphoneDebug=true/)
+  const expired = {...job,receiverEpoch:50}
+  assert.equal(send([expired],'request_job',request).item.receiverEpoch,100)
   assert.throws(()=>send([],'request_job',{...input,os:'win32'}))
   assert.throws(()=>send([],'request_job',{...input,role:'inspect'}))
 })
