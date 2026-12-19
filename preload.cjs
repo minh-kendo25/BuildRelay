@@ -47,6 +47,19 @@ contextBridge.exposeInMainWorld(
   'relay',
   Object.fromEntries([
     [
+      'onDeviceClosing',
+      (fn) => {
+        ipcRenderer.once('deviceClosing', async () => {
+          try {
+            await fn()
+          } catch {
+          } finally {
+            ipcRenderer.send('deviceClosed')
+          }
+        })
+      },
+    ],
+    [
       'onUpdateProgress',
       (fn) => {
         ipcRenderer.on('updateProgress', (_, data) => fn(data))

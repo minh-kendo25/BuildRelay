@@ -1184,6 +1184,7 @@ draw()
 document.addEventListener('routes', () => {
   if (page !== 'devices' && !dialog.open && project) draw()
 })
+db.watchPresence()
 setInterval(services.tick, 1100)
 setInterval(confirmDelivery, 1100)
 setInterval(() => {

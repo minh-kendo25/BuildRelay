@@ -1,3 +1,4 @@
+import { deviceOnline } from './device-state.mjs'
 import * as db from './store'
 const { env } = db
 const osLabel = { win32: 'Windows', darwin: 'macOS' }
@@ -57,12 +58,7 @@ export function devicePage({
       .filter((d) => d.id !== current.id)
       .sort((a, b) => b.time - a.time)
     const list = [{ ...current, time: Date.now() }, ...remote]
-    const online = (d) =>
-      d.id === current.id ||
-      ((lan || cloud) &&
-        db.status === 'Đã đồng bộ' &&
-        Date.now() - d.time >= -5000 &&
-        Date.now() - d.time < (lan ? 10500 : 60000))
+    const online = (d) => deviceOnline(db, d)
     const count = list.filter(online).length
     const mode = (key, ico, name, detail, on) =>
       `<button data-act="device:${key}" class="network ${on ? 'chosen' : ''}"><b>${icon(ico)}</b><div>${name}<small>${detail}</small></div>${icon(on ? 'CircleCheck' : 'ChevronRight')}</button>`
@@ -74,11 +70,11 @@ export function devicePage({
         const label = self
           ? 'Máy này'
           : up
-            ? 'Đã phản hồi'
-            : lan
+            ? 'Đang kết nối'
+            : lan || d.offline
               ? 'Mất kết nối'
               : 'Chưa xác nhận'
-        const info = self ? 'Đang mở' : time(d.time)
+        const info = self ? (up ? 'Đang mở' : db.status) : time(d.time)
         return `<section class="deviceBox">
  <div class="flex"><span class="machine">${icon('Monitor')}</span><div class="machineName"><h2>${esc(d.name)}</h2><small>${esc(osLabel[d.os])} · v${esc(d.version)} · ${esc(d.id.slice(0, 5))}</small></div>
  <span class="end badge ${up ? 'up' : ''}">● ${label}</span></div>
@@ -100,7 +96,7 @@ export function devicePage({
    .map(([k, t]) => button('filter:' + k, '', t, filter === k ? 'active' : ''))
    .join('')}</div>
  ${pick}<div class="deviceGrid">${cards || '<p>Không có máy phù hợp.</p>'}</div>
- <details><summary>Cách kiểm tra kết nối</summary><p>LAN cập nhật mỗi 3 giây. Trên Firebase, bấm Kiểm tra để các máy đang mở phản hồi. Sau một phút, trạng thái cần được xác nhận lại. MCP cho biết phiên AI đang kết nối. Tự nhận dùng Codex CLI độc lập khi BuildRelay đang mở. Mỗi máy tự cấp quyền cho từng dự án và nền tảng.</p></details></div>`
+ <details><summary>Cách kiểm tra kết nối</summary><p>LAN cập nhật mỗi 3 giây. Firebase tự báo khi mở và thoát. Khi có nhiều máy online, mỗi máy báo lại sau 10 phút. Nếu mất mạng đột ngột, chấm xanh có thể còn hiện khoảng 12 phút. MCP cho biết phiên AI đang kết nối. Tự nhận dùng Codex CLI độc lập khi BuildRelay đang mở. Mỗi máy tự cấp quyền cho từng dự án và nền tảng.</p></details></div>`
   }
   async function handle(action) {
     const [, op, id] = action.split(':')

@@ -896,6 +896,7 @@ else {
       builder.reset()
     })
     win.on('close', (event) => {
+      if (released) return
       if (!windowsUpdate || !downloading || !settings.autoUpdate || installNow)
         return
       const choice = dialog.showMessageBoxSync(win, {
@@ -908,6 +909,34 @@ else {
         cancelId: 0,
       })
       if (choice === 0) event.preventDefault()
+    })
+    // An offline notice is best effort. A network outage must not block exit or updates.
+    let leaving = false,
+      released = false
+    win.on('close', (event) => {
+      if (
+        event.defaultPrevented ||
+        released ||
+        settings.mode !== 'cloud' ||
+        !cloudUser ||
+        win.webContents.isDestroyed()
+      )
+        return
+      event.preventDefault()
+      if (leaving) return
+      leaving = true
+      const release = () => {
+        clearTimeout(timeout)
+        ipcMain.removeListener('deviceClosed', ack)
+        released = true
+        if (!win.isDestroyed()) win.close()
+      }
+      const ack = (e) => {
+        if (e.sender === win.webContents) release()
+      }
+      const timeout = setTimeout(release, 1200)
+      ipcMain.on('deviceClosed', ack)
+      win.webContents.send('deviceClosing')
     })
     win.on('closed', () => {
       reports.stop()

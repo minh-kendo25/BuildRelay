@@ -1,3 +1,4 @@
+import { heartbeatDue } from './device-state.mjs'
 import { prepare } from './actions.mjs'
 import { duplicateSession, exhausted, quotaMessage } from './free.mjs'
 import { initializeApp } from 'firebase/app'
@@ -63,6 +64,10 @@ export function share() {
   if (env.mcp) return relay.publish(snapshot())
 }
 export let devices = []
+let lastSent = 0,
+  lastTick = Date.now(),
+  reconnect = false,
+  closing = false
 let lastCloudCheck = 0
 const lastProbes = new Map()
 let syncingDevice = false,
@@ -70,8 +75,11 @@ let syncingDevice = false,
   refreshTimer
 function scheduleDevice() {
   if (env.mode !== 'cloud' || waiting || quotaPaused || !env.device) return
-  clearTimeout(refreshTimer)
-  refreshTimer = setTimeout(() => announce(false).catch(() => {}), 1300)
+  if (closing || refreshTimer) return
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null
+    announce().catch(() => {})
+  }, 1300)
 }
 export async function announce(probe = false, rename = false) {
   if (env.mode === 'lan') {
@@ -85,6 +93,8 @@ export async function announce(probe = false, rename = false) {
     waiting ||
     quotaPaused ||
     !env.device ||
+    closing ||
+    globalThis.navigator?.onLine === false ||
     syncingDevice
   )
     return
@@ -98,24 +108,69 @@ export async function announce(probe = false, rename = false) {
       d.probe <= now + 5000 &&
       lastProbes.get(d.id) !== d.probe,
   )
-  if (!rename && !probe && started && !others.length) return
+  const handshake = !started || reconnect
+  if (
+    !rename &&
+    !probe &&
+    !handshake &&
+    !others.length &&
+    !heartbeatDue(devices, env.device.id, lastSent, now)
+  )
+    return
   syncingDevice = true
   try {
     const device = await relay.deviceInfo()
     const old = devices.find((d) => d.id === device.id)
+    if (closing) return
     const result = await save({
       ...device,
+      presence: 1,
       type: 'device',
       revision: old?.revision || 0,
-      probe: probe ? now : old?.probe || 0,
+      probe: probe || handshake ? now : 0,
     })
     if (probe) lastCloudCheck = now
     started = true
+    reconnect = false
+    lastSent = now
     for (const other of others) lastProbes.set(other.id, other.probe)
     return result
   } finally {
     syncingDevice = false
   }
+}
+export function watchPresence() {
+  if (env.mode !== 'cloud' || !env.device) return
+  const refresh = () => {
+    if (closing || waiting || quotaPaused) return
+    const now = Date.now()
+    if (now - lastTick > 90000) reconnect = true
+    lastTick = now
+    if (status === 'Đã đồng bộ') announce().catch(() => {})
+  }
+  setInterval(refresh, 30000)
+  window.addEventListener('offline', () => {
+    reconnect = true
+    render()
+  })
+  window.addEventListener('online', () => {
+    reconnect = true
+    refresh()
+    render()
+  })
+  relay.onDeviceClosing(async () => {
+    closing = true
+    const old = devices.find((d) => d.id === env.device.id)
+    if (
+      !old ||
+      waiting ||
+      quotaPaused ||
+      status !== 'Đã đồng bộ' ||
+      globalThis.navigator?.onLine === false
+    )
+      return
+    await save({ ...old, presence: 1, offline: true, probe: 0 })
+  })
 }
 export function destination(id) {
   return devices.find((d) => d.id === id)
@@ -252,6 +307,7 @@ export async function start(fn) {
     (snapshot) => {
       if (quotaPaused) return
       if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+        if (!snapshot.metadata.fromCache && !waiting) return
         if (!syncProblem) status = 'Chờ đồng bộ'
         render()
         return

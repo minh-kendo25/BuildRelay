@@ -1,3 +1,4 @@
+import { deviceOnline } from './device-state.mjs'
 import { phases, roles, systems } from './workflow.mjs'
 import { reportState } from './report-state.mjs'
 
@@ -125,10 +126,7 @@ export function reportPage({
   const machines = devices
     .map((d) => {
       const local = d.id === self.id
-      const recent =
-        db.status === 'Đã đồng bộ' &&
-        d.time <= Date.now() + 5000 &&
-        Date.now() - d.time < (env.mode === 'lan' ? 10500 : 60000)
+      const recent = deviceOnline(db,d,now)
       const sides = [],
         linked = []
       for (const id of ids.keys())
@@ -159,7 +157,7 @@ export function reportPage({
                 .join(' / ')
             : sides.length + ' kết nối tự nhận')
         : 'Chưa bật tự nhận'
-      return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])} · ${local ? 'Máy này' : recent ? 'Vừa phản hồi' : d.time ? 'Lần cuối ' + new Date(d.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xác nhận'}</small></div><i class="end lamp ${local || recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving} đang làm</b>` : ''}</div></article>`
+      return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])} · ${local ? (recent ? 'Máy này' : 'Máy này · Mất kết nối') : recent ? 'Đang kết nối' : d.offline ? 'Đã ngắt kết nối' : d.time ? 'Lần cuối ' + new Date(d.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xác nhận'}</small></div><i class="end lamp ${recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving} đang làm</b>` : ''}</div></article>`
     })
     .join('')
   const name = (id, os) => devices.find((d) => d.id === id)?.name || systems[os]

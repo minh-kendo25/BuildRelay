@@ -157,6 +157,34 @@ test('device compatibility and presence do not affect the selected Google worksp
   await db.announce(true)
   assert.equal(await db.announce(true), 'cooldown')
   assert.equal(writes, 3)
+  const clock = Date.now
+  const interval = globalThis.setInterval
+  let close
+  try {
+    globalThis.window = { addEventListener() {} }
+    globalThis.setInterval = () => {}
+    globalThis.relay.onDeviceClosing = (fn) => { close = fn }
+    db.watchPresence()
+    const now = clock()
+    rows.set(other.id, {
+      revision: 2,
+      payload: JSON.stringify({ ...probe, presence: 1, probe: 0 }),
+    })
+    snapshot()
+    Date.now = () => now + 600000
+    await db.announce()
+    await db.announce()
+    assert.equal(writes, 4)
+    assert.equal(JSON.parse(rows.get(local.id).payload).probe, 0)
+    await close()
+    await db.announce(true)
+    assert.equal(writes, 5)
+    assert.equal(JSON.parse(rows.get(local.id).payload).offline, true)
+  } finally {
+    Date.now = clock
+    globalThis.setInterval = interval
+    delete globalThis.window
+  }
   delete globalThis.relay
   delete globalThis.deviceTest
 })
@@ -178,4 +206,35 @@ test('physical Wi-Fi precedes virtual adapters and join failures identify their 
     lan.joinError({ code: 'ABORT_ERR' }, list[0].ip, 'darwin'),
     /192.168.1.219:45861/,
   )
+})
+
+test('green dots survive idle cloud sessions, expire on loss and respect LAN timing', async () => {
+  const { deviceOnline, heartbeatDue, heartbeat, expiry } = await import(
+    '../src/device-state.mjs'
+  )
+  const now = 2000000,
+    self = { id: 'self' },
+    peer = { id: 'mac', time: now, presence: 1 }
+  const db = { env: { mode: 'cloud', device: self }, status: 'Đã đồng bộ' }
+  assert.equal(deviceOnline(db, peer, now + heartbeat), true)
+  assert.equal(deviceOnline(db, peer, now + expiry), false)
+  assert.equal(deviceOnline(db, { ...peer, offline: true }, now), false)
+  assert.equal(
+    deviceOnline(db, { ...peer, presence: undefined }, now + 61000),
+    false,
+  )
+  assert.equal(heartbeatDue([self], self.id, now, now + heartbeat), false)
+  assert.equal(
+    heartbeatDue([self, peer], self.id, now, now + heartbeat - 1),
+    false,
+  )
+  assert.equal(heartbeatDue([self, peer], self.id, now, now + heartbeat), true)
+  assert.equal(heartbeatDue([self, peer], self.id, now, now + expiry), false)
+  db.status = 'Chờ đồng bộ'
+  assert.equal(deviceOnline(db, self, now), false)
+  assert.equal(deviceOnline(db, peer, now), false)
+  db.status = 'Đã đồng bộ'
+  db.env.mode = 'lan'
+  assert.equal(deviceOnline(db, peer, now + 10000), true)
+  assert.equal(deviceOnline(db, peer, now + 10500), false)
 })
