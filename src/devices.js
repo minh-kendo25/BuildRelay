@@ -2,6 +2,9 @@ import * as db from './store'
 const { env } = db
 const osLabel = { win32: 'Windows', darwin: 'macOS' }
 export function devicePage({
+  quickButton,
+  preferredSide,
+  selected,
   btn,
   icon,
   esc,
@@ -19,14 +22,37 @@ export function devicePage({
   const redraw = () => {
     if (active() && !dialog.open) draw()
   }
+  let picked, side
+  document.addEventListener('change', (e) => {
+    if (!active()) return
+    if (e.target.id === 'quickProject') {
+      picked = e.target.value
+      side = null
+      draw()
+    }
+    if (e.target.id === 'quickSide') {
+      side = e.target.value
+      draw()
+    }
+  })
   let filter = 'all',
     reported = 0
   document.addEventListener('devices', redraw)
-  setInterval(redraw, 12000)
+  setInterval(async () => {
+    if (!active() || dialog.open) return
+    env.device = await relay.deviceInfo()
+    redraw()
+  }, 12000)
   function render() {
     const lan = env.mode === 'lan',
       cloud = env.mode === 'cloud'
     const current = env.device
+    const projects = db.rows.filter((r) => r.type === 'project')
+    const p = projects.find((r) => r.id === picked) || selected()
+    const platform = p && (side || preferredSide(p))
+    const pick = p
+      ? `<div class="flex quickPick"><select id="quickProject" aria-label="Dự án">${projects.map((r) => `<option value="${esc(r.id)}" ${p.id === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select><select id="quickSide" aria-label="Nền tảng">${['Android', 'iOS'].map((s) => `<option ${platform === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>`
+      : ''
     const remote = db.devices
       .filter((d) => d.id !== current.id)
       .sort((a, b) => b.time - a.time)
@@ -56,7 +82,9 @@ export function devicePage({
         return `<section class="deviceBox">
  <div class="flex"><span class="machine">${icon('Monitor')}</span><div class="machineName"><h2>${esc(d.name)}</h2><small>${esc(osLabel[d.os])} · v${esc(d.version)} · ${esc(d.id.slice(0, 5))}</small></div>
  <span class="end badge ${up ? 'up' : ''}">● ${label}</span></div>
- <div class="deviceMeta flex"><span>${icon('Clock3')} ${esc(info)}</span><span>${icon('Plug')} ${up && d.agents?.length ? esc(d.agents.join(', ')) : 'Chưa thấy MCP'}</span></div>
+ <div class="deviceMeta flex"><span>${icon('Clock3')} ${esc(info)}</span><span>${icon('Plug')} ${up && d.agents?.length ? 'MCP · ' + esc(d.agents.join(', ')) : up ? 'MCP chưa hoạt động' : 'MCP · —'}</span></div>
+ ${p && up ? `<p class="reportState">${d.reports?.includes(p.id + '/' + platform) ? '● Đã bật tự nhận' : 'Tự nhận chưa bật'} · ${esc(platform)}</p>` : ''}
+ ${self && p ? quickButton(p, platform) : ''}
  ${self ? button('name', 'Pencil', 'Đổi tên', '') : ''}</section>`
       })
       .join('')
@@ -71,8 +99,8 @@ export function devicePage({
  ]
    .map(([k, t]) => button('filter:' + k, '', t, filter === k ? 'active' : ''))
    .join('')}</div>
- <div class="deviceGrid">${cards || '<p>Không có máy phù hợp.</p>'}</div>
- <details><summary>Cách kiểm tra kết nối</summary><p>LAN cập nhật mỗi 3 giây. Trên Firebase, bấm Kiểm tra để các máy đang mở phản hồi. Sau một phút, trạng thái cần được xác nhận lại. MCP báo kết nối của máy. Trợ lý cần lắng nghe đúng dự án để nhận việc.</p></details></div>`
+ ${pick}<div class="deviceGrid">${cards || '<p>Không có máy phù hợp.</p>'}</div>
+ <details><summary>Cách kiểm tra kết nối</summary><p>LAN cập nhật mỗi 3 giây. Trên Firebase, bấm Kiểm tra để các máy đang mở phản hồi. Sau một phút, trạng thái cần được xác nhận lại. MCP cho biết phiên AI đang kết nối. Tự nhận dùng Codex CLI độc lập khi BuildRelay đang mở. Mỗi máy tự cấp quyền cho từng dự án và nền tảng.</p></details></div>`
   }
   async function handle(action) {
     const [, op, id] = action.split(':')
@@ -193,6 +221,7 @@ export function devicePage({
     }
   }
   function enter() {
+    picked = side = null
     filter = 'all'
     relay.deviceInfo().then((info) => {
       env.device = info

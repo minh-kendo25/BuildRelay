@@ -141,6 +141,50 @@ function environment(source = process.env) {
       '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:' + (env.PATH || '')
   return env
 }
+async function registerCodex(
+  { id, command, bridge, snapshot, electron, exe },
+  exec = runFile,
+) {
+  if (!/^[a-f0-9-]{36}$/.test(id) || !id.replaceAll('-', ''))
+    throw Error('Invalid project')
+  const name = 'buildrelay_' + id.replaceAll('-', '')
+  const args = [bridge, snapshot, id]
+  const options = {
+    env: environment(),
+    windowsHide: true,
+    timeout: 12000,
+    cwd: os.homedir(),
+  }
+  const call = async (...params) =>
+    (await exec(exe, ['mcp', ...params], options)).stdout
+  const read = async () =>
+    JSON.parse(await call('list', '--json')).find((s) => s.name === name)
+  const matches = (s) =>
+    s?.enabled === true &&
+    s.transport?.type === 'stdio' &&
+    s.transport.command === command &&
+    JSON.stringify(s.transport.args) === JSON.stringify(args) &&
+    (!electron || s.transport.env?.ELECTRON_RUN_AS_NODE === '1')
+  const old = await read()
+  if (old)
+    return matches(old)
+      ? { ok: true }
+      : {
+          error:
+            'Tên MCP đã có cấu hình khác hoặc bị tắt. BuildRelay giữ nguyên cấu hình đó.',
+        }
+  await call(
+    'add',
+    name,
+    ...(electron ? ['--env', 'ELECTRON_RUN_AS_NODE=1'] : []),
+    '--',
+    command,
+    ...args,
+  )
+  return matches(await read())
+    ? { ok: true }
+    : { error: 'Codex chưa xác nhận cấu hình MCP.' }
+}
 function checkLimit(data) {
   const limits = data?.rateLimitsByLimitId?.codex || data?.rateLimits
   if (
@@ -420,9 +464,10 @@ function receiver({
     const saved = prefs()[key]
     return !!saved && saved.folder === pathFor(key) && !!saved.folder
   }
-  function revoke(id) {
+  function revoke(id, route) {
     const next = { ...prefs() }
     for (const key of Object.keys(next)) {
+      if (route && route !== key) continue
       if (id && JSON.parse(key)[1] !== id) continue
       if (running?.key === key) running.controller.abort()
       delete next[key]
@@ -552,6 +597,7 @@ function receiver({
   return { active, toggle, revoke, run, stop }
 }
 module.exports = {
+  registerCodex,
   receiver,
   probe,
   report,

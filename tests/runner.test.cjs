@@ -1,4 +1,48 @@
 const { test } = require('node:test')
+test('Codex setup scopes one MCP, reuses it and preserves other configs', async () => {
+  const { registerCodex } = require('../runner.cjs')
+  const servers = []
+  const cfg = {
+    id: require('node:crypto').randomUUID(),
+    exe: 'codex',
+    command: 'Build Relay.exe',
+    bridge: 'bridge',
+    snapshot: 'shared',
+    electron: true,
+  }
+  let writes = 0
+  const exec = async (exe, args, opts) => {
+    assert.equal(exe, cfg.exe)
+    assert.equal(opts.env.OPENAI_API_KEY, undefined)
+    if (args[1] === 'list') return { stdout: JSON.stringify(servers) }
+    writes++
+    assert.deepEqual(args.slice(3), [
+      '--env',
+      'ELECTRON_RUN_AS_NODE=1',
+      '--',
+      cfg.command,
+      'bridge',
+      'shared',
+      cfg.id,
+    ])
+    servers.push({
+      name: args[2],
+      enabled: true,
+      transport: {
+        type: 'stdio',
+        command: cfg.command,
+        args: args.slice(7),
+        env: { ELECTRON_RUN_AS_NODE: '1' },
+      },
+    })
+    return { stdout: '' }
+  }
+  assert.ok((await registerCodex(cfg, exec)).ok)
+  assert.ok((await registerCodex(cfg, exec)).ok)
+  servers[0].enabled = false
+  assert.ok((await registerCodex(cfg, exec)).error)
+  assert.equal(writes, 1)
+})
 const assert = require('node:assert/strict')
 const {
   receiver,

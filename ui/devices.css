@@ -83,6 +83,26 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 345px), 1fr));
   margin-bottom: 20px;
 }
+.quickPick {
+  margin-bottom: 16px;
+  gap: 10px;
+}
+.quickPick select {
+  width: auto;
+  max-width: 55%;
+}
+.quickCodex {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+}
+.quickCodex button {
+  justify-content: center;
+}
+.reportState {
+  font-size: 13px;
+  color: var(--text);
+}
 .deviceBox {
   padding: 20px;
   max-width: 570px;

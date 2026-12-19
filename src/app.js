@@ -340,6 +340,78 @@ function updatePresence(next) {
     if (panel.innerHTML !== detail) panel.innerHTML = detail
   }
 }
+let connecting = false
+function preferredSide(p) {
+  const linked = platforms.filter(
+    (side) => env.folders[JSON.stringify([db.scope, p.id, side])],
+  )
+  return linked.length === 1 ? linked[0] : env.mac ? 'iOS' : 'Android'
+}
+function quickButton(p, side) {
+  const shared = env.shared.includes(p.id)
+  const auto =
+    ['lan', 'cloud'].includes(env.mode) && !env.readOnly.includes(p.id)
+  const route = JSON.stringify([db.scope, p.id, side])
+  const on = !!env.autoReports?.[route]
+  const text = connecting
+    ? 'Đang kết nối…'
+    : !shared
+      ? 'Bật AI và kết nối Codex'
+      : 'Kết nối Codex'
+  return `<div class="quickCodex">${btn('quick:' + side + ':' + p.id, 'Plug', text, 'primary')}<small>${!shared ? (env.readOnly.includes(p.id) ? 'Bật quyền đọc. ' : 'Bật quyền ghi và điều phối. ') : ''}${auto ? (on ? 'Đã bật tự nhận' : 'Tự nhận báo cáo chỉ đọc') + ' · ' + esc(side) : 'Cấu hình MCP trên máy này'}</small></div>`
+}
+async function quickConnect(side, id) {
+  const p = projects.find((p) => p.id === id)
+  if (!p || !platforms.includes(side) || connecting) return
+  const scope = db.scope,
+    route = JSON.stringify([scope, id, side])
+  const valid = () => scope === db.scope && projects.some((p) => p.id === id)
+  const auto = ['cloud', 'lan'].includes(env.mode) && !env.readOnly.includes(id)
+  connecting = true
+  let rollback = false
+  dialog.close()
+  draw()
+  try {
+    if (auto && !env.folders[route]) {
+      const folder = await relay.folder(route)
+      if (!folder || !valid()) return
+      env.folders[route] = folder
+      env.autoReports = await relay.reportSettings()
+      await db.share()
+    }
+    if (!valid()) return
+    if (!env.shared.includes(id)) {
+      if (!(await changeAI(id))) return
+      rollback = true
+    }
+    if (!valid()) return
+    if (auto && !env.autoReports?.[route]) {
+      const result = await relay.toggleReports(route, true, p.name)
+      if (result.error) return msg(result.error)
+      if (!result.active || !valid()) return msg('Chưa bật tự nhận.')
+      env.autoReports = result.active
+    }
+    if (env.autoReports?.[route]) rollback = false
+    const result = await relay.connectCodex(id, route)
+    if (!valid()) return
+    if (result.ok) rollback = false
+    const active = !!env.autoReports?.[route]
+    const note =
+      (active ? 'Tự nhận ' + side + ' đã bật. ' : '') +
+      (result.error || 'Đã cấu hình MCP. Nếu chưa kết nối, mở lại Codex.')
+    if (result.ok) return msg(note)
+    modal(
+      p.name + ' · Codex',
+      '<p>' + esc(note) + '</p>' + btn('cancel', '', 'Xong', 'primary'),
+    )
+  } finally {
+    connecting = false
+    if (rollback && valid() && env.shared.includes(id)) await changeAI(id)
+    env.device = await relay.deviceInfo()
+    draw()
+    if (auto) db.announce(false, true).catch(() => {})
+  }
+}
 function projectSetup() {
   if (!project) return
   const allowed = env.writable.includes(project.id)
@@ -390,8 +462,9 @@ function mcp() {
     ${enabled && !web ? `<div role="status" aria-label="Tín hiệu trên máy này" class="aiSignals"><small class="aiLive" data-state="${projectSignals(id).state}">${projectSignals(id).label}</small><div class="signalsBody">${projectSignals(id).detail}</div></div>` : ''}
     <div class="flex">${select('Trợ lý', 'client', clients, client)}${select('Nền tảng', 'target', ['Chung', ...platforms], target)}</div>
     ${web ? '<small>ChatGPT web nhận bản tóm tắt. Các cần gạt chỉ áp dụng cho MCP và CLI.</small>' : ''}
-    ${btn('prompt', 'Copy', promptAction, 'primary')}
-    <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>
+    ${client === 'Codex' ? quickButton(pinnedProject, platforms.includes(target) ? target : preferredSide(pinnedProject)) : ''}
+    ${client === 'Codex' ? '<details><summary>Prompt thủ công</summary>' : ''}${btn('prompt', 'Copy', promptAction, 'primary')}
+    <details><summary>Xem prompt</summary><pre>${esc(preview)}</pre></details>${client === 'Codex' ? '</details>' : ''}
     ${web ? '' : `<details><summary>Dòng lệnh CLI</summary><pre>${esc(cliFor(env, id))}</pre>${btn('cli', 'Copy', 'Sao chép lệnh', 'outline')}</details>`}
     ${enabled ? '<details><summary>Cách kiểm tra kết nối</summary><p>Mở lại MCP sau khi cập nhật. BuildRelay kiểm tra phản hồi mỗi 15 giây và báo mất tín hiệu sau 45 giây. CLI chỉ ghi nhận lần gọi thành công. Giờ hiển thị theo máy này. Tên do trợ lý cung cấp. Để xem việc đang làm, mở Phiên AI.</p></details>' : ''}
     ${web ? '' : `<details><summary>Cấu hình MCP thủ công</summary><pre>${esc(connection(env, id, client))}</pre>${btn('config', 'Copy', 'Sao chép cấu hình', 'outline')}</details>`}
@@ -426,6 +499,9 @@ const studio = studioPage({
   act,
 })
 const devices = devicePage({
+  quickButton,
+  preferredSide,
+  selected: () => project,
   btn,
   icon,
   esc,
@@ -656,6 +732,7 @@ dialog.addEventListener('close', () => {
 
 async function act(action) {
   const [cmd, id] = action.split(':')
+  if (cmd === 'quick') return quickConnect(id, action.split(':')[2])
   if (cmd === 'device') return devices.handle(action)
   if (['studio:notifications', 'studio:push', 'studio:test'].includes(action))
     return studio.handle(action)

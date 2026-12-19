@@ -420,6 +420,40 @@ const handlers = {
     return room.key ? roomData(query) : lan.exchange(room, query)
   },
   allowRun: builder.arm,
+  async connectCodex(id, route) {
+    const runner = require('./runner.cjs')
+    if (test || !validId(id) || !settings.shared.includes(id))
+      return { error: 'Dự án chưa bật kết nối AI.' }
+    const saved =
+      reports.active()[route] &&
+      JSON.parse(route)[1] === id &&
+      settings.autoReports[route]
+    try {
+      const exe =
+        (saved &&
+          runner.executable({
+            approved: saved.exe,
+            selected: saved.selected,
+          })) ||
+        runner.executable() ||
+        (await runner.windowsPackageCLI())
+      if (!exe) return { error: runner.failures.missing }
+      if (!settings.shared.includes(id)) return { error: 'Kết nối AI đã tắt.' }
+      return await runner.registerCodex({
+        id,
+        command: mcpCommand || process.execPath,
+        bridge,
+        snapshot,
+        electron: !mcpCommand,
+        exe,
+      })
+    } catch {
+      return {
+        error:
+          'Chưa cấu hình được MCP. Kiểm tra Codex CLI và quyền ghi cấu hình.',
+      }
+    }
+  },
   reportSettings: reports.active,
   toggleReports: reports.toggle,
   runReport: reports.run,
@@ -505,7 +539,7 @@ const handlers = {
     })
     if (pick.canceled) return
     if (settings.folders[key] !== pick.filePaths[0])
-      reports.revoke(JSON.parse(key)[1])
+      reports.revoke(JSON.parse(key)[1], key)
     settings.folders[key] = pick.filePaths[0]
     save('settings', settings)
     return pick.filePaths[0]

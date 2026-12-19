@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Giao việc cho AI ở một máy. Nhận báo cáo từ máy kia ngay trong cuộc trò chuyện.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.2</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.3</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,7 +11,7 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-## Giám sát AI · v0.12.2
+## Giám sát AI · v0.12.3
 
 ![Dashboard BuildRelay trong bài kiểm thử LAN với ba máy mô phỏng](docs/reports.png)
 
@@ -21,9 +21,9 @@ Giao việc ngay trong cuộc trò chuyện với AI. Dashboard trên máy tính
 
 ### Thiết lập một lần
 
-1. Trong **Cài đặt → Thiết bị và mạng**, kết nối hai máy qua LAN hoặc đăng nhập cùng tài khoản Google. Chỉ chia sẻ mã mời LAN với máy tin cậy. Giữ BuildRelay chạy trên cả hai máy.
-2. Tạo dự án trên một máy trong **Cài đặt** nếu cần. Chờ dự án đồng bộ. Chọn đúng dự án ở thanh bên rồi mở **Cài đặt → [Tên dự án] · Thiết lập AI** trên mỗi máy.
-3. Trong **Kết nối và quyền AI**, bật kết nối và quyền ghi cho dự án. Liên kết đúng thư mục Git. Trên máy nhận, bật tự nhận cho từng nền tảng và xác nhận quyền chỉ đọc. Giữ riêng thư mục Android và iOS.
+2. Tạo dự án nếu cần. Trong **Thiết bị và mạng**, chọn dự án và nền tảng của máy này.
+3. Bấm **Kết nối Codex** trên thẻ **Máy này**. Lần đầu, chọn thư mục Git nếu cần và xác nhận tự nhận báo cáo. Thực hiện một lần trên mỗi máy. Giữ riêng Android và iOS.
+4. Nếu phiên Codex hiện tại chưa thấy MCP, mở lại Codex. Tự nhận qua CLI hoạt động độc lập với cửa sổ chat. Dự án chỉ đọc chỉ đăng ký MCP. Muốn tắt tự nhận, mở **Cài đặt → Thiết lập AI** của dự án.
 4. Dùng CLI hoặc kết nối MCP với AI bên gửi. Nếu đã cấu hình, mở lại phiên AI sau nâng cấp để nhận danh sách công cụ mới. Khi cần cấu hình lần đầu, mục **Kết nối và quyền AI** có hướng dẫn theo từng trợ lý.
 
 ### Phạm vi tự động
@@ -68,7 +68,7 @@ Nếu chưa thấy **Vẫn mở**, hãy thử mở lại BuildRelay từ **Ứng
 
 **Windows từ v0.6.1** · Lưu công việc và đóng cửa sổ BuildRelay. Nếu bộ cài phát hiện kết nối AI cũ giữ tệp trong thư mục đích, chọn **OK** để ngắt riêng kết nối đó. Bạn có thể giữ Codex mở. Kết nối lại MCP sau khi cập nhật.
 
-Khi có Node.js 20 trở lên trong thư mục cài đặt mặc định của Windows, cấu hình MCP mới chạy bằng Node riêng để tránh giữ tệp ứng dụng. Với kết nối cũ, vào **Kết nối AI** và sao chép prompt mới để cập nhật cấu hình cho từng dự án. Máy chưa có Node vẫn dùng được MCP qua Electron đi kèm.
+Khi có Node.js 20 trở lên trong thư mục cài đặt mặc định của Windows, cấu hình MCP mới chạy bằng Node riêng để tránh giữ tệp ứng dụng. Nút kết nối dùng Codex CLI để đăng ký MCP theo mã dự án và giữ nguyên cấu hình trùng tên nếu có khác biệt. Máy chưa có Node vẫn dùng được MCP qua Electron đi kèm.
 
 BuildRelay kiểm tra GitHub Releases khi khởi động và mỗi 6 giờ trong lúc chạy. Chọn **Tải bản mới** để mở gói phù hợp với máy trong trình duyệt, hoặc **Để sau** để hoãn thông báo phiên bản đó 24 giờ. Bạn có thể kiểm tra bất cứ lúc nào trong **Cài đặt → Kiểm tra cập nhật**.
 
@@ -121,6 +121,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.2/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.3/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

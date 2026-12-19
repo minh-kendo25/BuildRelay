@@ -177,9 +177,25 @@ module.exports = async (win, app) => {
             ? 'Automatic report'
             : 'Wrong request',
     }))
-    await settingsPage('setup')
-    await click('receiver:iOS')
-    await click('cancel')
+    ipcMain.removeHandler('connectCodex')
+    let paired
+    ipcMain.handle('connectCodex', (_, id, route) => {
+      paired = [id, JSON.parse(route).slice(1)]
+      return { ok: true }
+    })
+    await settingsPage('nav:devices')
+    await run(
+      "const sel=document.querySelector('#quickSide');sel.value='iOS';sel.dispatchEvent(new Event('change',{bubbles:true}))",
+    )
+    await click('quick:iOS:' + project.id)
+    await wait(360)
+    assert.deepEqual(paired, [project.id, [project.id, 'iOS']])
+    assert.match(
+      await run('document.querySelector("output").innerText'),
+      /Tự nhận iOS đã bật/,
+    )
+    assert.equal(await run('document.querySelector("dialog").open'), false)
+    await click('go:' + project.id)
     pickerDialog.showOpenDialog = pickFolder
     await lan.exchange(remote, { device: mac, item: autoRow })
     let received
@@ -374,6 +390,9 @@ module.exports = async (win, app) => {
     clipboard.writeText = (text) => {
       copied = text
     }
+    await run(
+      'document.querySelector("[data-act=prompt]").closest("details").open=true',
+    )
     await click('prompt')
   } finally {
     clipboard.writeText = original
