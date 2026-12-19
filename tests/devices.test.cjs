@@ -160,3 +160,22 @@ test('device compatibility and presence do not affect the selected Google worksp
   delete globalThis.relay
   delete globalThis.deviceTest
 })
+
+test('physical Wi-Fi precedes virtual adapters and join failures identify their cause', () => {
+  const entry = (address) => ({ family: 'IPv4', internal: false, address })
+  const list = lan.interfaces({
+    'vEthernet (WSL)': [entry('172.22.144.1')],
+    'VMware Network Adapter': [entry('192.168.67.1')],
+    'Wi-Fi': [entry('192.168.1.219')],
+  })
+  assert.equal(list[0].name, 'Wi-Fi')
+  assert.match(lan.joinError(Error('HTTP 403'), list[0].ip, 'darwin'), /mã mới/)
+  assert.match(
+    lan.joinError({ code: 'EPERM' }, list[0].ip, 'darwin'),
+    /Mạng cục bộ/,
+  )
+  assert.match(
+    lan.joinError({ code: 'ABORT_ERR' }, list[0].ip, 'darwin'),
+    /192.168.1.219:45861/,
+  )
+})

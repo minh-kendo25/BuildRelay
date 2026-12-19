@@ -36,6 +36,15 @@ module.exports = async (win, app) => {
   await click('nav:devices')
   await click('device:lan')
   await click('device:join')
+  await run(
+    "document.querySelector('dialog [name=value]').value='bad-code'; document.querySelector('dialog form').requestSubmit(); true",
+  )
+  await wait(300)
+  assert.match(
+    await run("document.querySelector('dialog .error').textContent"),
+    /sai định dạng/,
+  )
+  assert.equal(await run("document.querySelector('#lanProgress').hidden"), true)
   await click('cancel')
   await click('device:name')
   await submit('Máy Windows')
@@ -49,6 +58,8 @@ module.exports = async (win, app) => {
   // Real, isolated TLS traffic. Only bind to this test machine.
   const lan = require('./dist/lan.cjs')
   const realAddresses = lan.addresses
+  const realInterfaces = lan.interfaces
+  lan.interfaces = () => [{ name: 'Loopback test', ip: '127.0.0.1' }]
   lan.addresses = () => ['127.0.0.1']
   await run("relay.lanSetup('create','127.0.0.1')").catch(() => {})
   await wait(1800)
@@ -64,6 +75,10 @@ module.exports = async (win, app) => {
     safeStorage.decryptString(Buffer.from(saved.room, 'base64')),
   )
   const remote = lan.parse(lan.invite(room, '127.0.0.1'))
+  await click('device:address')
+  await run("document.querySelector('dialog form').requestSubmit(); true")
+  await wait(350)
+  assert.equal(await run('relay.init().then(e=>e.lanAddress)'), '127.0.0.1')
   const mac = {
     id: require('node:crypto').randomUUID(),
     os: 'darwin',
@@ -117,6 +132,7 @@ module.exports = async (win, app) => {
     0,
   )
   lan.addresses = realAddresses
+  lan.interfaces = realInterfaces
   console.log(
     'Three LAN devices, isolated workspace, directed job/chat and exit OK',
   )

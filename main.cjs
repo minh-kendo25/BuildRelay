@@ -263,16 +263,63 @@ const handlers = {
     return identity()
   },
   async lanSetup(action, value) {
-    if (!safeStorage.isEncryptionAvailable()) throw Error('No secure storage')
+    if (!safeStorage.isEncryptionAvailable())
+      return {
+        error: 'Không lưu được mã mời trong kho bảo mật của hệ điều hành.',
+      }
     let room
     if (action === 'create') {
       if (!lan.addresses().includes(value)) throw Error('Invalid interface')
       room = { ...lan.create(), ip: value }
       const check = await lan.listen(room, value, () => ({}))
       await new Promise((resolve) => check.close(resolve))
+    } else if (action === 'address') {
+      if (
+        settings.mode !== 'lan' ||
+        !settings.lanHost ||
+        !lan.addresses().includes(value)
+      )
+        return { error: 'Chọn địa chỉ Wi-Fi hoặc Ethernet hiện có trên máy.' }
+      const oldConfig = settings.room
+      const oldRoom = unlock(oldConfig)
+      if (value === oldRoom.ip) return { ip: value }
+      const room = { ...oldRoom, ip: value }
+      const encrypted = protect(room)
+      const state =
+        roomData ||
+        lan.roomState(read('lan-projects', []), (rows) =>
+          save('lan-projects', rows),
+        )
+      const server = await lan.listen(room, value, state)
+      try {
+        if (settings.mode !== 'lan' || settings.room !== oldConfig)
+          throw Error('Changed mode')
+        save('settings', { ...settings, room: encrypted })
+      } catch (error) {
+        server.close()
+        throw error
+      }
+      stopRoom()
+      settings.room = encrypted
+      roomServer = server
+      roomData = state
+      roomConfig = room
+      return { ip: value }
     } else if (action === 'join') {
-      room = lan.parse(value.trim())
-      await lan.exchange(room, { device: identity() })
+      try {
+        room = lan.parse(value.trim())
+      } catch {
+        return {
+          error:
+            'Mã mời chưa đủ hoặc sai định dạng. Hãy sao chép lại toàn bộ mã từ máy giữ phòng.',
+        }
+      }
+      try {
+        const result = await lan.exchange(room, { device: identity() })
+        if (!Array.isArray(result.devices)) throw Error('Invalid response')
+      } catch (error) {
+        return { error: lan.joinError(error, room.ip, process.platform) }
+      }
     } else throw Error('Invalid option')
     settings.room = protect(room)
     settings.lanHost = !!room.key
@@ -283,6 +330,7 @@ const handlers = {
     const room = await openRoom()
     if (!room.key) throw Error('Host only')
     clipboard.writeText(lan.invite(room, room.ip))
+    return room.ip
   },
   async lanSync(item, known) {
     const room = await openRoom()
@@ -313,7 +361,12 @@ const handlers = {
       version: app.getVersion(),
       device: identity(),
       addresses: lan.addresses(),
+      interfaces: lan.interfaces(),
       lanHost: settings.lanHost,
+      lanAddress:
+        settings.lanHost && settings.room
+          ? unlock(settings.room).ip
+          : undefined,
       roomId: settings.roomId,
       autoUpdate: !!settings.autoUpdate,
       mode: settings.mode,

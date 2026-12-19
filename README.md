@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.0</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.9.1</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -27,7 +27,7 @@ Chọn dự án rồi mở thẻ máy đích và bấm **Giao việc** hoặc **
 <details>
 <summary>Dữ liệu, mã mời và hạn mức</summary>
 
-- Phòng LAN dùng HTTPS trên IPv4 nội bộ, cổng TCP 45861. Giữ máy tạo phòng mở và kết nối cùng mạng. Không cần Google hoặc máy chủ bên ngoài. Nếu mạng chặn liên lạc giữa các thiết bị hoặc máy giữ phòng đổi IP, hãy kiểm tra mạng và tạo lại mã trên địa chỉ phù hợp.
+- Phòng LAN dùng HTTPS trên IPv4 nội bộ, cổng TCP 45861. Giữ máy tạo phòng mở và kết nối cùng mạng. Không cần Google hoặc máy chủ bên ngoài. Nếu mạng chặn liên lạc giữa các thiết bị hoặc máy giữ phòng đổi IP, bấm **Đổi địa chỉ LAN** trên máy giữ phòng, chọn IP Wi-Fi hoặc Ethernet rồi sao chép mã mời mới.
 - Người có mã mời và truy cập được máy giữ phòng có quyền đọc, sửa toàn bộ dự án trong phòng. Chỉ gửi mã riêng cho thiết bị tin cậy. Đóng phòng để vô hiệu hóa mã. Mở lại ứng dụng sau khi thoát thông thường sẽ kết nối lại phòng đã lưu.
 - Dự án phòng LAN lưu trên máy giữ phòng, tách riêng khỏi Google và danh sách cục bộ cá nhân. Khi tạo lại phòng trên cùng máy, dữ liệu phòng cũ vẫn còn. Không tự nhập dự án Google vào LAN. Mã nguồn và đường dẫn thư mục ở lại từng máy.
 - Trên Firebase, lần kiểm tra thủ công cách nhau ít nhất 30 giây trên mỗi máy. Một lần kiểm tra thường ghi một yêu cầu và tối đa một phản hồi từ mỗi máy khác đang mở. Sau 60 giây chưa có tín hiệu mới, trạng thái trở về **Chưa xác nhận**. Hạn mức Firebase vẫn dùng chung cho tất cả tài khoản.
@@ -249,6 +249,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.0/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.9.1/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

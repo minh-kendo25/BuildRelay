@@ -7,11 +7,46 @@ const port = 45861
 const allowed = (ip) =>
   isIPv4(ip) &&
   /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1$)/.test(ip)
-function addresses() {
-  return Object.values(os.networkInterfaces())
-    .flat()
-    .filter((n) => n.family === 'IPv4' && !n.internal && allowed(n.address))
-    .map((n) => n.address)
+function interfaces(source = os.networkInterfaces()) {
+  const virtual =
+    /vpn|virtual|vmware|vbox|hyper-v|vethernet|wsl|tunnel|loopback|tailscale|zerotier/i
+  return Object.entries(source)
+    .flatMap(([name, entries]) =>
+      entries
+        .filter(
+          (entry) =>
+            entry.family === 'IPv4' &&
+            !entry.internal &&
+            allowed(entry.address),
+        )
+        .map((entry) => ({
+          name,
+          ip: entry.address,
+          virtual: virtual.test(name),
+        })),
+    )
+    .sort((a, b) => Number(a.virtual) - Number(b.virtual))
+}
+const addresses = () => interfaces().map((entry) => entry.ip)
+function joinError(error, ip, platform) {
+  const machine = ip + ':' + port
+  if (error.message === 'HTTP 403')
+    return 'Mã mời đã hết hiệu lực. Hãy sao chép mã mới từ máy giữ phòng.'
+  if (['EACCES', 'EPERM'].includes(error.code) && platform === 'darwin')
+    return 'macOS chưa cho BuildRelay truy cập mạng nội bộ. Vào Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Mạng cục bộ.'
+  if (/CERT|SELF_SIGNED|VERIFY_LEAF|ALTNAME/.test(error.code || ''))
+    return 'Không xác thực được máy giữ phòng. Hãy sao chép mã mời mới từ đúng máy.'
+  if (error.code === 'ECONNREFUSED')
+    return (
+      'Máy giữ phòng không nhận kết nối tại ' +
+      machine +
+      '. Mở BuildRelay và kiểm tra phòng đang hoạt động.'
+    )
+  return (
+    'Không kết nối được đến ' +
+    machine +
+    '. Kiểm tra hai máy cùng mạng, quyền Mạng cục bộ trên Mac và tường lửa máy giữ phòng.'
+  )
 }
 function create() {
   const keys = selfsigned.generate(
@@ -181,7 +216,7 @@ async function listen(room, ip, state, number = port) {
   })
   return server
 }
-function exchange(room, query, number = port) {
+function exchange(room, query, number = port, deadline = 5500) {
   if (!allowed(room.ip)) throw Error('Forbidden IP')
   return new Promise((resolve, reject) => {
     const req = https.request(
@@ -195,7 +230,7 @@ function exchange(room, query, number = port) {
         ca: room.cert,
         rejectUnauthorized: true,
         headers: { authorization: 'Bearer ' + room.token },
-        signal: AbortSignal.timeout(5500),
+        signal: AbortSignal.timeout(deadline),
       },
       (res) => {
         let body = ''
@@ -205,6 +240,7 @@ function exchange(room, query, number = port) {
           if (body.length > 32000000) res.destroy(Error('Too large'))
         })
         res.on('error', reject)
+        res.on('aborted', () => reject(Error('Response interrupted')))
         res.on('end', () => {
           try {
             if (res.statusCode !== 200) throw Error('HTTP ' + res.statusCode)
@@ -222,6 +258,8 @@ function exchange(room, query, number = port) {
 module.exports = {
   create,
   addresses,
+  interfaces,
+  joinError,
   invite,
   parse,
   roomState,

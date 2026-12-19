@@ -64,7 +64,7 @@ export function devicePage({
       .join('')
     return `<div class="devices"><div class="flex title"><h1>Thiết bị</h1><span class="total">${count} / ${list.length} đang mở</span>${button('check', 'RefreshCw', 'Kiểm tra', 'end outline')}</div>
  <div class="networkRow">${mode('lan', 'Radio', 'Chung mạng LAN', lan ? (env.lanHost ? 'Máy giữ phòng' : 'Đã vào phòng') : 'Trực tiếp · Không qua Firebase', lan)}${mode('cloud', 'Cloud', 'Khác mạng', cloud ? 'Firebase · ' + esc(db.account) : 'Đồng bộ qua Google', cloud)}</div>
- <div class="flex deviceActions">${lan ? (env.lanHost ? button('copy', 'Copy', 'Sao chép mã mời', 'primary') : '') + button('leave', 'Unplug', env.lanHost ? 'Đóng phòng' : 'Rời phòng') : cloud ? `<small>${esc(db.status)} · Kiểm tra theo yêu cầu</small>` : `<small>Chọn cách kết nối để thấy các máy khác.</small>`}
+ <div class="flex deviceActions">${lan ? (env.lanHost ? button('copy', 'Copy', 'Sao chép mã mời', 'primary') + button('address', 'Settings2', 'Đổi địa chỉ LAN') + (env.lanAddress ? '<small>' + esc(env.lanAddress) + '</small>' : '') : '') + button('leave', 'Unplug', env.lanHost ? 'Đóng phòng' : 'Rời phòng') : cloud ? `<small>${esc(db.status)} · Kiểm tra theo yêu cầu</small>` : `<small>Chọn cách kết nối để thấy các máy khác.</small>`}
  ${lan && db.status !== 'Đã đồng bộ' ? '<small>Chưa liên lạc được với phòng</small>' : ''}</div>
  <div class="flex deviceFilters">${[
    ['all', 'Tất cả'],
@@ -119,8 +119,8 @@ export function devicePage({
       )
     }
     if (op === 'copy') {
-      await relay.copyRoom()
-      return msg('Đã chép mã mời. Chỉ gửi cho máy tin cậy.')
+      const ip = await relay.copyRoom()
+      return msg('Đã chép mã mời của phòng tại ' + ip)
     }
     if (op === 'leave')
       return modal(
@@ -139,13 +139,17 @@ export function devicePage({
         `<p>Một máy giữ phòng, các máy còn lại dùng mã mời. Phòng có dữ liệu riêng, người có mã được đọc và sửa tất cả dự án trong phòng.</p><div class="stack">${button('create', 'Radio', 'Tạo phòng trên máy này', 'primary')}${button('join', 'Link2', 'Nhập mã mời')}</div>`,
       )
     }
-    if (['create', 'join'].includes(op)) {
-      const host = op === 'create'
+    if (['create', 'join', 'address'].includes(op)) {
+      const host = op !== 'join'
       if (host && !env.addresses.length) return msg('Chưa có IPv4 mạng nội bộ.')
       return modal(
-        host ? 'Tạo phòng LAN' : 'Vào phòng LAN',
-        host
-          ? `<label>Địa chỉ Wi-Fi / Ethernet<select name="value">${env.addresses.map((ip) => `<option>${esc(ip)}</option>`).join('')}</select></label><p>Giữ máy này mở. Nếu đã từng tạo phòng, các dự án trong phòng trước sẽ được mở lại. Chỉ chia sẻ mã với máy tin cậy.</p>`
+        op === 'address'
+          ? 'Đổi địa chỉ LAN'
+          : host
+            ? 'Tạo phòng LAN'
+            : 'Vào phòng LAN',
+        (host
+          ? `<label>Địa chỉ Wi-Fi / Ethernet<select name="value">${(env.interfaces?.length ? env.interfaces : env.addresses.map((ip) => ({ ip, name: '' }))).map(({ name, ip }) => `<option value="${esc(ip)}">${esc(name ? name + ' · ' + ip : ip)}</option>`).join('')}</select></label><p>Giữ máy này mở. Nếu đã từng tạo phòng, các dự án trong phòng trước sẽ được mở lại. Chỉ chia sẻ mã với máy tin cậy.</p>`
           : field(
               'Mã mời từ máy giữ phòng',
               'value',
@@ -153,14 +157,37 @@ export function devicePage({
               true,
               5000,
               'password',
-            ),
-        host ? 'Tạo phòng' : 'Kết nối',
+            )) + '<p id="lanProgress" role="status" hidden></p>',
+        op === 'address' ? 'Lưu địa chỉ' : host ? 'Tạo phòng' : 'Kết nối',
         async (v) => {
+          const progress = dialog.querySelector('#lanProgress')
+          const submit = dialog.querySelector(
+            'button[type=submit], .actions button:not([type])',
+          )
+          dialog.querySelector('.error').textContent = ''
+          progress.hidden = false
+          progress.textContent = host
+            ? 'Đang mở phòng…'
+            : 'Đang kết nối với máy giữ phòng…'
+          submit.disabled = true
           try {
-            await relay.lanSetup(op, v.value)
-          } catch {
+            const result = await relay.lanSetup(op, v.value)
+            if (result?.error) throw Error(result.error)
+            if (result?.ip) {
+              env.lanAddress = result.ip
+              dialog.close()
+              draw()
+              msg('Đã đổi địa chỉ. Hãy gửi mã mời mới.')
+              return
+            }
+            progress.textContent = 'Đã kết nối. Đang mở phòng…'
+          } catch (error) {
+            progress.hidden = true
+            submit.disabled = false
             throw Object.assign(Error(), {
-              code: 'Kiểm tra mã mời, địa chỉ IPv4 và cổng LAN 45861.',
+              code: error.message?.startsWith('Error invoking')
+                ? 'Chưa mở được phòng. Hãy kiểm tra địa chỉ Wi-Fi hoặc Ethernet đã chọn.'
+                : error.message,
             })
           }
         },
