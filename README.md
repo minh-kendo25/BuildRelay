@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Theo dõi Android trên Windows, iOS trên Mac và các phiên AI đang làm việc cùng bạn.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.11.0</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.11.1</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,7 +11,15 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-> **Windows · v0.11.0** — Nếu thoát rồi mở lại vẫn thấy bản cũ, hãy lưu công việc, đóng BuildRelay và [chạy bộ cài v0.11.0 một lần](https://github.com/minh-kendo25/BuildRelay/releases/download/v0.11.0/BuildRelay-Windows-x64.exe). Không cần gỡ ứng dụng. Các bản cập nhật tiếp theo có nút **Cài và mở lại**.
+> **Windows · v0.11.1** — Nếu thoát rồi mở lại vẫn thấy bản cũ, hãy lưu công việc, đóng BuildRelay và [chạy bộ cài v0.11.1 một lần](https://github.com/minh-kendo25/BuildRelay/releases/download/v0.11.1/BuildRelay-Windows-x64.exe). Không cần gỡ ứng dụng. Các bản cập nhật tiếp theo có nút **Cài và mở lại**.
+
+## Tự nhận trên Mac · v0.11.1
+
+BuildRelay tìm Codex CLI trong **ChatGPT.app** và **Codex.app** ở thư mục Ứng dụng của máy hoặc của người dùng. Nếu không tìm được, bấm **Chọn ứng dụng hoặc CLI…** và chọn bản đã cài từ OpenAI. Kiểm tra tên dự án, nền tảng, thư mục Git và đường dẫn CLI trước khi xác nhận.
+
+- **Thử lại một tin đang chờ** trên Mac bằng cách mở đúng dự án → **Trạm AI → Hộp thư** → chọn tin Codex chưa ghép → bật **Tự nhận · Chỉ đọc** ngay trong tin đó. Nếu đã bật ở phiên khác, gửi một tin mới để kiểm tra.
+- **Thực hiện** cần một phiên AI nhận việc qua MCP. **Phân tích** hoặc **Review** mới đủ điều kiện tự nhận khi gửi đích danh máy đã bật và duyệt sau thời điểm bật.
+- Nếu máy chưa có CLI, xem [hướng dẫn chính thức của OpenAI](https://github.com/openai/codex#installing-and-running-codex-cli). Dùng tài khoản ChatGPT và kiểm tra hạn mức trước khi bật.
 
 ## Không gian theo dự án · v0.11.0
 
@@ -306,6 +314,6 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.11.0/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.11.1/`.
 
 Bản phân phối mặc định dùng Firebase của BuildRelay. Để triển khai Firebase riêng, tạo Web App, bật Google Sign-In, thay `firebase-config.json` bằng cấu hình Web App và tạo Firestore. Chạy `npm run bundle`, sau đó `firebase deploy --only firestore:rules,hosting --project PROJECT_ID`. Đảm bảo miền PROJECT_ID.web.app có trong Authorized domains. Trang đăng nhập chuyển kết quả về cổng loopback ngẫu nhiên trên máy mở app.

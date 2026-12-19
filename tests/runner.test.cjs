@@ -7,6 +7,7 @@ const {
   environment,
   checkLimit,
   failures,
+  macExecutable,
 } = require('../runner.cjs')
 const project = 'p',
   scope = 'cloud',
@@ -46,6 +47,98 @@ function store(r = row) {
     },
   }
 }
+test('macOS resolves bundled ChatGPT and Codex CLIs even without Terminal PATH', () => {
+  const home = '/Users/Test User'
+  const nested =
+    'Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'
+  const paths = new Set()
+  const lookup = (options = {}) =>
+    macExecutable({
+      home,
+      envPath: '',
+      usable: (file) => paths.has(file),
+      ...options,
+    })
+  for (const dir of ['/Applications', home + '/Applications']) {
+    for (const name of ['ChatGPT.app', 'Codex.app']) {
+      const app = dir + '/' + name
+      const wrapped = app + '/Contents/Resources/codex'
+      const binary = app + '/' + nested
+      paths.clear()
+      paths.add(app + '/Contents/MacOS/ChatGPT')
+      assert.equal(lookup(), undefined)
+      paths.add(wrapped)
+      assert.equal(lookup(), wrapped)
+      paths.add(binary)
+      assert.equal(lookup(), binary)
+      assert.equal(lookup({ approved: wrapped }), wrapped)
+      paths.delete(wrapped)
+      assert.equal(lookup({ approved: wrapped }), undefined)
+    }
+  }
+  paths.clear()
+  paths.add(home + '/.local/bin/codex')
+  assert.equal(lookup(), home + '/.local/bin/codex')
+  assert.equal(lookup({ selected: 'relative/codex' }), undefined)
+  assert.equal(lookup({ selected: '/bin/sh' }), undefined)
+  assert.equal(
+    lookup({ selected: home + '/.local/bin/codex' }),
+    home + '/.local/bin/codex',
+  )
+})
+test('manual Mac selection requires consent and never redirects after approval', async () => {
+  const bundle = '/Other Apps/ChatGPT.app'
+  const cli = bundle + '/Contents/Resources/codex'
+  const files = new Set([cli])
+  const settings = {
+    folders: { [key]: process.cwd() },
+    deviceId: 'mac',
+    grants: { p: true },
+    shared: ['p'],
+  }
+  let choice,
+    consent = false,
+    runs = 0
+  const worker = receiver({
+    settings,
+    scope: () => scope,
+    save() {},
+    find: (options) =>
+      macExecutable({
+        home: '/Users/test',
+        envPath: '',
+        usable: (file) => files.has(file),
+        ...options,
+      }),
+    pickCLI: async () => choice,
+    ask: async (detail) => {
+      assert.ok(detail.includes(cli))
+      return consent
+    },
+    invoke: async (exe) => {
+      assert.equal(exe, cli)
+      runs++
+      return { ok: true }
+    },
+  })
+  const enable = () => worker.toggle(key, true, 'Test', row.id)
+  await enable()
+  assert.deepEqual(worker.active(), {})
+  choice = '/bin/sh'
+  assert.equal((await enable()).error, failures.invalidCLI)
+  choice = bundle
+  await enable()
+  assert.deepEqual(worker.active(), {})
+  consent = true
+  await enable()
+  assert.equal(worker.active()[key].include, row.id)
+  const msg = { ...row, state: 'running' }
+  assert.ok((await worker.run(key, msg, '')).ok)
+  files.delete(cli)
+  files.add('/Applications/ChatGPT.app/Contents/Resources/codex')
+  assert.equal((await worker.run(key, msg, '')).answer, failures.missing)
+  assert.equal(runs, 1)
+})
 test('targeted unpaired messages and approved inspection only', async () => {
   const { eligible } = await import('../src/auto.mjs'),
     db = store()

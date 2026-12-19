@@ -5,18 +5,67 @@ const { spawn, execFile } = require('node:child_process')
 const { promisify } = require('node:util')
 const runFile = promisify(execFile)
 
-function executable() {
+function canExecute(file) {
+  try {
+    fs.accessSync(file, fs.constants.X_OK)
+    return fs.statSync(file).isFile()
+  } catch {
+    return false
+  }
+}
+
+// Finder launches can have a different PATH than Terminal. Only inspect
+// known CLI locations, never launch the GUI executable or source shell files.
+function macExecutable({
+  home = os.homedir(),
+  envPath = process.env.PATH || '',
+  selected,
+  approved,
+  usable = canExecute,
+} = {}) {
+  const posix = path.posix
+  const bundled = (app) => {
+    const resources = posix.join(app, 'Contents/Resources')
+    return [
+      posix.join(resources, 'codex-cli/CodexCLI.app/Contents/MacOS/codex'),
+      posix.join(resources, 'codex'),
+    ]
+  }
+  let files
+  if (selected) {
+    if (!posix.isAbsolute(selected)) return
+    if (/\.app$/i.test(selected)) files = bundled(selected)
+    else if (posix.basename(selected) === 'codex') files = [selected]
+    else return
+  } else {
+    const folders = ['/Applications', posix.join(home, 'Applications')]
+    files = [
+      ...['Codex.app', 'ChatGPT.app'].flatMap((name) =>
+        folders.flatMap((dir) => bundled(posix.join(dir, name))),
+      ),
+      ...[
+        '/opt/homebrew/bin',
+        '/usr/local/bin',
+        ...envPath.split(':'),
+        posix.join(home, '.local/bin'),
+        posix.join(home, '.codex/bin'),
+        posix.join(home, '.cargo/bin'),
+        posix.join(home, '.npm-global/bin'),
+      ]
+        .filter((dir) => posix.isAbsolute(dir))
+        .map((dir) => posix.join(dir, 'codex')),
+    ]
+  }
+  // Installing another app must not redirect an existing user grant.
+  if (approved)
+    return files.includes(approved) && usable(approved) ? approved : undefined
+  return files.find(usable)
+}
+
+function executable(options) {
+  if (process.platform === 'darwin') return macExecutable(options)
   const name = process.platform === 'win32' ? 'codex.exe' : 'codex'
-  const dirs =
-    process.platform === 'darwin'
-      ? [
-          '/Applications/Codex.app/Contents/Resources',
-          path.join(os.homedir(), 'Applications/Codex.app/Contents/Resources'),
-          '/opt/homebrew/bin',
-          '/usr/local/bin',
-        ]
-      : []
-  dirs.push(...(process.env.PATH || '').split(path.delimiter))
+  const dirs = (process.env.PATH || '').split(path.delimiter)
   if (process.platform === 'win32') {
     const root = path.join(
       process.env.ProgramFiles || 'C:\\Program Files',
@@ -36,10 +85,7 @@ function executable() {
   for (const dir of dirs) {
     if (!path.isAbsolute(dir)) continue
     const file = path.join(dir, name)
-    try {
-      fs.accessSync(file, fs.constants.X_OK)
-      if (fs.statSync(file).isFile()) return file
-    } catch {}
+    if (canExecute(file)) return file
   }
 }
 function environment(source = process.env) {
@@ -134,7 +180,9 @@ const failures = {
     'Không xác minh được tài khoản hoặc hạn mức. Kiểm tra phiên bản Codex CLI và mạng trên máy nhận.',
   limit:
     'Còn tối đa 5% hạn mức Codex hoặc đã chạm giới hạn. Tạm dừng để tránh dùng thêm tín dụng.',
-  missing: 'Không tìm thấy Codex CLI trên máy nhận.',
+  missing: 'Không tìm thấy Codex CLI. Kiểm tra ứng dụng rồi bật lại Tự nhận.',
+  invalidCLI:
+    'Không thấy CLI trong mục đã chọn. Chọn ChatGPT.app, Codex.app hoặc tệp codex có quyền chạy.',
   folder: 'Chọn đúng thư mục Git trên máy nhận và bật quyền ghi AI.',
   denied: 'Máy nhận đã tắt tự nhận hoặc hủy lượt chạy.',
   git: 'Không đọc được trạng thái Git trong thư mục đã chọn.',
@@ -261,6 +309,7 @@ function receiver({
   save,
   ask,
   find = executable,
+  pickCLI,
   invoke = report,
 }) {
   let running
@@ -304,9 +353,16 @@ function receiver({
   }
   async function toggle(key, enabled, title, include) {
     if (enabled) {
-      const folder = pathFor(key),
-        exe = find()
+      const folder = pathFor(key)
       if (!folder) return { error: failures.folder }
+      let exe = find(),
+        selected
+      if (!exe && pickCLI) {
+        selected = await pickCLI()
+        if (!selected) return {}
+        exe = find({ selected })
+        if (!exe) return { error: failures.invalidCLI }
+      }
       if (!exe) return { error: failures.missing }
       const side = JSON.parse(key)[2]
       if (
@@ -324,11 +380,18 @@ function receiver({
         ))
       )
         return {}
-      if (pathFor(key) !== folder || find() !== exe)
-        return { error: failures.folder }
+      if (pathFor(key) !== folder) return { error: failures.folder }
+      if (find({ selected, approved: exe }) !== exe)
+        return { error: failures.missing }
       settings.autoReports = {
         ...prefs(),
-        [key]: { folder, exe, since: Date.now(), include: include || null },
+        [key]: {
+          folder,
+          exe,
+          selected,
+          since: Date.now(),
+          include: include || null,
+        },
       }
     } else {
       if (running?.key === key) running.controller.abort()
@@ -368,7 +431,10 @@ function receiver({
           row.approvedAt >= ticket.since)
     )
       return { ok: false, answer: failures.denied }
-    if (find() !== ticket.exe) return { ok: false, answer: failures.missing }
+    if (
+      find({ selected: ticket.selected, approved: ticket.exe }) !== ticket.exe
+    )
+      return { ok: false, answer: failures.missing }
     const controller = new AbortController()
     running = { id: row.id, key, controller }
     let temp
@@ -415,4 +481,5 @@ module.exports = {
   checkLimit,
   failures,
   executable,
+  macExecutable,
 }

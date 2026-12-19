@@ -54,6 +54,33 @@ const reports = require('./runner.cjs').receiver({
           ? settings.host
           : null,
   save: () => save('settings', settings),
+  pickCLI:
+    process.platform === 'darwin'
+      ? async () => {
+          const answer = await dialog.showMessageBox(win, {
+            type: 'info',
+            title: 'BuildRelay · Codex',
+            message: 'Chưa tìm thấy Codex CLI',
+            detail:
+              'Chọn ChatGPT.app, Codex.app hoặc tệp codex do bạn cài từ OpenAI. Nếu chưa cài, mở hướng dẫn và đăng nhập bằng ChatGPT.',
+            buttons: ['Chọn ứng dụng hoặc CLI…', 'Hướng dẫn cài', 'Hủy'],
+            defaultId: 0,
+            cancelId: 2,
+          })
+          if (answer.response === 1)
+            await shell.openExternal(
+              'https://github.com/openai/codex#installing-and-running-codex-cli',
+            )
+          if (answer.response !== 0) return
+          const pick = await dialog.showOpenDialog(win, {
+            title: 'Chọn ChatGPT.app, Codex.app hoặc codex',
+            message: 'Chỉ chọn bản tin cậy từ OpenAI.',
+            defaultPath: '/Applications',
+            properties: ['openFile', 'showHiddenFiles'],
+          })
+          if (!pick.canceled) return pick.filePaths[0]
+        }
+      : undefined,
   ask: async (detail) =>
     (
       await dialog.showMessageBox(win, {
