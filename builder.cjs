@@ -4,6 +4,7 @@ const { spawn } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 const { stripVTControlCharacters } = require('node:util')
 const { StringDecoder } = require('node:string_decoder')
+const { toolchain } = require('./toolchain.cjs')
 const kinds = { APK: 'Android', AAB: 'Android', IPA: 'iOS' }
 function plan(kind, os, scheme, output) {
   if (!Object.hasOwn(kinds, kind)) throw Error('Unknown target')
@@ -127,8 +128,8 @@ function createBuilder(dialog, settings) {
       throw Error('Invalid target')
     const key = JSON.stringify([scope, project, platform]),
       folder = settings.folders[key]
-    if (!folder || !fs.statSync(folder).isDirectory())
-      throw Error('Choose a folder first')
+    if (!folder || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
+      throw Error('Thư mục dự án không còn khả dụng. Hãy liên kết lại trên máy nhận.')
     const id = randomUUID(),
       output = path.join(folder, 'build', 'BuildRelay', id)
     let steps, logFile
@@ -239,6 +240,13 @@ function createBuilder(dialog, settings) {
     }
     const run = async () => {
       try {
+        const { vars, issue } = await toolchain(t.platform)
+        if (t.finished) return
+        if (issue) {
+          append(t, issue)
+          // Gradle may have a project-specific sdk.dir. Let it resolve that.
+          if (t.kind === 'IPA') return finish(t, 'failed')
+        }
         if (t.kind === 'IPA') fs.mkdirSync(t.output, { recursive: true })
         for (const [file, args] of t.steps) {
           if (t.finished) return
@@ -249,7 +257,7 @@ function createBuilder(dialog, settings) {
               ' ' +
               (t.kind === 'IPA' ? args[0] : args.join(' ')),
           )
-          const env = { ...process.env }
+          const env = { ...process.env, ...vars }
           for (const k of Object.keys(env))
             if (/TOKEN|SECRET|API_KEY|ELECTRON_RUN_AS_NODE/i.test(k))
               delete env[k]
