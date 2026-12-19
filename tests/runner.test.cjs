@@ -4,6 +4,7 @@ const {
   receiver,
   report,
   command,
+  compatibleCommand,
   environment,
   checkLimit,
   failures,
@@ -294,9 +295,62 @@ test('read only, no API credentials or inference with unknown quota', async () =
       { ok: false, answer: failures[reason] },
     )
 })
+test('BR-111 checks older CLI flags without submitting a prompt or retrying inference', async () => {
+  const calls = []
+  const legacy = async (exe, args) => {
+    calls.push(args)
+    assert.ok(!args.includes('-'))
+    if (args.includes('--no-subagents'))
+      throw Object.assign(new Error('unsupported'), {
+        stderr: "unexpected argument '--no-subagents'",
+      })
+    if (args[0] === 'features')
+      return { stdout: 'multi_agent stable false\nshell_tool stable false\n' }
+    return { stdout: 'usage' }
+  }
+  const result = await compatibleCommand('codex', {}, legacy)
+  assert.deepEqual(result, command(true))
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls[1].slice(-1), ['--help'])
+  assert.ok(
+    result.includes('multi_agent') &&
+      result.includes('shell_tool') &&
+      result.includes('read-only'),
+  )
+  assert.ok(!result.includes('--no-subagents'))
+  const modern = await compatibleCommand('codex', {}, async (exe, args) => {
+    assert.equal(args.at(-1), '--help')
+    return { stdout: 'usage' }
+  })
+  assert.deepEqual(modern, command())
+  for (const stdout of [
+    '',
+    'multi_agent stable true\nshell_tool stable false',
+    'multi_agent stable false\nshell_tool stable true',
+    'multi_agent stable false\nshell_tool stable false\nmulti_agent_v2 experimental true',
+  ]) {
+    const blocked = await report(
+      'codex',
+      'folder',
+      {},
+      {},
+      async (exe, args) =>
+        args[0] === 'features' ? { stdout } : legacy(exe, args),
+      async () => 'ok',
+    )
+    assert.deepEqual(blocked, { ok: false, answer: failures.incompatible })
+  }
+  assert.equal(
+    await compatibleCommand('codex', {}, async () => {
+      throw new Error('timeout')
+    }),
+    undefined,
+  )
+})
 test('fixed Git queries and redacted answer', async () => {
   let seen = ''
   const exec = (exe, args) => {
+    if (args.at(-1) === '--help') return Promise.resolve({ stdout: 'usage' })
     if (exe === 'git') {
       assert.ok(args.includes('repo'))
       return Promise.resolve({ stdout: 'main' })
