@@ -100,6 +100,16 @@ test('dispatch routes an inspect-only job and only its sender can confirm the co
   assert.ok(rows[1].acknowledgedAt)
   assert.equal(rows[1].steps[0].result, 'verified')
   assert.equal(ack(sender).existing, rows[1])
+  rows[1] = { ...transition(running, 'fail', {
+    ...worker, result: 'install blocked', revision: 2,
+  }), revision: 3 }
+  assert.throws(() => ack(mac))
+  assert.throws(() => ack(sender, 2))
+  const failed = ack(sender).item
+  assert.equal(failed.state, 'failed')
+  assert.ok(failed.acknowledgedAt)
+  assert.equal(failed.steps[0].result, 'install blocked')
+  assert.equal(transition(failed, 'retry', {revision: 3}).acknowledgedAt, undefined)
 })
 test('feature analysis is opt-in, uses only the audited side and filters unrelated or invalid output', () => {
   const checked = { ...newJob(), audit: true, featureId: randomUUID() }

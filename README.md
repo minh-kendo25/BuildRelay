@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Giao việc cho AI ở một máy. Nhận báo cáo từ máy kia ngay trong cuộc trò chuyện.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.16</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.17</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,7 +11,9 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-## Giám sát AI · v0.12.16
+## Giám sát AI · v0.12.17
+
+**Thiết bị** · Dashboard và lệnh `reports` hiển thị phiên bản đang chạy và bản đã tải trong phiên này. Trên Mac, sau khi tải hãy kéo BuildRelay từ DMG vào Applications rồi mở lại. Xác nhận đã đọc báo cáo lỗi vẫn giữ trạng thái lỗi.
 
 **Windows và Mac** · Cập nhật hai máy để CLI và MCP nhận đúng lần bật quyền của từng dự án. Khi máy Mac báo `iphoneDebug: true`, dùng `handoff --operation iphone-debug` cùng các tham số giao việc iOS để yêu cầu build Debug và mở app trên iPhone cắm USB. Duyệt việc rồi xác nhận thiết bị trên Mac. [Chi tiết và giới hạn](docs/mac-reliability.md).
 
@@ -162,7 +164,7 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.16/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.17/`.
 
 Trước khi phát hành, chạy `npm run maps -- <đường-dẫn-bộ-cài>` cho từng EXE và DMG cuối cùng. Đăng tệp `.brmap` cạnh từng bộ cài trên GitHub Releases, kèm `SHA256SUMS.txt`. Tạo lại bản đồ nếu thay đổi hoặc ký lại bộ cài.
 

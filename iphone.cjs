@@ -126,7 +126,8 @@ async function debugPhone({folder,dialog,valid,signal,progress=()=>{},checkOnly=
     const confirmed = projectAt(root)
     if (confirmed.project !== project || confirmed.scheme !== scheme) throw Error('Dự án đã thay đổi sau khi duyệt.')
     const samePhone=async()=>{
-      if ((await phone()).hardwareProperties.udid!==d.hardwareProperties.udid) throw Error('iPhone đích đã thay đổi.')
+      const current = await phone()
+      if (current.identifier !== d.identifier || current.hardwareProperties.udid !== d.hardwareProperties.udid) throw Error('iPhone đích đã thay đổi.')
     }
     await samePhone()
     await checkIdle()
@@ -148,14 +149,25 @@ async function debugPhone({folder,dialog,valid,signal,progress=()=>{},checkOnly=
     stage='cài lên iPhone'
     progress('Đã build và xác minh chữ ký. Đang cài lên iPhone.')
     const installed=await device('device','install','app','--device',d.identifier,app)
-    if (!installed.installedApplications?.some(a=>a.bundleIdentifier===bundle)) throw Error('Chưa xác nhận được bundle đã cài.')
+    // devicectl install uses bundleID. Some receipts use bundleIdentifier.
+    // Never launch on a missing or contradictory identifier.
+    const receipts = installed.installedApplications
+    if (!Array.isArray(receipts) || !receipts.some(app => {
+      const ids = [app?.bundleID, app?.bundleIdentifier].filter(id => id !== undefined)
+      return ids.length > 0 && ids.every(id => id === bundle)
+    })) throw Error('Lệnh cài đã trả về thành công nhưng chưa xác nhận được mã ứng dụng. Chưa mở app.')
+    await samePhone()
     stage='mở ứng dụng'
+    progress('Đã xác nhận cài đúng ứng dụng. Đang mở trên iPhone.')
     const launched=await device('device','process','launch','--device',d.identifier,'--terminate-existing',bundle)
     const pid=launched.process?.processIdentifier
+    if (!Number.isSafeInteger(pid) || pid < 1)
+      throw Error('Đã cài nhưng chưa nhận được mã tiến trình khi mở ứng dụng.')
     await new Promise(resolve=>setTimeout(resolve,1500))
     stage='xác minh tiến trình'
     const list=await device('device','info','processes','--device',d.identifier)
-    if (!pid || !list.runningProcesses?.some(p=>p.processIdentifier===pid)) throw Error('Đã cài nhưng chưa xác nhận app còn chạy.')
+    ensure()
+    if (!Array.isArray(list.runningProcesses) || !list.runningProcesses.some(p=>p?.processIdentifier===pid)) throw Error('Đã cài nhưng chưa xác nhận app còn chạy.')
     return {ok:true,answer:description+' · Debug đã build, cài, mở và xác nhận tiến trình.'}
   } catch (e) {
     return {ok:false,answer:'iPhone · '+stage+' · '+(e.code || e instanceof SyntaxError ? 'Kiểm tra công cụ và quyền trên Mac.' : e.message)}

@@ -574,6 +574,8 @@ module.exports = async (win, app) => {
     await screenshot('codex-setup')
     await click('cancel')
     mac.codexProjects = [project.id + '/Android']
+    mac.version = '0.12.16'
+    mac.downloadedVersion = '0.12.17'
     const epoch = Date.now() - 5000
     mac.receiverEpochs = { [project.id + '/Android']: epoch }
     await lan.exchange(remote, { device: mac })
@@ -588,6 +590,9 @@ module.exports = async (win, app) => {
       routes.targets.some((t) => t.deviceId === mac.id && t.projectMode),
     )
     assert.equal(routes.targets.find(t => t.deviceId === mac.id && t.projectMode).receiverEpoch, epoch)
+    const peer = routes.targets.find(t => t.deviceId === mac.id && t.projectMode)
+    assert.equal(peer.version, mac.version)
+    assert.equal(peer.downloadedVersion, mac.downloadedVersion)
     const handed = await cli(
       'handoff',
       '--device',

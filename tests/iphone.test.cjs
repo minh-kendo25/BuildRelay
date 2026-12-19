@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {debugPhone} = require('../iphone.cjs')
 const tmp = require('node:os').tmpdir()
-for (const mode of ['success','cancel','changed','busy','locked','bad-install','crash','abort','sdk','denied','no-signing']) {
+for (const mode of ['success','cancel','changed','busy','locked','legacy','changed-after-install','invalid-pid','missing-id','conflicting-id','bad-install','crash','abort','sdk','denied','no-signing']) {
   test('local Debug flow with mocked Xcode · '+mode,async t=>{
     const folder=fs.mkdtempSync(path.join(tmp,'br-fixture-'))
     t.after(()=>fs.rmSync(folder,{recursive:true,force:true}))
@@ -26,15 +26,21 @@ for (const mode of ['success','cancel','changed','busy','locked','bad-install','
       if(args.includes('devicectl')){
         let result={}
         if(args.includes('devices')){
-          const udid=++phones>1 && mode==='changed'?'second':'first'
+          phones++
+          const udid=(phones>1 && mode==='changed') || (phones>3 && mode==='changed-after-install')?'second':'first'
           result.devices=[{identifier:'test',hardwareProperties:{udid,deviceType:'iPhone',marketingName:'test',reality:'physical'},deviceProperties:{developerModeStatus:'enabled',ddiServicesAvailable:true},connectionProperties:{transportType:'wired',pairingState:'paired'}}]
         }else if(args.includes('lockState'))result={passcodeRequired:mode==='locked',unlockedSinceBoot:true}
         else if(args.includes('install')){
           calls.push('install')
-          result.installedApplications=[{bundleIdentifier:mode==='bad-install'?'other':'org.example.app'}]
+          const receipt = { bundleID: 'org.example.app' }
+          if (mode === 'bad-install') receipt.bundleID = 'other'
+          if (mode === 'missing-id' || mode === 'legacy') delete receipt.bundleID
+          if (mode === 'legacy') receipt.bundleIdentifier = 'org.example.app'
+          if (mode === 'conflicting-id') receipt.bundleIdentifier = 'other'
+          result.installedApplications = [receipt]
         }else if(args.includes('launch')){
           calls.push('launch')
-          result.process={processIdentifier:54}
+          result.process={processIdentifier:mode==='invalid-pid'?-1:54}
         }else if(args.includes('processes')) result.runningProcesses=mode==='crash'?[]:[{processIdentifier:54}]
         fs.writeFileSync(args.at(-1),JSON.stringify({info:{outcome:'success'},result}))
       }
@@ -49,7 +55,7 @@ for (const mode of ['success','cancel','changed','busy','locked','bad-install','
       return {stdout}
     }
     const value=await debugPhone({folder,valid:()=>valid,dialog:{showMessageBox:async()=>({response:mode==='cancel'?0:1})}},run,async()=>({vars:{DEVELOPER_DIR:'/mock/Xcode.app/Contents/Developer'}}))
-    assert.equal(value.ok,mode==='success',value.answer)
-    assert.deepEqual(calls,mode==='abort'?['build']:mode==='bad-install'?['build','install']:['success','crash'].includes(mode)?['build','install','launch']:[])
+    assert.equal(value.ok,['success','legacy'].includes(mode),value.answer)
+    assert.deepEqual(calls,mode==='abort'?['build']:['bad-install','missing-id','conflicting-id','changed-after-install'].includes(mode)?['build','install']:['success','legacy','crash','invalid-pid'].includes(mode)?['build','install','launch']:[])
   })
 }

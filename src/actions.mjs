@@ -23,6 +23,7 @@ const states = { todo: 'Cần làm', doing: 'Đang làm', done: 'Hoàn tất' }
 const entry = { projectId: id, platform, title: text(100), details }
 const side = z.enum(['Android', 'iOS'])
 const agent = z.enum(agents)
+const validVersion = (v) => typeof v === 'string' && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(v)
 export function receivers(devices, project, sender) {
   return devices.flatMap((d) => {
     if (
@@ -41,6 +42,8 @@ export function receivers(devices, project, sender) {
         os: d.os,
         platform,
         lastSeen: d.time,
+        ...(validVersion(d.version) ? {version: d.version} : {}),
+        ...(validVersion(d.downloadedVersion) ? {downloadedVersion: d.downloadedVersion} : {}),
         ...(Array.isArray(d.codexProjects) &&
         d.codexProjects.includes(project + '/' + platform)
           ? {
@@ -87,7 +90,7 @@ export const actions = {
   },
   acknowledge_report: {
     description:
-      'Confirm receipt on the sending computer only after reading the completed report. Use its exact jobId and revision.',
+      'Confirm receipt on the sending computer only after reading the final success or failure report. Acknowledgment does not change the outcome. Use its exact jobId and revision.',
     inputSchema: { projectId: id, jobId: id, revision },
   },
   connect_chat: {
@@ -288,8 +291,8 @@ export function prepare(
       !(job?.relayReport || job?.projectRun) ||
       job.senderId !== deviceId ||
       job.deviceId === deviceId ||
-      job.state !== 'done' ||
-      !job.steps?.[0]?.result
+      !['done', 'failed'].includes(job.state) ||
+      !job.steps?.[job.index]?.result
     )
       throw Error('Only the sender can acknowledge a completed report')
     if (job.revision !== data.revision) throw Error('409')

@@ -16,7 +16,7 @@ const { promisify } = require('node:util')
 const google = require('./sync.cjs')
 const updates = require('./updates.cjs')
 const { accessState, changeAccess } = require('./access.cjs')
-let loginId, available, checking, staged, downloading
+let loginId, available, checking, staged, downloading, downloadedVersion
 let installNow = false
 const windowsUpdate = app.isPackaged && process.platform === 'win32'
 function finishLogin(id, success) {
@@ -258,7 +258,8 @@ function publish(payload, access) {
       grants: access.grants,
       deviceId: settings.deviceId,
       devices: (payload.devices || [])
-        .map(({ id, name, os, time, reports, codexProjects, receiverEpochs, iphoneDebug }) => ({
+        .map(({ id, name, os, time, reports, codexProjects, receiverEpochs, iphoneDebug, version, downloadedVersion }) => ({
+          version, downloadedVersion,
           iphoneDebug: os === 'darwin' && iphoneDebug === true,
           receiverEpochs: Object.fromEntries(
             Object.entries(receiverEpochs || {}).filter(([route, since]) =>
@@ -297,6 +298,7 @@ let roomServer, roomData, roomConfig, opening
 function identity() {
   return {
     id: settings.deviceId,
+    ...(downloadedVersion ? { downloadedVersion } : {}),
     iphoneDebug: process.platform === 'darwin',
     receiverEpochs: Object.fromEntries(Object.entries(reports.active())
       .filter(([, v]) => v.projectSince)
@@ -704,6 +706,7 @@ const handlers = {
       })
       if ((!settings.autoUpdate && !explicit) || available?.version !== version)
         return false
+      downloadedVersion = version
       if (process.platform === 'darwin')
         return !(await shell.openPath(result.file))
       staged = { ...result, tag: release.tag }

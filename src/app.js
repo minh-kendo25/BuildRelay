@@ -822,6 +822,17 @@ function showUpdate() {
   <div class="flex update-actions">${btn('download:' + release.version, '', windows ? 'Tải thủ công' : release.ready ? 'Tải bản mới' : 'Xem bản mới', windows ? '' : 'primary')}${btn('later:' + release.version, '', release.staged ? 'Cài khi thoát' : 'Để sau', 'end outline')}${windows ? btn('install:' + release.version, '', 'Cài và mở lại', 'primary') : ''}</div>`,
   )
 }
+async function stageAndReport(version, restart = false) {
+  const ok = await relay.stageUpdate(version, restart)
+  if (ok && !(restart && !env.mac)) {
+    // A failure to sync device status must not cause a second download.
+    relay.deviceInfo().then(device => {
+      env.device = device
+      return db.announce(false, true)
+    }).catch(() => {})
+  }
+  return ok
+}
 async function checkUpdates(manual = false) {
   const line = manual ? $('#updateStatus') : null
   if (line) line.textContent = 'Đang kiểm tra…'
@@ -830,9 +841,10 @@ async function checkUpdates(manual = false) {
   if (result.version) {
     if (env.updateIssue?.version === result.version)
       result.issue = issueText(env.updateIssue)
+    if (!manual && env.mac && env.device?.downloadedVersion === result.version) return
     if (env.autoUpdate && result.ready && !result.issue) {
       if (line) line.textContent = 'Đang tải và kiểm tra SHA-256…'
-      if (await relay.stageUpdate(result.version)) {
+      if (await stageAndReport(result.version)) {
         const info = env.mac
           ? 'Đã tải bản mới. Kéo BuildRelay vào Applications.'
           : 'Đã xác minh v' + result.version + ' · Tự cài khi thoát.'
@@ -1084,7 +1096,7 @@ async function act(action) {
       const buttons = [...dialog.querySelectorAll('button')]
       for (const button of buttons) button.disabled = true
       try {
-        if (await relay.stageUpdate(id, true)) {
+        if (await stageAndReport(id, true)) {
           dialog.close()
           return
         }

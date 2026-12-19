@@ -127,6 +127,9 @@ export function reportPage({
     .map((d) => {
       const local = d.id === self.id
       const recent = deviceOnline(db,d,now)
+      const version = d.version ? ' v' + esc(String(d.version).slice(0,20)) : ''
+      const download = d.downloadedVersion && recent
+        ? ' · Đã tải v' + esc(String(d.downloadedVersion).slice(0,20)) : ''
       const sides = [],
         linked = []
       for (const id of ids.keys())
@@ -157,7 +160,7 @@ export function reportPage({
                 .join(' / ')
             : sides.length + ' kết nối tự nhận')
         : 'Chưa bật tự nhận'
-      return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])} · ${local ? (recent ? 'Máy này' : 'Máy này · Mất kết nối') : recent ? 'Đang kết nối' : d.offline ? 'Đã ngắt kết nối' : d.time ? 'Lần cuối ' + new Date(d.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xác nhận'}</small></div><i class="end lamp ${recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving} đang làm</b>` : ''}</div></article>`
+      return `<article><div class="flex"><b class="machineIcon">${icon('Monitor')}</b><div><h2>${esc(d.name)}</h2><small>${esc(systems[d.os])}${version}${download} · ${local ? (recent ? 'Máy này' : 'Máy này · Mất kết nối') : recent ? 'Đang kết nối' : d.offline ? 'Đã ngắt kết nối' : d.time ? 'Lần cuối ' + new Date(d.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xác nhận'}</small></div><i class="end lamp ${recent ? 'lit' : ''}"></i></div><div class="machineFoot">${icon('Command')}${esc(capability)}${receiving ? `<b class="end">${receiving} đang làm</b>` : ''}</div></article>`
     })
     .join('')
   const name = (id, os) => devices.find((d) => d.id === id)?.name || systems[os]
@@ -180,6 +183,7 @@ export function reportPage({
         ? r.acknowledgedAt
           ? 'Đã xác nhận'
           : 'Đã báo cáo'
+        : state === 'failed' && r.acknowledgedAt ? 'Có lỗi · Đã đọc'
         : state === 'ready' && step?.delivery
           ? 'Đã tới máy'
           : phases[state] || 'Chưa rõ'
@@ -198,7 +202,7 @@ export function reportPage({
     }
     return `<article id="report-${esc(r.id)}" class="reportItem${r.id === highlightedJob && !quiet && status(r) !== 'history' ? ' reportFocused' : ''}" data-state="${esc(state)}">
       <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${quiet ? 'Cập nhật cuối · ' : ''}${time(r.time)}</time></div>
-      <div class="reportTitle flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt ? 'CheckCheck' : badge[state] || 'Clock3')}${esc(label)}</span></div>
+      <div class="reportTitle flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt && state === 'done' ? 'CheckCheck' : badge[state] || 'Clock3')}${esc(label)}</span></div>
       <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
       ${compact ? '' : progress}
       ${result ? `<p>${esc(result)}</p>` : ''}

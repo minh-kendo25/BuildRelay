@@ -139,6 +139,7 @@ export function transition(
   } else if (action === 'retry' && ['failed', 'running'].includes(job.state)) {
     next.state = 'pending'
     next.steps[next.index] = { role: step.role, agent: step.agent }
+    delete next.acknowledgedAt
     delete next.approvedAt
   } else if (['claim', 'progress', 'finish', 'fail'].includes(action)) {
     if (os !== job.os || agent !== step.agent || !sessionId || !job.approvedAt)
