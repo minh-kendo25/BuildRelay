@@ -1,8 +1,75 @@
-import { phases, systems } from './workflow.mjs'
+import { phases, roles, systems } from './workflow.mjs'
+
+function jobProgress(job, { esc, time }) {
+  if (job.type !== 'job' || !job.steps?.length) return ''
+  const steps = job.steps
+  const current = steps[job.index]
+  const arrived =
+    steps.some((step) => step.delivery || step.started || step.ended) ||
+    job.state === 'done'
+  const ended = ['done', 'failed', 'cancelled'].includes(job.state)
+  const initial = [
+    { label: 'Đã giao', reached: true },
+    { label: 'Đã duyệt', reached: !!job.approvedAt },
+    { label: 'Tới máy nhận', reached: arrived },
+  ]
+  const marks = [
+    ...initial,
+    ...steps.map((step, index) => ({
+      label: roles[step.role] || step.agent || 'Xử lý',
+      reached: job.state === 'done' || index < job.index,
+    })),
+    {
+      label: 'Có kết quả',
+      reached: job.state === 'done' || job.state === 'failed',
+    },
+  ]
+  const value = marks.filter((mark) => mark.reached).length
+  const activeIndex = ended
+    ? -1
+    : job.state === 'running' || arrived
+      ? initial.length + job.index
+      : job.approvedAt
+        ? 2
+        : 1
+  const status = ended
+    ? phases[job.state]
+    : job.state === 'running'
+      ? (current?.agent || 'AI') +
+        ' đang ' +
+        (roles[current?.role] || 'xử lý').toLocaleLowerCase('vi')
+      : arrived
+        ? 'Chờ ' + (current?.agent || 'AI') + ' nhận bước ' + (job.index + 1)
+        : job.approvedAt
+          ? 'Chờ máy nhận'
+          : 'Chờ duyệt'
+  const updates = steps.flatMap((step) => step.progress || []).slice(-5)
+  return `<div class="jobProgress">
+    <strong>${esc(status)}</strong>
+    <progress max="${marks.length}" value="${value}" aria-label="Tiến trình theo mốc" aria-valuetext="${esc(status)}"></progress>
+    <ol class="jobMilestones">${marks
+      .map(
+        ({ label, reached }, index) =>
+          `<li data-reached="${reached}" ${index === activeIndex ? 'aria-current="step"' : ''}>${esc(label)}</li>`,
+      )
+      .join('')}</ol>
+    ${
+      updates.length
+        ? `<ul class="jobUpdates" aria-label="Mốc AI đã báo">${updates
+            .map(
+              (update) =>
+                `<li><time>${esc(time(update.time))}</time><span>${esc(update.note)}</span></li>`,
+            )
+            .join('')}</ul>`
+        : ''
+    }
+  </div>`
+}
 
 export function reportPage({
   db,
   project,
+  highlightedJob,
   projects,
   btn,
   icon,
@@ -21,7 +88,11 @@ export function reportPage({
       (r) =>
         ids.has(r.project) && ['job', 'chat'].includes(r.type) && !r.deleted,
     )
-    .sort((a, b) => Number(pending(b)) - Number(pending(a)))
+    .sort(
+      (a, b) =>
+        Number(b.id === highlightedJob) - Number(a.id === highlightedJob) ||
+        Number(pending(b)) - Number(pending(a)),
+    )
   const status = (r) => (r.autoFailed ? 'failed' : r.state)
   const metrics = [
     ['ready', 'Chờ nhận', 'Clock3'],
@@ -89,10 +160,11 @@ export function reportPage({
           ? 'Đã tới ' + receiving + ' · Chờ ' + (step?.agent || 'AI') + ' nhận'
           : 'Chờ máy nhận xác nhận đã tới'
         : ''
-    return `<article id="report-${esc(r.id)}" class="reportItem" data-state="${esc(state)}">
+    return `<article id="report-${esc(r.id)}" class="reportItem${r.id === highlightedJob ? ' reportFocused' : ''}" data-state="${esc(state)}">
    <div class="reportMeta flex"><b>${esc(ids.get(r.project))}</b><span>${esc(step?.agent || r.agent)} · ${esc(r.platform)}</span><time class="end">${time(r.time)}</time></div>
    <div class="flex"><h2>${esc(r.name)}</h2><span class="reportStatus">${icon(r.acknowledgedAt ? 'CheckCheck' : state === 'failed' ? 'TriangleAlert' : state === 'done' ? 'CircleCheck' : state === 'running' ? 'Activity' : 'Clock3')}${esc(label)}</span></div>
    <small class="reportPath">${sender ? esc(sender) + icon('ArrowRight') : ''}${esc(dest)}</small>
+   ${jobProgress(r, { esc, time })}
    ${result || feedback ? `<p>${esc(result || feedback)}</p>` : state === 'ready' && Date.now() - r.time > 60000 ? '<p>Chưa có phản hồi từ máy nhận.</p>' : ''}
    ${details.length ? `<details data-id="${esc(r.id)}" ${open.has(r.id) ? 'open' : ''}><summary>Chi tiết</summary><p>${esc(details.join('\n'))}</p></details>` : ''}
    ${pending(r) && !db.waiting && !db.quotaPaused ? `<div class="reportActions">${btn('approve-job:' + r.id, 'Check', 'Duyệt', 'primary')}</div>` : ''}

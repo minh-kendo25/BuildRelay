@@ -123,6 +123,11 @@ export const actions = {
       'Claim an approved job on this computer. Use a new random sessionId. Wait for saved=true before starting work.',
     inputSchema: worker,
   },
+  job_progress: {
+    description:
+      'Record a verified milestone for your claimed job. Report a short description at meaningful milestones. Use the same session and latest revision, then use the returned revision for the next update. Omit source code, secrets, and paths.',
+    inputSchema: { ...worker, note: text(200) },
+  },
   finish_job: {
     description:
       'Report a short verified result for your claimed stage using its latest revision and the same sessionId. Omit code, secrets and paths. Use failed for unverified or blocked work.',
@@ -321,17 +326,20 @@ export function prepare(
         data,
       ),
     }
-  if (action === 'claim_job' || action === 'finish_job') {
+  if (['claim_job', 'job_progress', 'finish_job'].includes(action)) {
     const job = scoped('job').find((j) => j.id === data.jobId)
     if (job?.relayReport || (job?.deviceId && job.deviceId !== deviceId))
       throw Error('Reserved for the destination receiver')
     const op =
-      action === 'claim_job'
-        ? 'claim'
-        : data.status === 'failed'
-          ? 'fail'
-          : 'finish'
-    return { item: transition(job, op, { ...data, os }) }
+      { claim_job: 'claim', job_progress: 'progress' }[action] ||
+      (data.status === 'failed' ? 'fail' : 'finish')
+    const item = transition(job, op, { ...data, os, deviceId })
+    if (
+      op === 'progress' &&
+      job.steps[job.index].progress?.at(-1)?.note === data.note
+    )
+      return { existing: job }
+    return { item }
   }
   if (action === 'report_feature') {
     const found = scoped('feature').find(

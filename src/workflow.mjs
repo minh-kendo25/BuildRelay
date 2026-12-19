@@ -107,7 +107,17 @@ export function makeJob({
 export function transition(
   job,
   action,
-  { os, agent, sessionId, revision, result, usage, now = Date.now() } = {},
+  {
+    os,
+    agent,
+    sessionId,
+    revision,
+    result,
+    usage,
+    note,
+    deviceId,
+    now = Date.now(),
+  } = {},
 ) {
   if (
     job?.type !== 'job' ||
@@ -130,16 +140,33 @@ export function transition(
     next.state = 'pending'
     next.steps[next.index] = { role: step.role, agent: step.agent }
     delete next.approvedAt
-  } else if (['claim', 'finish', 'fail'].includes(action)) {
+  } else if (['claim', 'progress', 'finish', 'fail'].includes(action)) {
     if (os !== job.os || agent !== step.agent || !sessionId || !job.approvedAt)
       throw Error('Wrong destination or approval required')
     if (action === 'claim' && job.state === 'ready') {
-      Object.assign(step, { sessionId, started: now })
+      Object.assign(step, {
+        sessionId,
+        started: now,
+        ...(deviceId ? { workerDeviceId: deviceId } : {}),
+      })
       next.state = 'running'
     } else if (
-      action !== 'claim' &&
+      action === 'progress' &&
       job.state === 'running' &&
       step.sessionId === sessionId &&
+      (!step.workerDeviceId || step.workerDeviceId === deviceId) &&
+      note?.trim() &&
+      note.length <= 200
+    ) {
+      step.progress = [
+        ...(step.progress || []),
+        { note: note.trim(), time: now },
+      ].slice(-5)
+    } else if (
+      ['finish', 'fail'].includes(action) &&
+      job.state === 'running' &&
+      step.sessionId === sessionId &&
+      (!step.workerDeviceId || step.workerDeviceId === deviceId) &&
       result?.trim() &&
       result.length <= 900
     ) {

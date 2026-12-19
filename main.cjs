@@ -458,14 +458,12 @@ const handlers = {
   },
   reportSettings: reports.active,
   incomingAlert() {
-    if (
-      test ||
-      !win ||
-      win.isDestroyed() ||
-      win.isFocused() ||
-      !Notification.isSupported()
-    )
-      return
+    if (!win || win.isDestroyed()) return
+    if (win.isMinimized()) win.restore()
+    if (process.platform === 'darwin') app.focus({ steal: true })
+    win.show()
+    win.focus()
+    if (test || win.isFocused() || !Notification.isSupported()) return
     incomingNotification?.close()
     const notification = new Notification({
       title: 'BuildRelay',

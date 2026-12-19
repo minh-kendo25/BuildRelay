@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="85" alt="">
   <h1>BuildRelay</h1>
   <p><strong>Giao việc cho AI ở một máy. Nhận báo cáo từ máy kia ngay trong cuộc trò chuyện.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.6</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.7</a></strong> · 19/12/2026 · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,7 +11,7 @@
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
 
-## Giám sát AI · v0.12.6
+## Giám sát AI · v0.12.7
 
 ![Dashboard BuildRelay trong bài kiểm thử LAN với ba máy mô phỏng](docs/reports.png)
 
@@ -27,6 +27,8 @@ Giao việc ngay trong cuộc trò chuyện với AI. Dashboard trên máy tính
 4. Dùng CLI hoặc kết nối MCP với AI bên gửi. Nếu đã cấu hình, mở lại phiên AI sau nâng cấp để nhận danh sách công cụ mới. Khi cần cấu hình lần đầu, mục **Kết nối và quyền AI** có hướng dẫn theo từng trợ lý.
 
 ### Phạm vi tự động
+
+Máy nhận tự mở cửa sổ BuildRelay và đi tới thẻ việc khi ứng dụng còn chạy. Thanh tiến trình hiển thị các mốc gửi, duyệt, tới máy nhận, từng bước xử lý và kết quả. AI ghi mốc bổ sung bằng `job_progress` hoặc `--cli progress --note` sau khi nhận việc, dùng cùng mã phiên và revision mới nhất.
 
 Máy nhận hiện **Máy này có việc mới** ở đầu cửa sổ. Hộp báo cáo trên máy giao hiện tên máy khi BuildRelay bên kia xác nhận đã nhận dữ liệu. Trạng thái chuyển sang **Đang làm** khi AI nhận việc.
 
@@ -98,6 +100,7 @@ Nếu bản cũ báo “Repo riêng”, hãy [tải bộ cài mới](https://git
 | `request_job` | `handoff` | Gửi yêu cầu chờ duyệt |
 | `wait_for_jobs` | `inbox` | Đọc việc đã duyệt trên hệ điều hành này |
 | `claim_job` | `claim` | Nhận bước với ID phiên và revision hiện tại |
+| `job_progress` | `progress` | Ghi mốc đã đạt trong bước đang chạy, dùng cùng ID phiên và revision hiện tại |
 | `finish_job` | `finish` | Báo kết quả bằng chính ID phiên và revision đã nhận |
 | `add_memory` | `memory` | Ghi bộ nhớ cho dự án |
 | `report_feature` | `feature` | Ghi trạng thái và căn cứ cho một nền tảng |
@@ -127,7 +130,7 @@ Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace c
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.6/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.7/`.
 
 Trước khi phát hành, chạy `npm run maps -- <đường-dẫn-bộ-cài>` cho từng EXE và DMG cuối cùng. Đăng tệp `.brmap` cạnh từng bộ cài trên GitHub Releases, kèm `SHA256SUMS.txt`. Tạo lại bản đồ nếu thay đổi hoặc ký lại bộ cài.
 

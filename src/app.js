@@ -227,6 +227,7 @@ function draw() {
             db,
             projects,
             project: page === 'reports' ? project : null,
+            highlightedJob,
             btn,
             icon,
             esc,
@@ -252,6 +253,48 @@ function drawIncoming() {
   }
   const projectName = projects.find((p) => p.id === job.project)?.name
   banner.innerHTML = `<span>${icon('Radio')}</span><div><strong>${jobs.length === 1 ? 'Máy này có việc mới' : jobs.length + ' việc chờ nhận trên máy này'}</strong><small>${esc([projectName, job.name].filter(Boolean).join(' · '))}</small></div>${btn('incoming-job:' + job.id, 'ArrowRight', 'Xem việc', 'end outline')}`
+}
+let highlightedJob
+let presentationScope
+let queuedPresentation
+const presentedJobs = new Set()
+function revealJob(job) {
+  highlightedJob = job.id
+  choose(job.project)
+  page = 'reports'
+  draw()
+  const card = document.getElementById('report-' + job.id)
+  card?.querySelector('details')?.setAttribute('open', '')
+  card?.scrollIntoView({ block: 'start' })
+}
+function showQueuedJob() {
+  if (dialog.open || !queuedPresentation) return
+  const { id, scope } = queuedPresentation
+  queuedPresentation = undefined
+  if (db.scope !== scope) return
+  const job = db.rows.find(
+    (r) =>
+      r.id === id && ['ready', 'running', 'done', 'failed'].includes(r.state),
+  )
+  if (job) revealJob(job)
+}
+function presentIncoming() {
+  if (db.waiting || db.status !== 'Đã đồng bộ') return
+  if (presentationScope !== db.scope) {
+    presentationScope = db.scope
+    presentedJobs.clear()
+  }
+  const newJobs = incomingJobs().filter((job) => {
+    if (job.steps[job.index].delivery) return false
+    const key = JSON.stringify([job.id, job.index, job.approvedAt])
+    if (presentedJobs.has(key)) return false
+    presentedJobs.add(key)
+    return true
+  })
+  if (!newJobs.length) return
+  queuedPresentation = { id: newJobs[0].id, scope: db.scope }
+  showQueuedJob()
+  relay.incomingAlert().catch(() => {})
 }
 let checkingDelivery = false
 let deliveryScope
@@ -290,7 +333,6 @@ async function confirmDelivery() {
       await new Promise((resolve) => setTimeout(resolve, 150))
     if (scope === db.scope) {
       msg('BuildRelay đã nhận một việc. Đang chờ AI nhận.')
-      relay.incomingAlert().catch(() => {})
     }
   } catch {
     retryDeliveryAt = Date.now() + 10000
@@ -815,19 +857,14 @@ dialog.addEventListener('close', () => {
     loginAttempt = null
   }
   showUpdate()
+  showQueuedJob()
 })
 
 async function act(action) {
   const [cmd, id] = action.split(':')
   if (cmd === 'incoming-job') {
     const job = incomingJobs().find((r) => r.id === id)
-    if (!job) return
-    await act('go:' + job.project)
-    const card = document.getElementById('report-' + id)
-    if (card) {
-      card.querySelector('details')?.setAttribute('open', '')
-      card.scrollIntoView({ block: 'center' })
-    }
+    if (job) revealJob(job)
     return
   }
   if (cmd === 'approve-job') {
@@ -870,6 +907,7 @@ async function act(action) {
   if (['close', 'min', 'max'].includes(cmd)) return relay.window(cmd)
   if (cmd === 'cancel') return dialog.close()
   if (cmd === 'go' || ['nav:all', 'nav:devices'].includes(action)) {
+    highlightedJob = undefined
     if (cmd === 'go') choose(id)
     page = cmd === 'go' ? 'reports' : id
     if (page === 'devices') devices.enter()
@@ -1052,6 +1090,7 @@ setTimeout(() => checkUpdates(), 3500)
 setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000)
 await db.start(() => {
   draw()
+  presentIncoming()
   studio.refresh()
   if (dialog.open && $('#sessions')) monitor()
 })

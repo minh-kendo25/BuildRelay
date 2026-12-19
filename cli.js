@@ -16,6 +16,7 @@ const commands = {
   reply: 'reply_chat',
   handoff: 'request_job',
   claim: 'claim_job',
+  progress: 'job_progress',
   finish: 'finish_job',
   memory: 'add_memory',
   feature: 'report_feature',
@@ -39,6 +40,7 @@ const help = [
   'reply        same as chat-claim plus --answer TEXT. reply and finish accept --input N --output N [--usd N]',
   'inbox        --agent NAME [--platform Android|iOS] [--seconds 0..45]',
   'claim        --id JOB_UUID --revision N --agent NAME --session UUID',
+  'progress     --id JOB_UUID --revision N --agent NAME --session UUID --note TEXT',
   'finish       --id JOB_UUID --revision N --agent NAME --session UUID --status done|failed --result TEXT',
   'memory       --platform Android|iOS|Chung --title TEXT --details TEXT [--kind TEXT]',
   'feature      --platform Android|iOS --title TEXT --status unknown|missing|partial|complete --evidence TEXT [--id UUID --revision N]',
@@ -75,6 +77,7 @@ export async function run(snapshot, argv) {
     'kind',
     'evidence',
     'result',
+    'note',
     'seconds',
     'answer',
     'input',
@@ -125,6 +128,7 @@ export async function run(snapshot, argv) {
         'chat-claim',
         'reply',
         'claim',
+        'progress',
         'finish',
       ].includes(cmd) && rest.agent
         ? rest.agent

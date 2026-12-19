@@ -193,6 +193,7 @@ module.exports = async (win, app) => {
       senderId: mac.id,
       deviceId: pc.id,
     }
+    win.minimize()
     await lan.exchange(remote, { device: mac, item: request })
     let saved
     for (let i = 0; i < 20 && !saved?.steps[0].delivery; i++) {
@@ -204,6 +205,17 @@ module.exports = async (win, app) => {
     assert.equal(saved?.steps[0].delivery.deviceId, pc.id)
     assert.equal(saved.state, 'ready')
     assert.equal(saved.revision, 2)
+    assert.equal(win.isMinimized(), false)
+    assert.equal(
+      await run('document.querySelector(".reportFocused").id'),
+      'report-' + request.id,
+    )
+    assert.match(
+      await run(
+        'document.querySelector(".reportFocused .jobProgress").innerText',
+      ),
+      /Tới máy nhận/,
+    )
     await click('incoming-job:' + request.id)
     assert.match(
       await run('document.querySelector("#incoming").innerText'),
@@ -214,15 +226,55 @@ module.exports = async (win, app) => {
       (r) => r.id === request.id,
     )
     assert.equal(unchanged.revision, 2)
-    await lan.exchange(remote, {
-      device: mac,
-      item: {
-        ...transition(unchanged, 'cancel', { revision: unchanged.revision }),
-        revision: 3,
-        time: Date.now(),
-      },
-    })
-    await wait(3200)
+    const workerSession = require('node:crypto').randomUUID()
+    const workerCli = (cmd, revision, ...args) =>
+      require('./dist/cli.cjs').run(snapshot, [
+        cmd,
+        '--project',
+        project.id,
+        '--id',
+        request.id,
+        '--revision',
+        String(revision),
+        '--agent',
+        'Codex',
+        '--session',
+        workerSession,
+        ...args,
+      ])
+    const claimed = await workerCli('claim', 2)
+    assert.equal(claimed.revision, 3)
+    const milestone = await workerCli(
+      'progress',
+      3,
+      '--note',
+      'Đã hoàn tất phối màu',
+    )
+    assert.equal(milestone.revision, 4)
+    assert.match(
+      await run(
+        'document.querySelector(".reportFocused .jobProgress").innerText',
+      ),
+      /Đã hoàn tất phối màu/,
+    )
+    assert.equal(
+      await run('document.querySelector(".reportFocused progress").value'),
+      3,
+    )
+    const finished = await workerCli(
+      'finish',
+      4,
+      '--status',
+      'done',
+      '--result',
+      'Đã gửi kết quả kiểm thử.',
+    )
+    assert.equal(finished.revision, 5)
+    assert.ok(
+      await run(
+        'document.querySelector(".reportFocused progress").value === document.querySelector(".reportFocused progress").max',
+      ),
+    )
     assert.ok(await run('document.querySelector("#incoming").hidden'))
     assert.equal(
       await run(
@@ -231,7 +283,7 @@ module.exports = async (win, app) => {
       0,
     )
     console.log(
-      'Incoming job is visible and confirms delivery once before AI starts',
+      'Incoming job restores the window, shows live milestones and completes after a report',
     )
   }
   {

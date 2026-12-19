@@ -309,7 +309,7 @@ function executeCommand(event) {
     )
       throw Error('Project not ready, expired or read only')
     if (
-      ['reply_chat', 'claim_chat', 'claim_job', 'finish_job'].includes(
+      ['reply_chat', 'claim_chat', 'claim_job', 'job_progress', 'finish_job'].includes(
         event.action,
       ) &&
       !addressed(
