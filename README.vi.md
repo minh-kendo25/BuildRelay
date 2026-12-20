@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/icon.png" width="85" alt="">
-  <h1>BuildRelay</h1>
+  <h1>BuildRelay · Beta</h1>
   <p><a href="README.md">English</a> · Tiếng Việt</p>
   <p><strong>Giao việc cho AI ở một máy. Nhận báo cáo từ máy kia ngay trong cuộc trò chuyện.</strong></p>
   <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.18</a></strong> · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>

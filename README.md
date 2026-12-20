@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/icon.png" width="84" alt="">
-  <h1>BuildRelay</h1>
+  <h1>BuildRelay · Beta</h1>
   <p><strong>Ask your AI on Windows to check the iOS project on your Mac. Get the report back in the same chat.</strong></p>
   <p>English · <a href="README.vi.md">Tiếng Việt</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Latest release</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a></p>
   <p>
