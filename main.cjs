@@ -45,6 +45,7 @@ let incomingNotification
 const settings = read('settings', { mode: 'local', folders: {}, mcp: false })
 const locale = require('./locale.cjs')
 locale.setLanguage(settings.language)
+const intro = require('./onboarding.cjs').onboarding(settings, save)
 const builder = require('./builder.cjs').createBuilder(dialog, settings)
 const pushes = require('./dist/push.cjs').sender(safeStorage, read, save)
 let cloudUser
@@ -367,6 +368,13 @@ async function openRoom() {
   }
 }
 const handlers = {
+  introState: intro.state,
+  async finishIntro(input) {
+    const first = !intro.accepted()
+    const state = intro.finish(input)
+    if (first) await prepareBridge()
+    return state
+  },
   setLanguage(value) {
     if (!['vi','en'].includes(value)) throw Error('Invalid language')
     save('settings', { ...settings, language: value })
@@ -877,7 +885,8 @@ if (process.argv[cliIndex] === '--cli') {
     const stream = code ? process.stderr : process.stdout
     stream.write(line + '\n', () => app.exit(code))
   }
-  require('./dist/cli.cjs')
+  if (!intro.accepted()) print({ error: 'Open BuildRelay to review the terms first.' }, 1)
+  else require('./dist/cli.cjs')
     .run(snapshot, process.argv.slice(cliIndex + 1))
     .then(
       (result) => print(result, 0),
@@ -897,9 +906,14 @@ else {
     win?.focus()
   })
   app.whenReady().then(async () => {
-    await prepareBridge()
+    if (intro.accepted()) await prepareBridge()
+    else forget() // Invalidate only the derived MCP snapshot before the first run.
     for (const [name, fn] of Object.entries(handlers))
-      ipcMain.handle(name, (_, ...args) => fn(...args))
+      ipcMain.handle(name, (event, ...args) => {
+        if (event.sender !== win?.webContents || !intro.allows(name))
+          throw Error('Terms acceptance required')
+        return fn(...args)
+      })
     const mac = process.platform === 'darwin'
     win = new BrowserWindow({
       width: 1320,

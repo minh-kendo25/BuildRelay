@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/icon.png" width="84" alt="">
-  <h1>BuildRelay · Beta</h1>
+  <h1>BuildRelay <img src="docs/beta.svg" alt="Beta" width="56" height="25"></h1>
   <p><strong>Ask your AI on Windows to check the iOS project on your Mac. Get the report back in the same chat.</strong></p>
   <p>English · <a href="README.vi.md">Tiếng Việt</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Latest release</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a></p>
   <p>
@@ -24,6 +24,12 @@ BuildRelay connects AI assistants across computers. Each machine works in its ow
 
 The Windows installer is unsigned and the Mac builds are not notarized. Your OS may show a warning. Download from [GitHub Releases](https://github.com/minh-kendo25/BuildRelay/releases) and verify the checksum before installing.
 
+## First launch
+
+Take the five-step tour in English or Vietnamese. It uses a simulated project, so it sends no real tasks. Copy a read-only test prompt for after setup, or ask your assistant for a walkthrough.
+
+Review the [terms of use](docs/terms.md) on each computer before the desktop app starts syncing or receiving work. **Don’t show the tour again** hides only the walkthrough. Reopen either screen in **Settings**. Existing permissions may resume after you accept.
+
 ## Connect two machines
 
 1. Open BuildRelay on both computers. Sign in with the same Google account or join the same room under **Settings → Devices and network** on a trusted LAN.
@@ -33,7 +39,14 @@ The Windows installer is unsigned and the Mac builds are not notarized. Your OS 
 
 **What runs automatically?** Codex can handle read-only reports in the background. Code changes and builds require approval. An iPhone debug run also requires Xcode, a connected physical device and confirmation on the Mac. [iOS setup notes](docs/mac-reliability.md)
 
-**What gets shared?** Job descriptions, progress and reports travel through the selected workspace. Keep secrets out of those fields. AI usage counts toward your provider’s quota. For a private workspace, see the [self-hosting guide in Vietnamese](README.vi.md#máy-chủ-riêng).
+**What gets shared?** Job descriptions, progress and reports travel through the selected workspace. Keep secrets out of those fields. AI usage counts toward your provider’s quota.
+
+<details>
+<summary>Optional · Run your own server</summary>
+
+Skip this if you use Google or a LAN room. The default address `http://127.0.0.1:8787` works only on the server computer. Other devices need an HTTPS endpoint and the shared token. Keep that token private, since it grants read and write access to the workspace. [Setup guide in Vietnamese](README.vi.md#máy-chủ-riêng)
+
+</details>
 
 ## Development
 

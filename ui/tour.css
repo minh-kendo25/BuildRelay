@@ -1,0 +1,84 @@
+.brTour {
+  width: min(940px, 95vw);
+  max-height: 95vh;
+  padding: 0;
+  color: var(--text);
+  background: #15171e;
+  border-color: #343945;
+  border-radius: 22px;
+  box-shadow: 0 38px 110px #0009;
+}
+.brTour::backdrop { background: #090b12dc; backdrop-filter: blur(10px); }
+.brTour button, .brTour label { -webkit-app-region: no-drag; }
+.brBar, .brBottom { padding: 14px 26px; min-height: 68px; }
+.brBar { -webkit-app-region: drag; font-weight: 650; border-bottom: 1px solid var(--line); }
+.brBar img, .brMini img { width: 29px; height: 29px; border-radius: 7px; }
+.brBar button { font-size: 13px; min-height: 34px; }
+.brTour section { border: none; border-radius: 0; background: none; }
+.brWalk { display: grid; grid-template-columns: 53% 47%; min-height: 408px; }
+.brCopy { padding: 38px 34px; align-self: center; max-height: min(476px, 62vh); overflow: auto; }
+.brEyebrow { font: 12px Mono, monospace; color: #94abff; letter-spacing: .09em; }
+.brTour #brTitle { max-width: none; white-space: normal; font-size: 28px; margin: 14px 0; letter-spacing: -.04em; outline: none; }
+.brTour p { margin: 0; font-size: 15px; line-height: 1.65; color: #d2d7e5; }
+.brCopy > small { display: block; margin-top: 14px; color: #abb4c9; font-size: 13px; line-height: 1.6; }
+.brCopy button { margin: 18px 0 10px; color: #b9c8ff; }
+.brCopy summary { font-size: 13px; cursor: pointer; color: #b7c0d8; }
+.brCopy details p { font-size: 13px; margin-top: 10px; user-select: text; }
+.brBottom { border-top: 1px solid var(--line); min-height: 78px; }
+.brBottom [role=status] { color: #ffb194; font-size: 12px; }
+.brTour label { display: flex; align-items: center; gap: 10px; cursor: pointer; color: #ccd2e2; }
+.brTour input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: #7089ff; cursor: pointer; }
+.brBottom .primary { padding: 12px 20px; }
+.brBottom button:disabled { opacity: .45; cursor: not-allowed; }
+.brLegal { padding: 23px 32px; }
+.brLegal article { max-height: min(36vh, 338px); padding: 18px 22px; overflow-y: auto; user-select: text; background: #101218; border: 1px solid var(--line); border-radius: 12px; margin-top: 16px; }
+.brLegal article p { font-size: 14px; }
+.brLegal article h2 { font-size: 16px; margin: 20px 0 6px; }
+.brLegal article h2:first-child { margin-top: 0; }
+.brLegal label { margin-top: 18px; font-weight: 550; color: white; }
+.brScene {
+  isolation: isolate; position: relative; overflow: hidden; perspective: 1040px;
+  background: radial-gradient(ellipse at 75% 25%, #35457c, transparent 68%),
+    radial-gradient(ellipse at 10% 100%, #164647, transparent 68%), #12192c;
+}
+.brGrid { position: absolute; inset: -40%; transform: rotateX(54deg) rotateZ(-24deg);
+  background-image: linear-gradient(#cedfff12 1px,transparent 1px),linear-gradient(90deg,#cedfff12 1px,transparent 1px); background-size: 36px 36px; }
+.brBoard, .brLift { position: absolute; left: 50%; top: 50%; border: 1px solid #6178ac; background: #101115;
+  box-shadow: -2px 4px 0 #28324c, -4px 7px 0 #151d2d, -12px 38px 68px #0009; }
+.brBoard { width: 688px; padding: 22px; height: 553px; overflow: hidden; border-radius: 21px;
+  transform: translate(-50%,-50%) rotateX(10deg) rotateY(16deg) rotateZ(-5deg) scale(.61);
+  animation: brArrive .58s cubic-bezier(.18,.78,.24,1) both; }
+.brMini { padding: 0 0 20px; font-size: 20px; font-weight: 650; }
+.brMini span { font-size: 16px; color: var(--muted); }
+.brBoard .reportMachines { grid-template-columns: 1fr 1fr; }
+.brBoard .reportMetrics { gap: 9px; }
+.brBoard .reportMetrics article { padding: 12px; }
+.brBoard .reportHeading { margin: 14px 0 9px; }
+.brBoard .reportItem { padding: 14px; }
+.brBoard .reportItem p { font-size: 17px; color: #76ddc9; }
+.brLift { width: 265px; display: grid; gap: 11px; padding: 18px;
+  background: #1d2230; border-radius: 16px;
+  transform: translate(-33%,-22%) rotateX(6deg) rotateY(-11deg) rotateZ(3deg);
+  animation: brLift .55s .17s cubic-bezier(.21,.84,.26,1.12) both; }
+.brLift strong { font-size: 16px; }
+.brLift .flex { padding: 11px 13px; border-radius: 9px; }
+.brLift .primary { animation: brPress .5s 1.36s both; }
+.brCursor { position: absolute; right: 24px; bottom: 9px; filter: drop-shadow(0 3px 6px #0008);
+  animation: brPoint 1.12s .42s cubic-bezier(.28,.66,.21,1) both; }
+.brCursor svg { width: 27px; height: 27px; fill: white; stroke: #1c2753; }
+.brDemo { position: absolute; bottom: 9px; left: 16px; padding: 3px 7px; background: #101115d0; border-radius: 5px; font: 12px Mono,monospace; color: #acbdd6; }
+.brTour[data-step="4"] .brBoard { transform: translate(-50%,-50%) rotateX(4deg) rotateY(6deg) rotateZ(-2deg) scale(.61); }
+.brTour[data-step="4"] .reportItem { animation: brResult .63s .32s both; border-color: #46b99e; }
+@keyframes brArrive { from { opacity: .72; translate: -20px 23px; } }
+@keyframes brLift { from { opacity: 0; translate: -22px 42px; scale: .87; } }
+@keyframes brPoint { 0% { opacity: 0; translate: 42px -100px; } 77% { opacity: 1; translate: 0 0; } 90% { scale: .82; } }
+@keyframes brPress { 45% { scale: .96; box-shadow: 0 0 30px #758aff99; } }
+@keyframes brResult { from { opacity: 0; translate: 0 22px; } }
+@media (prefers-reduced-motion: reduce) {
+  .brTour *, .brTour *::after { animation: none !important; transition: none !important; }
+}
+@media (max-height: 720px) {
+  .brCopy { padding-block: 18px; }
+  .brLegal { padding-block: 14px; }
+  .brLegal article { max-height: 33vh; }
+}

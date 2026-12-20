@@ -1,9 +1,9 @@
 <div align="center">
   <img src="docs/icon.png" width="85" alt="">
-  <h1>BuildRelay · Beta</h1>
+  <h1>BuildRelay <img src="docs/beta.svg" alt="Beta" width="56" height="25"></h1>
   <p><a href="README.md">English</a> · Tiếng Việt</p>
   <p><strong>Giao việc cho AI ở một máy. Nhận báo cáo từ máy kia ngay trong cuộc trò chuyện.</strong></p>
-  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.18</a></strong> · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
+  <p><strong><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Bản mới nhất · v0.12.19</a></strong> · <a href="https://github.com/minh-kendo25/BuildRelay/releases">Tất cả phiên bản</a></p>
   <p>
     <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/BuildRelay-Windows-x64.exe"><img alt="Tải Windows x64 EXE" src="https://img.shields.io/badge/↓%20Windows%20x64-EXE-4966e4?style=for-the-badge"></a>
     <a href="#cai-mac"><img alt="Hướng dẫn và tải BuildRelay cho Mac" src="https://img.shields.io/badge/Mac-Hướng%20dẫn%20và%20tải%20DMG-168969?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
@@ -11,6 +11,12 @@
   </p>
   <p><a href="https://github.com/minh-kendo25/BuildRelay/releases/latest">Ghi chú phát hành</a> · <a href="https://github.com/minh-kendo25/BuildRelay/releases/latest/download/SHA256SUMS.txt">SHA-256</a> · <a href="https://theoceandev.com/">The Ocean Dev</a></p>
 </div>
+
+## Lần đầu mở ứng dụng
+
+Xem hướng dẫn 5 bước bằng tiếng Việt hoặc tiếng Anh. Phần minh họa không giao việc thật. Sau khi thiết lập, bạn có thể dùng prompt kiểm tra chỉ đọc hoặc sao chép prompt nhờ AI hướng dẫn.
+
+Đọc [điều khoản sử dụng](docs/terms.md) và xác nhận trên từng máy trước khi ứng dụng đồng bộ hoặc nhận việc. **Không hiện lại hướng dẫn** chỉ ẩn phần hướng dẫn. Mở lại cả hai mục trong **Cài đặt**. Quyền cũ có thể hoạt động trở lại sau khi bạn đồng ý.
 
 ## Giám sát AI
 
@@ -159,13 +165,24 @@ Lệnh ghi trả JSON có `saved: true` khi ứng dụng đã lưu hoặc tìm t
 
 ## Máy chủ riêng
 
-Một tiến trình Node.js 24 chạy `server.cjs` phục vụ một workspace chung. Đặt biến môi trường `RELAY_TOKEN` bằng chuỗi ngẫu nhiên riêng (ít nhất 32 ký tự), rồi chạy `npm run server`. Mặc định server lắng nghe tại 127.0.0.1:8787. Có thể đặt `PORT`, `RELAY_BIND` và `RELAY_DIR` (mặc định `relay-data`). Chạy một tiến trình cho mỗi thư mục dữ liệu.
+Bạn có thể bỏ qua mục này nếu dùng Google hoặc phòng LAN.
 
-Đặt reverse proxy HTTPS trước server để truy cập từ máy khác. Trong **Cài đặt → Máy chủ riêng**, nhập URL gốc HTTPS và token trên hai máy. Máy cục bộ hỗ trợ http://127.0.0.1:8787. Mọi người có token đều đọc và sửa được dữ liệu workspace. App kiểm tra thay đổi mỗi 7 giây.
+<details>
+<summary>Thiết lập nâng cao cho người tự vận hành máy chủ</summary>
+
+1. Dùng Node.js 24. Đặt biến môi trường `RELAY_TOKEN` thành chuỗi ngẫu nhiên riêng dài ít nhất 32 ký tự và chạy `npm run server`.
+2. Trên máy chạy server, dùng `http://127.0.0.1:8787` để kiểm tra. Địa chỉ này chỉ hoạt động trên chính máy đó.
+3. Để máy khác kết nối, cấu hình reverse proxy nhận kết nối HTTPS và chuyển tiếp tới server. Trên các máy, nhập địa chỉ HTTPS và token vào **Cài đặt → Máy chủ riêng**.
+
+**Giữ kín token.** Ai có token và truy cập được máy chủ đều có thể đọc và sửa dữ liệu trong không gian làm việc chung.
+
+Ứng dụng kiểm tra thay đổi mỗi 7 giây. Bạn có thể cấu hình `PORT`, `RELAY_BIND` và `RELAY_DIR` (mặc định `relay-data`). Chỉ chạy một tiến trình cho mỗi thư mục dữ liệu.
+
+</details>
 
 ## Phát triển
 
-Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.18/`.
+Dùng Node.js 24, chạy `npm ci` rồi `npm start`. Kiểm tra giao diện bằng `npm run smoke`. Chạy `npm test` để kiểm tra logic đồng bộ hoặc `firebase emulators:exec --only firestore --project demo-buildrelay "npm test"` để kiểm tra cả giao dịch với Firestore giả lập. Đóng gói bằng `npm run win` trên Windows (dùng trình biên dịch C# của .NET Framework 4.x x64 cho bộ cài) hoặc `npm run mac` trên macOS. File xuất ở `release/v0.12.19/`.
 
 Trước khi phát hành, chạy `npm run maps -- <đường-dẫn-bộ-cài>` cho từng EXE và DMG cuối cùng. Đăng tệp `.brmap` cạnh từng bộ cài trên GitHub Releases, kèm `SHA256SUMS.txt`. Tạo lại bản đồ nếu thay đổi hoặc ký lại bộ cài.
 

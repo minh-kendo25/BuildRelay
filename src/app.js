@@ -1,3 +1,4 @@
+import { tour } from './tour.js'
 import i18n from '../locale.cjs'
 const { tr } = i18n
 import { devicePage } from './devices'
@@ -1060,6 +1061,11 @@ async function act(action) {
     }
     return
   }
+  if (cmd === 'guide' || cmd === 'terms') {
+    dialog.close()
+    await tour(await relay.introState(), cmd === 'terms')
+    return act('settings')
+  }
   if (cmd === 'settings')
     modal(
       tr('Cài đặt'),
@@ -1067,6 +1073,7 @@ async function act(action) {
         <option value="vi" ${i18n.language() === 'vi' ? 'selected' : ''}>Tiếng Việt</option>
         <option value="en" ${i18n.language() === 'en' ? 'selected' : ''}>English</option>
       </select></label>
+      <div class="flex">${btn('guide','Radio',i18n.language() === 'en' ? 'Quick tour' : 'Hướng dẫn','outline')}${btn('terms','Info',i18n.language() === 'en' ? 'Terms of use' : 'Điều khoản','outline')}</div>
       <p>${esc(db.account || (env.mode === 'host' ? env.host : env.mode === 'lan' ? tr('Mạng LAN') : tr('Dữ liệu cục bộ')))} · ${esc(tr(db.status))}</p>
     ${db.syncProblem ? `<p>${esc(tr(db.syncProblem))}</p>` : ''}
     ${env.mode === 'cloud' && db.status !== 'Đã đồng bộ' ? btn('retrySync', 'RefreshCw', tr('Thử đồng bộ lại'), 'outline') : ''}
@@ -1204,7 +1211,7 @@ document.addEventListener('change', (event) => {
   }
 })
 document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !dialog.open)
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]'))
     search()
 })
 document.body.classList.toggle('mac', env.mac)

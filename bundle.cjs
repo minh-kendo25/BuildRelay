@@ -40,16 +40,24 @@ async function build() {
   bundle('push.cjs', 'push.cjs', 'node')
   bundle('bridge.js', 'bridge.cjs', 'node')
   bundle('cli.js', 'cli.cjs', 'node')
-  if (!process.argv.includes('--auth'))
-    esbuild.buildSync({
-      entryPoints: ['src/app.js'],
+  if (!process.argv.includes('--auth')) {
+    const {metafile} = esbuild.buildSync({
+      metafile: true,
+      entryPoints: { app: 'src/start.js' },
       bundle: true,
       format: 'esm',
       minify: true,
       outdir: 'dist',
       splitting: true,
-      chunkNames: 'lazy/[name]',
+      chunkNames: 'lazy/[name]-[hash]',
     })
+    // Remove only obsolete generated entry chunks, so upgrades never ship stale code.
+    const current = new Set(Object.keys(metafile.outputs).map(file => require('path').basename(file)))
+    for (const file of fs.readdirSync('dist/lazy')) {
+      if (/^(app|browser|chunk)(-[A-Z0-9]{8})?\.js$/.test(file) && !current.has(file))
+        fs.unlinkSync('dist/lazy/' + file)
+    }
+  }
 }
 build().catch((err) => {
   console.error(err)
